@@ -1,0 +1,33 @@
+# Secrets: only .env.example is ever committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+coverage/
+
+# Local data and workbooks (never committed, brief section 12)
+*.duckdb
+*.duckdb.wal
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+!docs/handover/**/*.xlsx
+
+.DS_Store
