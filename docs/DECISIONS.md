@@ -19,3 +19,19 @@
    it is public, the brief, the code and commit author emails can be read by anyone, so no secrets,
    workbooks or licensed data may be committed. Actions usage stays lean in case it becomes private
    again.
+
+## Phase 1
+
+1. **DuckDB-Wasm pinned to exactly 1.32.0.** The 1.33.1-dev57.0 build, tagged `latest` on npm,
+   opens `opfs://` files but writes nothing: the file stays at 0 bytes and data is lost on reload.
+   Upgrade only if the restart test passes.
+2. **`forceFullHTTPReads: false` is set explicitly.** With 1.32.0, range requests were not used
+   without it.
+3. **The Parquet extension is served from our own site.** DuckDB-Wasm otherwise downloads it from
+   `extensions.duckdb.org` in every user's browser. The build fetches it, pinned by SHA-256.
+4. **No CORS proxy.** Comext answers browsers directly (`Access-Control-Allow-Origin: *`), so the
+   optional proxy in section 4 is dropped.
+5. **Excel images are anchored by both corners.** Given a size instead, ExcelJS 4.4 writes an
+   attribute that `openpyxl` rejects.
+6. **Integer sums are cast to `BIGINT` in SQL.** DuckDB's `sum` returns a 128-bit integer, which
+   arrives in JavaScript as text.

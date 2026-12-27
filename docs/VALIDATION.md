@@ -65,3 +65,52 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 
 ### Date / commit SHA
 2026-12-28 / code `e6166ea`, CI run on `78bebb8`
+
+## Phase 1 — Browser feasibility   Status: FAIL (criteria 2 and 6 need R2 and Render)
+
+**Goal:** prove the risky browser parts before building on them.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | OPFS data survives a reload and a browser restart | **PASS** |
+| 2 | Parquet over 20 MB read from R2 with range requests | **PASS against a local stand-in; R2 PENDING** |
+| 3 | Comext from the browser | **PASS: direct OK** |
+| 4 | Proxy rejects other URLs | **Not applicable:** no proxy is needed |
+| 5 | Exported `.xlsx` has its style, formats and image in `openpyxl` | **PASS** |
+| 6 | Deployed preview works in Chrome and Edge; Firefox/Safari documented | **PENDING** |
+
+### Evidence
+
+```
+$ pnpm -C web build && pnpm -C web test:e2e
+  ✓ every check passes, using only our own origin, the data host and Eurostat
+file 48021344 bytes; 5 range GETs, 1408864 bytes
+  ✓ Parquet is read with range requests, not a full download
+  ✓ workspace data survives a reload and a browser restart
+  ✓ a second tab reports that the workspace is in use and leaves it intact
+{'header': ['Partner', 'Tonnes', 'Change %'], 'header_bold': True, 'header_fill': 'FF1F3A5F',
+ 'tonnes_format': '#,##0', 'percent_format': '0.0%', 'frozen_at': 'B2', 'image_formats': ['png']}
+  ✓ the exported workbook opens in openpyxl with styles, formats and image
+  5 passed
+```
+
+**2.** The stand-in is `web/e2e/range-server.ts`: another origin, with CORS, logging each request.
+The query read 2.9% of the file.
+
+**3.** `LIVE=1 pnpm -C web test:e2e --grep @live` calls Eurostat from Chromium with no proxy. Headers
+on 2026-12-28 for the query in `web/src/feasibility/config.ts`:
+```
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: Content-Type, Accept, X-Requested-With
+Access-Control-Allow-Methods: GET
+Access-Control-Allow-Origin: *
+```
+
+### Known limitations
+- A workspace can be open in one tab only. A second tab shows a raw browser error for now; the app
+  needs a clear message (Phases 9 and 10).
+- In the test browser, persistent storage was not granted, so the browser could in principle evict
+  the workspace. Backups matter.
+- DuckDB is about 34 MB, or 7.8 MB compressed, on the first visit. This counts against the 3 s
+  cold-load budget in Phase 12.
+- Not tested: Edge, Firefox, Safari, and any company network.
