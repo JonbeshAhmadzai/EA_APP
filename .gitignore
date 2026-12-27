@@ -26,6 +26,8 @@ coverage/
 *.duckdb.wal
 *.xls
 *.xlsx
+*.xlsm
+*.xlsb
 !docs/handover/**/*.xlsx
 
 .DS_Store

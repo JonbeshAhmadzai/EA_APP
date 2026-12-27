@@ -39,14 +39,14 @@ $ pnpm -C web test:e2e
 
 **3. CI green on the PR — PASS**
 
-PR #1, commit `78bebb8`. Runs: https://github.com/JonbeshAhmadzai/EA_APP/pull/1/checks
+PR #1, both runs `completed` / `success` in the GitHub API:
+- `78bebb8`: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52188065266 (job times below)
+- `2487e90`: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52188402445
 ```
 CI / python (pull_request)        Successful in 11s
 CI / secret-scan (pull_request)   Successful in 6s
 CI / web (pull_request)           Successful in 41s
 ```
-Source: a screenshot of the PR page supplied by Jonbesh. The builder has no API access to the
-private repo, so the reviewer should open the link and confirm.
 
 **4. Secret scan — PASS locally** (the CI job is covered by criterion 3)
 ```
