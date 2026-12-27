@@ -1,6 +1,6 @@
 # Validation log
 
-## Phase 0 — Monorepo and tooling   Status: FAIL (criterion 3 pending: no GitHub remote)
+## Phase 0 — Monorepo and tooling   Status: PASS (builder; awaiting review)
 
 **Goal:** the section 4.2 layout, with working Python and web tooling and CI.
 
@@ -37,10 +37,16 @@ $ pnpm -C web test:e2e
   ✓  1 [chromium] › e2e/smoke.spec.ts › the production build renders without console errors
 ```
 
-**3. CI green on the PR — PENDING**
+**3. CI green on the PR — PASS**
 
-No GitHub remote exists, so the workflow has never run. `actionlint` 1.7.12 reports no problems in
-`ci.yml`. Run URL: _to be added_.
+PR #1, commit `78bebb8`. Runs: https://github.com/JonbeshAhmadzai/EA_APP/pull/1/checks
+```
+CI / python (pull_request)        Successful in 11s
+CI / secret-scan (pull_request)   Successful in 6s
+CI / web (pull_request)           Successful in 41s
+```
+Source: a screenshot of the PR page supplied by Jonbesh. The builder has no API access to the
+private repo, so the reviewer should open the link and confirm.
 
 **4. Secret scan — PASS locally** (the CI job is covered by criterion 3)
 ```
@@ -56,7 +62,6 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 
 ### Known limitations
 - The app is a placeholder page showing its name and version.
-- `--only-shell` Chromium installation in CI is untested until the first run.
 
 ### Date / commit SHA
-2026-12-28 / `e6166ea`
+2026-12-28 / code `e6166ea`, CI run on `78bebb8`

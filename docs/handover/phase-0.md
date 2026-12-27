@@ -17,5 +17,6 @@ CI also runs `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy
 
 **Limitations:** the app is a placeholder. Empty layout folders hold a `.gitkeep`.
 
-**Open:** gate criterion 3. Push `main` and `phase-0-tooling` to a private GitHub repo, open the
-PR, and add the CI run URL to `docs/VALIDATION.md`.
+**CI:** green on PR #1: https://github.com/JonbeshAhmadzai/EA_APP/pull/1/checks
+
+**Next:** independent review (brief section 2.2). Merge only after it is APPROVED.
