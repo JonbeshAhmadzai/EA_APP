@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# Private repo: don't spend Actions minutes on superseded commits.
+# Don't spend Actions minutes on superseded commits.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
