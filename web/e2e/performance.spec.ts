@@ -85,7 +85,7 @@ test('Lighthouse finds the app fast and accessible', async ({ baseURL }, info) =
     args: [`--remote-debugging-port=${String(port)}`],
   });
   try {
-    await prepare(context);
+    const outside = await prepare(context);
     const result = await lighthouse(
       `${String(baseURL)}/analysis/division_summary?group=extrusions`,
       { port, output: 'json', onlyCategories: ['performance', 'accessibility', 'best-practices'] },
@@ -104,6 +104,7 @@ test('Lighthouse finds the app fast and accessible', async ({ baseURL }, info) =
     expect(scores.accessibility).toBe(1);
     expect(scores.performance).toBeGreaterThanOrEqual(0.9);
     expect(scores['best-practices']).toBeGreaterThanOrEqual(0.9);
+    expect(outside.refused).toEqual([]);
   } finally {
     await context.close();
   }

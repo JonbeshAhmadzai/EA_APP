@@ -7,6 +7,8 @@
 # forever. Pages shows a commit completely or not at all, so readers never see half an update.
 # Everything on the branch outside base/ is kept. In base/, the files of the version that is live now
 # stay for one more deploy: open pages, and browsers with a cached manifest, still ask for them.
+#
+# Refuses a base that lacks a month of the live one, or has an older download of it. ALLOW_OLDER=1 skips this.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -44,6 +46,21 @@ if [[ -e "$live/base/v1/manifest.json" ]] && ! copy_base "$live/base/v1" "$work/
   echo "Warning: the live base is damaged. Replacing it without keeping its files" >&2
   rm -rf "$work/base/v1"
   mkdir "$work/base/v1"
+fi
+# At this point, $work has the live base, unless that is damaged.
+if [[ -e "$work/base/v1/manifest.json" && -z "${ALLOW_OLDER:-}" ]]; then
+  uv run --project "$root" --no-sync python -c '
+import json, sys
+from datetime import datetime
+new, live = (json.load(open(path))["months_extracted_at"] for path in sys.argv[1:])
+older = [
+    month
+    for month, at in live.items()
+    if month not in new or datetime.fromisoformat(new[month]) < datetime.fromisoformat(at)
+]
+if older:
+    sys.exit(f"The live base has newer figures for {len(older)} months, such as {older[0]}")' \
+    "$site/base/v1/manifest.json" "$work/base/v1/manifest.json"
 fi
 copy_base "$site/base/v1" "$work/base/v1"
 

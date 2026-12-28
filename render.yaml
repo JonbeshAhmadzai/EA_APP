@@ -4,11 +4,21 @@ services:
     name: comext-aluminium
     runtime: static
     rootDir: web
+    # The app also contains the reports' settings and queries. Without this, Render ignores changes outside web/.
+    buildFilter:
+      paths:
+        - web/**
+        - config/**
+        - sql/**
+        - render.yaml
     buildCommand: npx --yes pnpm@12.31.0 install --frozen-lockfile && npx --yes pnpm@12.31.0 build
     staticPublishPath: dist
     envVars:
       - key: NODE_VERSION
         value: 22.23.2
+      # The build command installs them.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
     # Only when GitHub's checks have passed.
     autoDeployTrigger: checksPass
     # Every address opens the app.

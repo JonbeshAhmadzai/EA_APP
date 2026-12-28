@@ -250,8 +250,9 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 
 ## Phase 12
 
-1. **The security headers are in `render.yaml` only.** The preview server reads them from there, so every browser test runs under the same
-   rules as the real site, and fails when the rules refuse something that the app needs.
+1. **The security headers are in `render.yaml` only.** The preview server reads them from there, so the browser tests run under the same
+   rules as the real site. They fail when the rules refuse something on a page. In the database worker and the service worker, a
+   refusal gives no message: there, the tests notice that figures or the offline mode are missing.
 2. **`'unsafe-inline'` is allowed for styles, not for scripts.** The table and chart libraries write styles into the page.
    `'wasm-unsafe-eval'` is needed for DuckDB.
 3. **The check of R2's CORS policy doesn't apply.** The figures are on GitHub Pages, which lets every site read them. They are public

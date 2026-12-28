@@ -155,6 +155,7 @@ for (const theme of THEMES) {
     await page.keyboard.press('Control+k');
     await expect(page.getByPlaceholder('Search reports, presets and pages')).toBeFocused();
     await check('search');
+    expect(outside.refused).toEqual([]);
     await context.close();
   });
 }
