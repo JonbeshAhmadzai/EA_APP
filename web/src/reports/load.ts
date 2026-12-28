@@ -193,17 +193,18 @@ function lacking(
   const codes = detailedCodes(query.products);
   const useful = pulls
     .filter((pull) => sameSide(pull, query))
-    // An extract can't have asked for codes that didn't exist yet, and has nothing less without them.
-    .map((pull) => ({ pull, later: codesAfter(pull.extracted.slice(0, 7)) }));
+    .map((pull) => {
+      // It asked for a heading before Eurostat added this code to it, so it has nothing less without the code.
+      const added = codesAfter(pull.extracted.slice(0, 7));
+      const asked = detailedCodes(pull.query.products).filter((code) => added.has(code));
+      return { pull, codes: new Set([...pull.products, ...asked]) };
+    });
   const partners = query.partners.length ? query.partners : [''];
   return months.filter((month) => {
     const now = useful.filter(({ pull }) => has(pull, month));
     return !codes.every((code) =>
       partners.every((partner) =>
-        now.some(
-          ({ pull, later }) =>
-            (pull.products.includes(code) || later.has(code)) && hasPartner(pull, partner),
-        ),
+        now.some(({ pull, codes: has }) => has.has(code) && hasPartner(pull, partner)),
       ),
     );
   });

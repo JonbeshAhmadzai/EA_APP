@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
-import type { Refresh } from '../data/base';
 import { countLabel, dateLabel, manifest, sizeLabel } from '../data/codes';
+import { isLate, lastRefresh, revisedText } from '../data/refreshes';
 import { Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
@@ -13,24 +13,8 @@ const CHAPTERS: Record<string, string> = {
   '87': 'Automotive parts (8708)',
 };
 
-/** After this many days, a monthly refresh must have been missed. */
-const LATE = 45;
-// eslint-disable-next-line app/no-figures -- an age in days
-const age = (Date.now() - Date.parse(manifest.built_at)) / 86_400_000;
-
-function revisedText(revised: Refresh['revised']) {
-  if (!revised.length) return 'No earlier figures changed';
-  const rows = countLabel(
-    // eslint-disable-next-line app/no-figures -- a number of rows
-    revised.reduce((sum, { added, removed, changed }) => sum + added + removed + changed, 0),
-  );
-  const [first, last] = [revised[0], revised.at(-1)];
-  const months =
-    first && last && first !== last
-      ? `${monthLabel(first.month)} to ${monthLabel(last.month)}`
-      : monthLabel(first?.month ?? '');
-  return `${rows} rows changed, ${months}`;
-}
+const { history } = manifest;
+const late = isLate(history, Date.now());
 
 const files = [...manifest.facts, ...Object.values(manifest.dimensions)];
 const total = (list: { rows: number; bytes: number }[], key: 'rows' | 'bytes') =>
@@ -46,7 +30,7 @@ const chapters = [...Map.groupBy(manifest.facts, ({ hs2 }) => hs2)].map(([hs2, l
 export function DataStatus() {
   const facts: [string, ReactNode][] = [
     ['Months', `${monthLabel(manifest.data_from)} to ${monthLabel(manifest.data_as_of)}`],
-    ['Extracted from Eurostat', dateLabel(manifest.eurostat_extracted_at)],
+    ['Last extracted from Eurostat', dateLabel(manifest.eurostat_extracted_at)],
     ['Published in the app', dateLabel(manifest.built_at)],
     ['Rows', countLabel(total(manifest.facts, 'rows'))],
     ['Size', `${sizeLabel(total(files, 'bytes'))} in ${String(files.length)} files`],
@@ -101,17 +85,17 @@ export function DataStatus() {
             Eurostat corrects earlier months. A refresh on the 20th of each month downloads the
             newest 13 months again.
           </p>
-          {age > LATE && (
+          {late && (
             <div className="mb-3">
               <Notice tone="warn" title="The monthly refresh is late">
-                The last one was on {dateLabel(manifest.built_at)}. The figures are right as of that
-                day, but newer months and corrections are missing.
+                The last one was on {dateLabel(lastRefresh(history)?.at ?? manifest.built_at)}. The
+                figures are right as of that day, but newer months and corrections are missing.
               </Notice>
             </div>
           )}
           <Table
             caption="Refreshes"
-            rows={manifest.history.toReversed()}
+            rows={history.map((refresh, index) => ({ ...refresh, index })).toReversed()}
             rowKey={({ at }) => at}
             columns={[
               { header: 'Date', cell: ({ at }) => dateLabel(at) },
@@ -120,7 +104,10 @@ export function DataStatus() {
                 header: 'Downloaded',
                 cell: ({ first, last }) => `${monthLabel(first)} to ${monthLabel(last)}`,
               },
-              { header: 'Corrections by Eurostat', cell: ({ revised }) => revisedText(revised) },
+              {
+                header: 'Corrections by Eurostat',
+                cell: ({ index }) => revisedText(history, index),
+              },
             ]}
           />
         </section>

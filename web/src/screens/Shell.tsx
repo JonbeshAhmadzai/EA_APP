@@ -113,7 +113,9 @@ export function Shell() {
           <span>
             Data as of <strong className="font-semibold text-ink">{monthLabel(LATEST)}</strong>
           </span>
-          <span className="flex-1 truncate">Eurostat Comext DS-045409, extracted {EXTRACTED}</span>
+          <span className="flex-1 truncate">
+            Eurostat Comext DS-045409, last extracted {EXTRACTED}
+          </span>
           <Meter compact label="Workspace" used={used} of={quota} text={sizeLabel(used)} />
           <button
             type="button"

@@ -337,14 +337,24 @@ describe('months outside the shared base', () => {
     const before = product.first_month;
     const products = detailedCodes(['7604']).filter((one) => one !== code);
     const early = { ...query, products: ['7604'], partners: ['CN'], to: '2017-12' };
-    const old = pull({ products, extracted: '2021-12-20T00:00:00Z' });
+    const asked = { ...START, products: ['7604'] };
+    const old = pull({ query: asked, products, extracted: '2021-12-20T00:00:00Z' });
     expect(covers(old, early)).toBe(false);
     product.first_month = '2022-01';
     try {
       expect(covers(old, early)).toBe(true);
       expect(missingMonths(early, [old])).toEqual([]);
+      // An extract of something else says nothing about the new code.
+      const other = {
+        ...old,
+        query: { ...START, products: ['7606'] },
+        products: detailedCodes(['7606']),
+      };
+      expect(covers(other, { ...early, products: [code] })).toBe(false);
       // It should have asked for the code.
-      expect(covers(pull({ products, extracted: '2022-01-20T00:00:00Z' }), early)).toBe(false);
+      expect(
+        covers(pull({ query: asked, products, extracted: '2022-01-20T00:00:00Z' }), early),
+      ).toBe(false);
     } finally {
       product.first_month = before;
     }

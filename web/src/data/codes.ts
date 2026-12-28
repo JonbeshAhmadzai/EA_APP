@@ -47,6 +47,7 @@ export const areaOf = (code: string) =>
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 export const dateLabel = (iso: string) => dates.format(new Date(iso));
+/** The newest extraction. Months before the last 13 can be from an earlier one. */
 export const EXTRACTED = dateLabel(manifest.eurostat_extracted_at);
 
 const megabytes = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });

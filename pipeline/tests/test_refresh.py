@@ -14,7 +14,7 @@ import polars as pl
 import pytest
 
 from comext_pipeline import __main__ as cli
-from comext_pipeline.eurostat import EurostatClient
+from comext_pipeline.eurostat import EurostatClient, EurostatUnavailable
 from comext_pipeline.extract import BatchStore, ExtractError
 from comext_pipeline.golden import GoldenValue
 from comext_pipeline.publish import BASE, Manifest, PublishError, _write, verify
@@ -45,6 +45,8 @@ class World:
         # Changes of the value in euros, by month, partner and code.
         self.corrected: dict[tuple[str, str, str], int | None] = {}
         self.failures = 0
+        # Failures of the first requests, before any download.
+        self.early_failures = 0
         self.asked: list[tuple[str, str]] = []
 
     def value(self, month: str, partner: str, code: str) -> int | None:
@@ -71,6 +73,9 @@ class World:
         return found
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.early_failures:
+            self.early_failures -= 1
+            return httpx.Response(503)
         for part, name in STRUCTURE.items():
             if part in request.url.path:
                 return httpx.Response(200, content=(FIXTURES / f"{name}.xml").read_bytes())
@@ -232,6 +237,16 @@ def test_a_download_is_tried_again_after_a_pause(run: Runner, world: World) -> N
     assert verify(str(run.base)) == before
 
 
+def test_the_first_requests_are_tried_again_too(run: Runner, world: World) -> None:
+    world.early_failures = run.settings.eurostat.max_attempts
+    run("2025-11")
+    assert run.pauses == [300]
+    world.early_failures = 10**6
+    with pytest.raises(EurostatUnavailable):
+        run()
+    assert run.pauses == [300] * 3
+
+
 def test_history_starts_with_a_base_that_had_none(run: Runner) -> None:
     before = run("2025-11")
     path = run.base / "manifest.json"
@@ -347,3 +362,6 @@ def test_command(
     assert "2025-11 to 2026-02" in command("--start", "2025-11")
     world.corrected[("2026-01", "TR", "76042910")] = 1500
     assert "  2026-01: 4 rows changed, 0 added, 0 removed" in command()
+    nothing = command("--start", "2027-01", "--end", "2027-12")
+    assert "nothing to download" in nothing
+    assert "rows changed" not in nothing

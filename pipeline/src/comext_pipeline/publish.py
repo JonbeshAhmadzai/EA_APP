@@ -22,7 +22,7 @@ from comext_pipeline.settings import Month, ScopeSettings, Settings, StorageSett
 from comext_pipeline.transform import KEYS, MEASURES
 
 BASE = "base/v1"
-# How many refreshes the manifest remembers: three years.
+# How many publications the manifest remembers. A complete backfill is one for each year.
 HISTORY = 36
 DIMENSIONS = ("products", "geo", "divisions")
 HS2 = {"26", "28", "76", "87"}

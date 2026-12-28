@@ -12,7 +12,7 @@ from pathlib import Path
 import polars as pl
 
 from comext_pipeline import __version__
-from comext_pipeline.eurostat import EurostatClient, EurostatError, Query
+from comext_pipeline.eurostat import EurostatClient, EurostatError, EurostatUnavailable, Query
 from comext_pipeline.extract import (
     Batch,
     BatchStore,
@@ -145,10 +145,13 @@ def refresh(
     base = store.root / "site" / BASE
     old = verify(str(base)) if (base / "manifest.json").exists() else None
     reference = store.root / "reference"
-    write_reference(fetch_reference(client, settings), reference)
-    now = datetime.now(UTC)
     since = old.data_as_of if old else settings.scope.start
-    newest = latest_complete_month(client, settings.scope, since, now.date())
+
+    def prepare() -> str:
+        write_reference(fetch_reference(client, settings), reference)
+        return latest_complete_month(client, settings.scope, since, datetime.now(UTC).date())
+
+    newest = patiently(prepare, settings, sleep)
     months = settings.refresh.months
     first = start or first_month(settings.scope, old.data_as_of if old else None, newest, months)
     last = min(end or newest, newest)
@@ -166,6 +169,19 @@ def refresh(
         build_facts(settings, store, reference, batch_id)
         batch_ids.append(batch_id)
     return publish(settings, store, reference, batch_ids, golden)
+
+
+def patiently[Result](
+    ask: Callable[[], Result], settings: Settings, sleep: Callable[[float], None]
+) -> Result:
+    """Ask again after a pause when Eurostat is down."""
+    for _ in range(settings.refresh.attempts - 1):
+        try:
+            return ask()
+        except EurostatUnavailable as error:
+            print(f"{error}. Trying again in {settings.refresh.pause_seconds:.0f} s", flush=True)
+            sleep(settings.refresh.pause_seconds)
+    return ask()
 
 
 def download(
@@ -230,6 +246,7 @@ def main() -> None:
         refresh_reference(settings, reference)
         return
     if arguments.command == "refresh":
+        started = datetime.now(UTC)
         try:
             with EurostatClient(settings.eurostat) as client:
                 manifest = refresh(
@@ -238,7 +255,8 @@ def main() -> None:
         except (*FAILURES, RefreshError, ReferenceDataError, EurostatError) as error:
             sys.exit(str(error))
         print(manifest.summary())
-        for change in manifest.history[-1].revised:
+        # Without anything to download, this is still the manifest of the refresh before.
+        for change in manifest.history[-1].revised if manifest.built_at >= started else ():
             print(
                 f"  {change.month}: {change.changed} rows changed, "
                 f"{change.added} added, {change.removed} removed"

@@ -25,6 +25,7 @@ permissions: {}
 concurrency:
   group: publish-base
   cancel-in-progress: false
+  queue: max # otherwise a newer run would replace one that waits
 
 jobs:
   refresh:
@@ -33,7 +34,6 @@ jobs:
     permissions:
       contents: write # the gh-pages branch, and the raw files in a release
     env:
-      GH_TOKEN: ${{ github.token }}
       GIT_AUTHOR_NAME: github-actions[bot]
       GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       GIT_COMMITTER_NAME: github-actions[bot]
@@ -52,8 +52,10 @@ jobs:
           mkdir -p data/site
           git fetch --depth 1 "https://github.com/$GITHUB_REPOSITORY" gh-pages
           git archive FETCH_HEAD base/v1 | tar -x -C data/site
+          cp data/site/base/v1/manifest.json "$RUNNER_TEMP/before.json"
 
       - name: Download, check and add the new figures
+        id: refresh
         env:
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
@@ -64,10 +66,16 @@ jobs:
             tail -n 12 "$RUNNER_TEMP/output" | sed -z 's/%/%25/g; s/\n/%0A/g; s/^/::error::/'
             exit 1
           }
+          # Publishing the same base again would remove the files of the version before, which open tabs still need.
+          if ! cmp -s "$RUNNER_TEMP/before.json" data/site/base/v1/manifest.json; then
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
 
       # Also when a check failed: the raw files show why.
       - name: Keep the raw files
         if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s globstar nullglob
           files=(data/raw/**/*.parquet)
@@ -77,11 +85,15 @@ jobs:
           gh release upload raw-data "${files[@]}"
 
       - name: Publish
+        if: steps.refresh.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git
           pipeline/scripts/deploy_pages.sh data/site "https://github.com/$GITHUB_REPOSITORY"
 
       - name: Wait until it is live, and check it
+        if: steps.refresh.outputs.changed
         run: |
           url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/base/v1"
           for _ in {1..40}; do

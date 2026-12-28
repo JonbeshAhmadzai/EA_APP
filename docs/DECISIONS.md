@@ -230,7 +230,7 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 3. **The workflows also start with a tag** (`refresh-...`, `backfill-...`). The button on GitHub needs a login there, and only exists after a
    workflow is on `main`. A tag needs the same right to write to the repository.
 4. **`backfill.yml` calls `refresh.yml` once for each year,** so there is one way to download, check and publish. Never two run at the
-   same time. All years in one job could take longer than GitHub's limit of 6 hours: on 2026-12-28, 13 months once
+   same time: others wait in line. All years in one job could take longer than GitHub's limit of 6 hours: on 2026-12-28, 13 months once
    took 53 minutes, and 12 months once took 14. Each year is published when it is ready. If a division
    changes, this doesn't work, because all years must change together. Then publish from a computer, as `docs/DATA_CONTRACT.md` says.
 5. **Raw files are kept in the GitHub release `raw-data`,** also when a check fails. Nothing is deleted there: a refresh adds about 25 MB, and
@@ -242,7 +242,7 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 8. **GitHub pauses scheduled workflows in a public repository after 60 days without activity.** The refresh pushes to `gh-pages`
    each month, which should count, but GitHub doesn't say what counts. We don't switch the workflow on again from within it: GitHub sends
    the emails about failures to the person who did that last, and that would then be a robot. Instead, Data status warns when
-   the last refresh is more than 45 days old.
+   the last refresh of the newest months is more than 45 days old.
 9. **The workflow uses GitHub's own token,** which ends with the run. There are no stored secrets.
 10. **`geo` has the first and last month in which a partner had trade.** Countries without any come last in the lists of the app.
 11. **An extract stays complete when Eurostat adds a product code later.** The app leaves out codes whose first trade is after

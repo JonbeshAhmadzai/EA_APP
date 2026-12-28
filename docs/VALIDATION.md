@@ -792,7 +792,7 @@ its own SQL: 0 different. All ten findings are handled:
 
 ---
 
-## Phase 11 — Scheduler and refresh   Status: ready for review
+## Phase 11 — Scheduler and refresh   Status: APPROVED
 
 **Goal:** new months and Eurostat's corrections arrive every month without anybody's work, and wrong figures never go online.
 
@@ -821,10 +821,10 @@ log said:
 This used `publish`, the last step of a refresh, with a download from before. `pipeline/tests/test_refresh.py` tests the whole refresh
 the same way against an invented Eurostat, also with rows that appear and disappear.
 
-**3. A failing check:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52368830940>, with one golden value doubled, in a commit that is on no branch:
+**3. A failing check:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52368830940>, with one golden value doubled, in a commit that is on no branch. To save time, it downloaded one month instead of 13:
 ```
 1 golden values don't match:
-  7601 EU27_2020 EXT_EU27_2020 import 2025-03 qty_tonnes: golden 928586.824, base 464293.412
+  7601 EU27_2020 EXT_EU27_2020 import 2025-03 qty_tonnes: golden 928586.824, base 464293.41199999995
 ```
 The step "Publish" was skipped. An earlier run with the same change had failed too, and after it `gh-pages` was still at `7924717` and the live
 manifest was the same, byte for byte.
@@ -836,17 +836,32 @@ repository would have room for a refresh and about 240 pushes. The repository is
 **Backfill of one year:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52380587218>, started with a tag for 2026 only, 8 minutes. It
 published 2026-01 to 2026-09, and the live check passed. More than one year in one run was not tried.
 
-**Tests:** 308 Python tests, 67 unit tests of the app, and all browser tests on GitHub.
+**Tests:** 309 Python tests, 70 unit tests of the app, and all browser tests on GitHub.
 
 **What the tests found, fixed:** two refreshes in the same second had the same name. This failed on GitHub's faster computers only.
 
+**After the review** (`docs/reviews/phase-11.md`), all nine findings are handled:
+- 1: an extract only counts as complete without a new code if it asked for the heading of that code. The test has the reviewer's case.
+- 2: the first requests to Eurostat are tried again after a pause too.
+- 3: runs wait in line instead of replacing each other.
+- 4: a backfill of an early year no longer hides a late refresh.
+- 5: the app says "last extracted", because older months can be from an earlier day.
+- 6: a run without anything to download doesn't publish.
+- 7: the statements above and in `README.md` are corrected.
+- 8: only the two steps that need it get GitHub's token.
+- 9: the late warning and the history have tests, and the wording is right for one row and for the first entry.
+
 ### Known limitations
 - The schedule itself has not run yet. The first time is 2027-01-20, after this branch is on `main`.
-- GitHub may pause the schedule after 60 days without activity. Data status warns after 45 days without a refresh.
+- GitHub may pause the schedule after 60 days without activity. Data status warns after 45 days without a refresh of the newest months.
 - Corrections of months older than 13 months only come with a backfill, by hand.
-- Eurostat's speed varies: on the same evening, 13 months took 53 minutes and 9 months took 6. If a download fails three times, the run fails and must be started again.
+- Eurostat's speed varies: on the same evening, 13 months took 53 minutes and 9 months took 6. If Eurostat fails three times,
+  with pauses of 5 minutes, the run fails and must be started again.
 - If Eurostat adds a partner or changes a total, the refresh stops on purpose until the settings are updated.
+- If Eurostat corrects a golden value of 2024-06 or 2025-03 by more than 0.5%, the backfill of that year fails until
+  `reference/golden_values.csv` is updated.
+- During a backfill, the files of an open tab can disappear after the second changed year. The app then needs a reload.
 - The raw files of 2018 to 2025 are on Jonbesh's computer only, until the first complete backfill.
 
 ### Date / commit SHA
-2026-12-28 / the tip of `phase-11-refresh`
+2026-12-28 / approved at `e9e82bd`. The fixes after it are in the last commit of `phase-11-refresh`.
