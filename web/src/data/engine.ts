@@ -47,12 +47,30 @@ async function claim(): Promise<Mode> {
   });
 }
 
+const REMOVE = 'remove-workspace';
+/** Removes a workspace that can't be opened when the app starts again: now, the database still holds the file. */
+export function removeWorkspace() {
+  localStorage.setItem(REMOVE, 'yes');
+  window.location.reload();
+}
+async function removeIfAsked() {
+  if (!localStorage.getItem(REMOVE)) return;
+  const root = await navigator.storage.getDirectory();
+  for (const name of [WORKSPACE, `${WORKSPACE}.wal`]) {
+    await root.removeEntry(name).catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+    });
+  }
+  localStorage.removeItem(REMOVE);
+}
+
 async function start(): Promise<Engine> {
   const [db, claimed] = await Promise.all([startDuckDB(), claim()]);
   let mode = claimed;
   const query = { castBigIntToDouble: true };
   if (mode === 'saved') {
     try {
+      await removeIfAsked();
       await db.open({
         path: `opfs://${WORKSPACE}`,
         accessMode: DuckDBAccessMode.READ_WRITE,
@@ -96,14 +114,6 @@ export async function select(
     return table.toArray().map((row: { toJSON: () => Row }) => ({ ...row.toJSON() }));
   } finally {
     await statement.close();
-  }
-}
-
-/** Removes a workspace that can't be opened. The page must be loaded again afterwards. */
-export async function removeWorkspace() {
-  const root = await navigator.storage.getDirectory();
-  for (const name of [WORKSPACE, `${WORKSPACE}.wal`]) {
-    await root.removeEntry(name).catch(() => undefined);
   }
 }
 

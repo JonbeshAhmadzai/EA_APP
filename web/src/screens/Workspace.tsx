@@ -239,13 +239,13 @@ export function Workspace() {
         title="Delete this data?"
         description={`“${deleting?.name ?? ''}” is removed from your workspace. You can extract it from Eurostat again.`}
         action="Delete data"
-        onConfirm={() => {
-          if (!deleting) return;
-          void attempt(async () => {
+        onConfirm={() =>
+          deleting &&
+          attempt(async () => {
             await deletePull(deleting.id);
             forgetResults();
-          }, 'Data deleted.');
-        }}
+          }, 'Data deleted.')
+        }
       />
       <Confirm
         open={restoring}
@@ -268,10 +268,7 @@ export function Workspace() {
         description="Presets, notes and extracted data in this browser are deleted for good. A backup that you made before can be restored afterwards."
         action="Delete and start again"
         onConfirm={() => {
-          void attempt(async () => {
-            await removeWorkspace();
-            window.location.reload();
-          });
+          removeWorkspace();
         }}
       />
     </Page>

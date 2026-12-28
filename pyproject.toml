@@ -47,6 +47,7 @@ allowed-confusables = ["–"]
 
 [tool.ruff.lint.per-file-ignores]
 "pipeline/tests/**" = ["S101", "S603"]
+"web/e2e/**" = ["S101", "S608"]
 
 [tool.mypy]
 strict = true

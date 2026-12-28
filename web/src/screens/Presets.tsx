@@ -97,9 +97,7 @@ export function Presets() {
         title="Delete this preset?"
         description={`“${deleting?.name ?? ''}” can’t be brought back. The data itself is not deleted.`}
         action="Delete preset"
-        onConfirm={() => {
-          if (deleting) void attempt(() => deletePreset(deleting.id), 'Preset deleted.');
-        }}
+        onConfirm={() => deleting && attempt(() => deletePreset(deleting.id), 'Preset deleted.')}
       />
       <Dialog
         open={renaming !== undefined}

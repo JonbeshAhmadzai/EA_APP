@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Command } from 'cmdk';
 import { Bookmark, Clock, Search as Glass } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWorkspace, type Opened } from '../data/workspace';
 import { reports } from '../reports/reports';
 import { useReturnFocus } from '../ui/focus';
@@ -26,6 +26,11 @@ interface Entry {
 export function Search() {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  // The best match is at the top.
+  useEffect(() => {
+    list.current?.scrollTo(0, 0);
+  }, [typed]);
   const { presets, recent } = useWorkspace();
   const navigate = useNavigate();
   const focus = useReturnFocus();
@@ -124,7 +129,11 @@ export function Search() {
               <Command.Empty className="px-3 py-6 text-center text-muted">
                 Nothing found. Products and countries are in Code browser.
               </Command.Empty>
-              <Command.List label="Results" className="max-h-[60vh] overflow-y-auto p-1.5">
+              <Command.List
+                ref={list}
+                label="Results"
+                className="max-h-[60vh] overflow-y-auto p-1.5"
+              >
                 {found.length > 0 &&
                   groups.map((group) => (
                     <Command.Group key={group} heading={group} className={GROUP}>

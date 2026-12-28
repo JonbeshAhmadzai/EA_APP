@@ -27,7 +27,8 @@ interface Case {
 interface Result {
   name: string;
   rows: Row[];
-  labels: Record<string, string>;
+  /** Only for reports: queries of Data explorer have no latest month. */
+  labels: Record<string, string> | null;
 }
 
 const cases = JSON.parse(readFileSync(here('../../sql/tests/cases.json'), 'utf8')) as Case[];
@@ -40,7 +41,7 @@ test.beforeAll(async () => {
     maxBuffer: 64_000_000,
   });
   python = JSON.parse(output.toString()) as Result[];
-  // The app doesn't show reports yet, so the browser loads the modules themselves.
+  // This test compares every query, also those that no page shows. So the browser loads the modules themselves.
   server = await createServer({
     root: here('..'),
     logLevel: 'error',
@@ -99,6 +100,7 @@ test('every query gives the same rows in Python and in the browser', async ({ pa
 
 test('headers are the same in Python and in the browser', () => {
   cases.forEach(({ name, parameters }, index) => {
+    if (!parameters.latest) return;
     expect(labels(String(parameters.latest)), name).toEqual(python[index]?.labels);
   });
 });
@@ -167,6 +169,7 @@ const PERIOD = /(?:(?:Jan–)?[A-Z][a-z]{2} |H1 )?\b20\d\d\b/g;
 test('findings only say what the cells they refer to show', () => {
   let count = 0;
   cases.forEach((one, index) => {
+    if (!one.parameters.latest) return;
     const context = contextOf(one);
     for (const [rows, findings] of findingsOf(one.view, python[index]?.rows ?? [], context)) {
       expect(findings.length, one.name).toBeLessThanOrEqual(5);

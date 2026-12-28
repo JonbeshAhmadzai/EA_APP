@@ -5,10 +5,11 @@
 import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm';
 import { create } from 'zustand';
 import type { Row, Value } from '../analysis/queries';
-import { readQuery, readSearch, type Query, type QuerySearch } from '../reports/query';
+import { readQuery, readSearch, toSearch, type Query, type QuerySearch } from '../reports/query';
 import { readChoice, type Choice } from '../reports/reports';
 import { Problem } from './base';
 import { forgetViews, select, task, type Mode } from './engine';
+import { isWhole } from './isWhole';
 
 /** Each step changes the tables of the version before it. Never change a step that people already have. */
 export const MIGRATIONS: string[][] = [
@@ -300,7 +301,7 @@ export async function savePull(
       [
         id,
         pull.name,
-        JSON.stringify(pull.query),
+        JSON.stringify(toSearch(pull.query)),
         pull.reporter,
         pull.flow,
         pull.products.join(),
@@ -347,6 +348,12 @@ const WRONG = 'This is not a backup of this app';
 
 /** Replaces the workspace by a backup. If anything is wrong with the file, the workspace stays as it is. */
 export async function restore(content: Uint8Array) {
+  if (!isWhole(content)) {
+    throw new Problem(
+      WRONG,
+      'The file is damaged, or it is another kind of file. Nothing was changed.',
+    );
+  }
   await task(async ({ db, connection }) => {
     // A new name each time: the database remembers files.
     const file = `restore-${String(nextId())}.duckdb`;

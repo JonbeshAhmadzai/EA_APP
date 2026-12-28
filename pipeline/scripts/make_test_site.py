@@ -1,7 +1,9 @@
 """Publish the fixture of the report queries like the shared base, for the browser tests of the app.
 
 Usage: make_test_site.py FOLDER
-The app reads it like the real one. It has fewer reporters and products, but every figure is real.
+The app reads it like the real one. The fixture has real figures, but not for every report. Where
+it has none, this adds invented ones, so that every report has something to show. They are never
+published.
 """
 
 import sys
@@ -17,10 +19,57 @@ from comext_pipeline.settings import load_settings
 EXTRACTED = datetime(2026, 12, 28, 5, 18, 23, tzinfo=UTC)
 
 
+MEMBERS = ("DE", "FR", "IT", "PL", "ES", "NL")
+PARTNERS = {
+    "extra_eu": ("CN", "TR", "NO", "CH", "GB", "US", "IN", "BH", "OM", "AE", "EG", "RS", "UA"),
+    "intra_eu": ("DE", "IT", "FR", "AT", "BE", "PL"),
+}
+
+
+def with_invented(facts: pl.DataFrame) -> pl.DataFrame:
+    """Add every missing combination of product group, flow and trade area, and of member states."""
+    codes = facts.sort("product_cn8").group_by("division").first()
+    products = {row["division"]: row for row in codes.iter_rows(named=True)}
+    areas = pl.read_parquet(FIXTURE / "geo.parquet").select(partner="code", area="trade_area")
+    keys = ("reporter", "division", "flow", "area")
+    known = set(facts.join(areas, on="partner").select(keys).unique().iter_rows())
+    months = facts["period"].unique().sort()
+    rows = []
+    for number, division in enumerate(sorted(products)):
+        product = products[division]
+        for reporter in ("EU27_2020", *MEMBERS):
+            for flow in ("1", "2"):
+                for area, partners in PARTNERS.items():
+                    if (reporter, division, flow, area) in known:
+                        continue
+                    # Reports by member state only use a few partners.
+                    some = partners if reporter == "EU27_2020" else partners[:3]
+                    for place, partner in enumerate(some):
+                        if partner == reporter:
+                            continue
+                        for index, period in enumerate(months):
+                            tonnes = 5000 / (place + 1) + 37 * (index % 12) + 101 * number
+                            tonnes /= 1 + MEMBERS.index(reporter) if reporter in MEMBERS else 0.2
+                            rows.append(
+                                {
+                                    **{key: product[key] for key in ("product_cn8", "hs4")},
+                                    "division": division,
+                                    "period": period,
+                                    "year": period.year,
+                                    "reporter": reporter,
+                                    "partner": partner,
+                                    "flow": flow,
+                                    "value_eur": round(tonnes * (2900 + 7 * index)),
+                                    "qty_tonnes": round(tonnes, 3),
+                                }
+                            )
+    return pl.concat([facts, pl.DataFrame(rows, schema_overrides=facts.schema)], how="diagonal")
+
+
 def main() -> None:
     folder = Path(sys.argv[1])
     storage = load_settings().storage
-    facts = pl.read_parquet(FIXTURE / "facts.parquet").with_columns(
+    facts = with_invented(pl.read_parquet(FIXTURE / "facts.parquet")).with_columns(
         hs2=pl.col("product_cn8").str.head(2)
     )
     files = []
