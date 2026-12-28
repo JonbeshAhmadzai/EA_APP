@@ -373,20 +373,24 @@ class SmallBatch:
         return self.root / "facts/b.parquet"
 
     def write(self, end: str = "2025-03", status: Status = Status.COMPLETE) -> None:
-        query = Query(
-            reporters=("DE",),
-            products=("76",),
-            flows=("1",),
-            indicators=(VALUE,),
-            start="2025-03",
-            end=end,
-        )
+        """Only the last chunk goes up to ``end``."""
+        queries = [
+            Query(
+                reporters=("DE",),
+                products=("76",),
+                flows=("1",),
+                indicators=(VALUE,),
+                start="2025-03",
+                end=last,
+            )
+            for last in ("2025-03", end)
+        ]
         batch = Batch(
             batch_id="b",
             dataset="DS-045409",
             created_at=datetime(2026, 12, 28, tzinfo=UTC),
             status=status,
-            chunks=[Chunk(query=query, route=Route.SYNC, status=status)],
+            chunks=[Chunk(query=q, route=Route.SYNC, status=status) for q in queries],
         )
         self.store.save(batch)
         path = self.store.raw_path(batch)
@@ -449,7 +453,10 @@ def without(**equal: str) -> Change:
         (without(indicator=VALUE), "2025-03 flow 1 extra_eu 2606 value_eur"),
         (without(indicator=QUANTITY), "qty_tonnes"),
         (without(indicator=SUPPLEMENTARY), "supp_qty"),
-        (without(flow="1"), "24 parts .* missing"),
+        (without(flow="2"), "2025-03 flow 2 extra_eu"),
+        (without(reporter="EU27_2020"), "20 parts|40 parts"),
+        (without(product="87081010", indicator=SUPPLEMENTARY), "8708 supp_qty"),
+        (without(flow="1"), "20 parts .* missing"),
         (lambda raw: raw.filter(~pl.col("product").str.starts_with("8708")), "8708 value_eur"),
         (
             lambda raw: raw.filter(~pl.col("partner").is_in(["FR", "INT_EU27_2020"])),

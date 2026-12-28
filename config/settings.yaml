@@ -25,3 +25,10 @@ scope:
     EXT_EA21, INT_EA21]
   product_prefixes: ["76", "8708", "281820", "2606"]
   flows: {import: "1", export: "2"}
+
+# GitHub's limits: 1 GB for a Pages site, 100 MB for one file.
+storage:
+  limit_mb: 1000
+  max_file_mb: 100
+  warn_share: 0.7
+  block_share: 0.9

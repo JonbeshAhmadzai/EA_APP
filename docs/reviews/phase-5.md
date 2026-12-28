@@ -108,3 +108,58 @@ repeated from the builder's list. 15 pass every test (finding 2).
 ## Verdict: APPROVED
 Criteria 1 to 4 are met, and the facts are correct in every row I could check. Criterion 5 stays open until
 Phase 7. Findings 1 and 2 should be handled before Phase 6 publishes data.
+
+---
+
+# Re-check
+
+Commit: `28a3795` (`phase-5-transform`, PR #6), changes since `0045dee`. Date: 2026-12-28. New clone from
+GitHub, new venv. The review above is unchanged and applies to `0045dee`.
+
+`uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (131 passed, 3 live tests
+deselected) and gitleaks pass. **CI on PR #6 is green** for this commit: `python`, `web` and `secret-scan`.
+`transform` still accepts 2025-03 and 2019-06, and writes byte-identical files to those I checked before.
+
+## The five findings
+
+1. **Fixed, except for part of the supplementary quantities (finding 6).** On the full 2025-03 file, every
+   gap that was accepted before is now refused: all values, all quantities, all supplementary quantities,
+   either flow, 8708, 2606, Intra-EU. So are 76, 281820, Extra-EU, 2606 exports to Intra-EU alone, the tonnes of 8708
+   imports alone, a missing second month, and a second month without Intra-EU.
+2. **Fixed.** All 15 code breaks that passed every test now fail at least one.
+3. **Fixed.** `docs/VALIDATION.md` says that Phase 7 must connect the golden check.
+4. **Fixed.** NaN and infinity are refused with "must be a finite number".
+5. **Fixed.** `docs/DECISIONS.md` names the totals that can be rebuilt, and those that can't.
+
+**Could `require_complete` refuse a valid month?** Not in the data so far. Two small Eurostat requests for the EU27, with the
+Extra-EU and Intra-EU totals, 2018-01 to 2026-10:
+- **EUR and tonnes:** 76, 8708, 281820 and 2606 have both, in both flows and areas, in all 105 months to
+  2026-09.
+- **Supplementary quantity:** present in both flows and areas in the same 105 months.
+- **2026-10:** no Intra-EU figures, so it is refused, as intended.
+
+The thinnest slice is bauxite (2606). If a future month really had no bauxite trade in one flow and area, the
+batch would be refused. That is a visible stop, not wrong data.
+
+## New findings
+
+6. **Not blocking — `pipeline/src/comext_pipeline/quality.py`, `require_complete`: supplementary quantity can
+   still be partly missing.** It only has to exist somewhere in each month, flow and area. If it is missing
+   for all of 8708, all of 76, or one code, totals included, the batch passes. Eurostat publishes no HS
+   totals for it, so nothing else can show this. `docs/DATA_CONTRACT.md`, section 10, says facts are written
+   "only if nothing is missing", and its completeness paragraph doesn't mention the supplementary rule.
+   Describe the rule and this limit there. Requiring it for 76 and 8708 separately may be possible; I did
+   not check that for every month.
+7. **Not blocking — `pipeline/tests/test_transform.py`: three breaks of the new check pass every test:**
+   checking imports only, accepting any reporter instead of the EU27, and taking the end month from the first
+   chunk only. The other seven I tried are caught. A case without exports would cover the first.
+8. **Not blocking — `quality.py`, `require_complete`: one message can mislead.** When supplementary quantity
+   is missing, it lists `2606 supp_qty` and `281820 supp_qty`, which never exist.
+
+## Not verified
+- Criterion 5 with real golden values, as before.
+- `transform` on months other than 2025-03 and 2019-06, and on a real batch of several months. I simulated the second month.
+
+## Final verdict: APPROVED
+All five findings are handled, and the new check is right for every month published so far. Findings 6 to 8
+can be handled later.

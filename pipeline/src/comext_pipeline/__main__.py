@@ -3,6 +3,7 @@
 import argparse
 import re
 import sys
+from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -10,7 +11,15 @@ import polars as pl
 
 from comext_pipeline import __version__
 from comext_pipeline.eurostat import EurostatClient, Query
-from comext_pipeline.extract import Batch, BatchStore, Status, create_batch, run_batch
+from comext_pipeline.extract import (
+    Batch,
+    BatchStore,
+    ExtractError,
+    Status,
+    create_batch,
+    run_batch,
+)
+from comext_pipeline.publish import BASE, PublishError, publish, verify
 from comext_pipeline.quality import (
     FACT_TABLE,
     RAW_TABLE,
@@ -66,35 +75,56 @@ def full_scope_queries(settings: Settings, reference: Path, start: str, end: str
 
 
 def build_facts(settings: Settings, store: BatchStore, reference: Path, batch_id: str) -> Path:
-    """Transform a complete batch, and write its facts only if every check passes."""
+    """Transform a complete batch, and write its facts only if every check passes.
+
+    Works through one month at a time, because a year of raw data doesn't fit in memory twice.
+    """
     batch = store.load(batch_id)
     if batch.status != Status.COMPLETE:
         raise TransformError(f"Batch {batch_id} is {batch.status}. Finish it with: resume")
-    raw = pl.read_parquet(store.raw_path(batch))
+    raw = pl.scan_parquet(store.raw_path(batch))
     products = pl.read_parquet(reference / "products.parquet")
     geo = pl.read_parquet(reference / "geo.parquet")
-    validate(RAW_TABLE, raw, "raw")
-    facts = to_facts(raw, products, geo)
-    validate(FACT_TABLE, facts, "fact")
     first = date.fromisoformat(min(chunk.query.start for chunk in batch.chunks) + "-01")
     last = date.fromisoformat(max(chunk.query.end for chunk in batch.chunks) + "-01")
     months = pl.date_range(first, last, "1mo", eager=True).to_list()
-    require_complete(facts, geo, months, settings.scope.product_prefixes)
-    checks = [
-        check_products(raw, facts, products),
-        check_partners(raw, facts, geo, settings.scope.partner_aggregates),
-        check_members(facts),
-    ]
-    require_match(checks)
-    for check in checks:
-        print(f"{check['check'][0]}: {check.height} totals match")
-    path = store.root / "facts" / f"{batch_id}.parquet"
+    if outside := raw.filter(~pl.col("period").is_in(months)).select(pl.len()).collect().item():
+        raise TransformError(f"{outside} raw rows are outside {first:%Y-%m} to {last:%Y-%m}")
+    totals: Counter[str] = Counter()
+    parts = []
+    for period in months:
+        facts, matched = check_month(
+            settings, raw.filter(pl.col("period") == period).collect(), products, geo, period
+        )
+        parts.append(facts)
+        totals.update(matched)
+    for name, count in totals.items():
+        print(f"{name}: {count} totals match")
+    facts = pl.concat(parts)
+    path = store.facts_path(batch_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     facts.write_parquet(temporary)
     temporary.replace(path)
     print(f"{path}: {facts.height} rows")
     return path
+
+
+def check_month(
+    settings: Settings, raw: pl.DataFrame, products: pl.DataFrame, geo: pl.DataFrame, period: date
+) -> tuple[pl.DataFrame, dict[str, int]]:
+    """The checked facts of one month, and how many totals matched in each check."""
+    validate(RAW_TABLE, raw, "raw")
+    facts = to_facts(raw, products, geo)
+    validate(FACT_TABLE, facts, "fact")
+    require_complete(facts, geo, [period], settings.scope.product_prefixes)
+    checks = [
+        check_products(raw, facts, products),
+        check_partners(raw, facts, geo, settings.scope.partner_aggregates),
+        check_members(facts),
+    ]
+    require_match(checks)
+    return facts, {check["check"][0]: check.height for check in checks}
 
 
 def report(store: BatchStore, batch: Batch) -> int:
@@ -123,6 +153,10 @@ def main() -> None:
     resume.add_argument("batch_id")
     transform = commands.add_parser("transform", help="turn a complete batch into checked facts")
     transform.add_argument("batch_id")
+    add = commands.add_parser("publish", help="add checked facts to the shared base")
+    add.add_argument("batch_ids", nargs="+")
+    check = commands.add_parser("verify", help="check a base against its manifest")
+    check.add_argument("base", nargs="?", help="folder or web address, by default the local base")
     arguments = parser.parse_args()
 
     settings = load_settings()
@@ -131,10 +165,15 @@ def main() -> None:
     if arguments.command == "reference":
         refresh_reference(settings, reference)
         return
-    if arguments.command == "transform":
+    if arguments.command in ("transform", "publish", "verify"):
         try:
-            build_facts(settings, store, reference, arguments.batch_id)
-        except (QualityError, TransformError) as error:
+            if arguments.command == "transform":
+                build_facts(settings, store, reference, arguments.batch_id)
+            elif arguments.command == "publish":
+                print(publish(settings.storage, store, reference, arguments.batch_ids).summary())
+            else:
+                print(verify(arguments.base or str(store.root / "site" / BASE)).summary())
+        except (ExtractError, QualityError, TransformError, PublishError) as error:
             sys.exit(str(error))
         return
     with EurostatClient(settings.eurostat) as client:

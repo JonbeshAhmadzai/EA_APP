@@ -102,6 +102,9 @@ class BatchStore:
             raise ExtractError(f"There is no batch {batch_id} in {self.root}")
         return Batch.model_validate_json(path.read_text(encoding="utf-8"))
 
+    def facts_path(self, batch_id: str) -> Path:
+        return self.root / "facts" / f"{batch_id}.parquet"
+
     def has_chunk(self, batch_id: str, index: int, rows: int | None) -> bool:
         """Whether the chunk's file is there, readable and as long as recorded."""
         try:

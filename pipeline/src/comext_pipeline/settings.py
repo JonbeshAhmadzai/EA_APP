@@ -39,9 +39,17 @@ class ScopeSettings(_Model):
     flows: dict[str, str]
 
 
+class StorageSettings(_Model):
+    limit_mb: int = Field(gt=0)
+    max_file_mb: int = Field(gt=0)
+    warn_share: float = Field(gt=0, lt=1)
+    block_share: float = Field(gt=0, lt=1)
+
+
 class Settings(_Model):
     eurostat: EurostatSettings
     scope: ScopeSettings
+    storage: StorageSettings
 
 
 def load_settings(path: Path = DEFAULT_PATH) -> Settings:

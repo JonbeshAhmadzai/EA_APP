@@ -124,3 +124,18 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    member states. The tolerance is exact, because Eurostat's figures are.
 4. **Golden values after the transform:** the check exists and is tested with totals published by Eurostat.
    The real golden values are still postponed to Phase 7.
+
+## Phase 6
+
+1. **The base is on GitHub Pages, not R2** (see Phase 1), so the budget is GitHub's 1 GB per site instead of
+   8 GB: warn at 70%, refuse at 90%. A single file may not exceed 100 MB.
+2. **`gh-pages` always holds one commit and is force-pushed.** With normal commits, every replaced file would
+   stay in the repository forever. The cost is that an older base can't be restored from git; it has to
+   be published again from the raw files.
+3. **File names contain a hash of the content.** The brief suggests a new folder per publish. Hashes give the
+   same safety, and unchanged years keep their name, so browsers can keep them in their cache.
+4. **The first full download runs on Jonbesh's computer, not through `backfill.yml`.** A workflow can only be started
+   with a GitHub login, which this setup doesn't have. The workflow is built together with
+   `refresh.yml` in Phase 11, where both can be tested. Until then the raw files exist only in the local `data/`.
+5. **Jonbesh delegated the approval of the size projection** on 2026-12-28.
+6. **CI also runs on `phase-*` branches,** so a phase can be checked and merged without a pull request.

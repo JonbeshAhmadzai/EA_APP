@@ -18,6 +18,8 @@ from comext_pipeline.units import INDICATORS
 # Eurostat's totals match to the last unit. This only absorbs floating-point noise.
 TOLERANCE = {"value_eur": 0.5, "qty_tonnes": 0.001, "supp_qty": 0.5}
 EXAMPLES = 5
+# Alumina and bauxite have no supplementary unit.
+WITH_SUPPLEMENTARY = ("76", "8708")
 
 
 class QualityError(Exception):
@@ -121,7 +123,7 @@ def require_complete(
 
     The totals can't show this: when a slice is missing everywhere, there is nothing to compare.
     Every month needs both flows and trade areas, with EUR and tonnes for each start of a product
-    code in ``products``. Supplementary quantity must appear, but not for every product.
+    code in ``products``. ``WITH_SUPPLEMENTARY`` products also need a supplementary quantity.
     """
     areas = ["extra_eu", "intra_eu"]
     expected = (
@@ -141,11 +143,10 @@ def require_complete(
         .group_by(slices)
         .agg(pl.col(m).count() for m in MEASURES)
     )
-    counts = expected.join(found, on=slices, how="left").with_columns(
-        pl.col("supp_qty").sum().over("period", "flow", "trade_area")
-    )
+    counts = expected.join(found, on=slices, how="left")
+    needed = (pl.col("measure") != "supp_qty") | pl.col("product").is_in(WITH_SUPPLEMENTARY)
     missing = counts.unpivot(MEASURES, index=slices, variable_name="measure").filter(
-        pl.col("value").fill_null(0) == 0
+        needed, pl.col("value").fill_null(0) == 0
     )
     if not missing.is_empty():
         examples = [
