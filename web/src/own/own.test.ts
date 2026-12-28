@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codesAt, isTooLarge, liveRequests, type LiveQuery } from '../data/eurostat';
 import { analysisOf, kindsOf, obstacle, optionsFor, withPartner } from './analyses';
-import { guess } from './columns';
+import { guess, quantityUnitOf, valueUnitOf } from './columns';
 import { profileOf } from './profile';
 
 describe('columns of a file', () => {
@@ -54,6 +54,53 @@ describe('columns of a file', () => {
     expect(guess(['Month', 'Country', 'HS code', 'Tonnes']).sure).toBe(false); // import or export?
     expect(guess(['a', 'b']).mapping.columns).toEqual({});
   });
+
+  it.each([
+    ['Value (€)', '1'],
+    ['VALUE_IN_EUROS', '1'],
+    ['Value (€ ’000)', '1000'],
+    ['Value EUR 000', '1000'],
+    ['Value (TEUR)', '1000'],
+    ['Value (1,000 EUR)', '1000'],
+    ['Value (EUR mn)', '1000000'],
+    ['Value (EUR bn)', '1000000000'],
+    ['Value', undefined],
+    ['Value (USD)', undefined],
+    ['Value EUR 2024', undefined],
+  ])('value in %s', (header, unit) => {
+    expect(valueUnitOf(header)).toBe(unit);
+  });
+  it.each([
+    ['qty_tonnes', '1'],
+    ['QUANTITY_IN_100KG', '0.1'],
+    ['Net weight (kg)', '0.001'],
+    ['Quantity (1000 kg)', '1'],
+    ['Quantity (1,000 kg)', '1'],
+    ["Tonnes ('000)", '1000'],
+    ['Quantity (thousand tonnes)', '1000'],
+    ['Quantity (kilotonnes)', '1000'],
+    ['Quantity', undefined],
+    ['Short tons', undefined],
+  ])('quantity in %s', (header, unit) => {
+    expect(quantityUnitOf(header)).toBe(unit);
+  });
+
+  it('never takes a price or a change for a value, and asks when several columns fit', () => {
+    const start = ['Month', 'Country', 'HS code', 'Flow'];
+    const found = (...more: string[]) => {
+      const { mapping, sure } = guess([...start, ...more]);
+      return [mapping.columns.value, mapping.columns.quantity, sure];
+    };
+    expect(found('EUR per tonne', 'Trade value (EUR)', 'Tonnes')).toEqual([
+      'Trade value (EUR)',
+      'Tonnes',
+      true,
+    ]);
+    expect(found('Value EUR change %', 'Total EUR')).toEqual(['Total EUR', undefined, true]);
+    expect(found('Tonnes_YoY', 'Net tonnes')).toEqual([undefined, 'Net tonnes', true]);
+    expect(found('Value (EUR) 2024', 'Value (EUR) 2025')[2]).toBe(false);
+    expect(found('Tonnes', 'Net weight (kg)')[2]).toBe(false);
+  });
 });
 
 const row = (
@@ -67,6 +114,7 @@ const row = (
   name,
   n: 10,
   note,
+  lost: 0,
 });
 const months = Array.from({ length: 9 }, (_, index) => `2026-0${String(index + 1)}`);
 const profile = profileOf([

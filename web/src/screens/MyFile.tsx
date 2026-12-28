@@ -25,9 +25,11 @@ import type { Problem } from '../data/base';
 import {
   analyses,
   analysisOf,
+  comparesReporters,
   hasMembers,
   kindsOf,
   LEVEL_NAMES,
+  losesTrade,
   obstacle,
   optionsFor,
   periodsOf,
@@ -81,6 +83,12 @@ const FIELD_NAMES: { field: Field; label: string }[] = [
   { field: 'description', label: 'Description (optional)' },
 ];
 
+/** "1,234" as 1.234 and as 1234. */
+const readingsOf = (figure: string) => ({
+  decimal: figure.replace(',', '.'),
+  thousands: figure.replace(/[.,]/, ''),
+});
+
 /** Which column is which, when the app can't tell. */
 function Columns({ opened }: { opened: Opened }) {
   const [mapping, setMapping] = useState<Mapping>(opened.mapping);
@@ -109,6 +117,15 @@ function Columns({ opened }: { opened: Opened }) {
     >
       <Notice title="Which column is which?">
         Check what the app found in {opened.name}, and choose the rest.
+        {opened.unclear && (
+          <>
+            {' '}
+            <strong>
+              The figure “{opened.unclear}” can mean two things. Say which, because a mistake would
+              be a factor of 1,000.
+            </strong>
+          </>
+        )}
       </Notice>
       {problem && <ProblemNotice problem={problem} />}
       <div className="grid gap-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -148,6 +165,23 @@ function Columns({ opened }: { opened: Opened }) {
             }}
           />
         )}
+        {opened.unclear && (
+          <Select
+            label={`What is ${opened.unclear}?`}
+            value={mapping.unclear}
+            options={[
+              { value: '', label: 'Choose…' },
+              { value: 'decimal', label: `${readingsOf(opened.unclear).decimal} (with decimals)` },
+              {
+                value: 'thousands',
+                label: `${readingsOf(opened.unclear).thousands} (no decimals)`,
+              },
+            ]}
+            onChange={(unclear) => {
+              setMapping({ ...mapping, unclear: unclear as Mapping['unclear'] });
+            }}
+          />
+        )}
         {!mapping.columns.flow && (
           <Select
             label="All rows are"
@@ -162,7 +196,11 @@ function Columns({ opened }: { opened: Opened }) {
           />
         )}
       </div>
-      <Button look="primary" type="submit" disabled={!isComplete(mapping) || reading}>
+      <Button
+        look="primary"
+        type="submit"
+        disabled={!isComplete(mapping) || (Boolean(opened.unclear) && !mapping.unclear) || reading}
+      >
         {reading ? 'Reading…' : 'Make the report'}
       </Button>
       <div
@@ -202,19 +240,49 @@ function Columns({ opened }: { opened: Opened }) {
 const several = (count: number, one: string, many: string) =>
   `${countLabel(count)} ${count === 1 ? one : many}`;
 
+const shareText = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 1 });
+const listed = (names: string[], most: number) =>
+  names.length > most
+    ? `${names.slice(0, most).join(', ')} and ${String(names.slice(most).length)} more`
+    : names.join(', ');
+
 /** What the person must know about the file before trusting the figures. */
-function remarks(profile: Profile, options: Options): string[] {
+function remarks(profile: Profile, options: Options, opened: Opened): string[] {
   const level = LEVEL_NAMES[options.level] ?? '';
   const here = profile.levels.find((one) => one.level === options.level);
   const lost = profile.notSplit.find((one) => one.level === options.level);
+  const gapText = ({ flow, who, when, count }: Profile['gaps'][number]) => {
+    const what = [flow && (flow === '2' ? 'exports' : 'imports'), who && `of ${who}`]
+      .filter(Boolean)
+      .join(' ')
+      .replace('of partners', 'with partners');
+    return `${what && `${what}: `}${count > 4 ? `${String(count)} ${profile.yearly ? 'years' : 'months'}, such as ${when.split(', ')[0] ?? ''}` : when}`;
+  };
   return [
+    ...(opened.otherSheets.length
+      ? [
+          `Only the sheet “${opened.sheet}” is read. The file also has ${listed(opened.otherSheets, 4)}. To use them together, put their rows in one sheet.`,
+        ]
+      : []),
+    ...(here && losesTrade(here)
+      ? [
+          `${shareText.format(here.lost)} of the trade in your file isn’t split into ${level} codes${lost ? ` (${listed(lost.codes.split(', '), 5)})` : ''}, so it is left out here. Choose a shorter level to have all of it.`,
+        ]
+      : []),
     ...(here?.addedUp
       ? [
           `The ${level} figures are added up from the longer codes in your file. Codes that aren’t in the file are missing in them.`,
         ]
       : []),
-    ...(lost
-      ? [`Your file doesn’t split ${lost.codes} into ${level} codes, so they are left out here.`]
+    ...(profile.gaps.length
+      ? [
+          `The file has no rows for ${listed(profile.gaps.map(gapText), 4)}. Totals, changes and balances with these ${profile.yearly ? 'years' : 'months'} are too low if there was trade.`,
+        ]
+      : []),
+    ...(profile.unknown.length
+      ? [
+          `These partners aren’t known to the app, so each counts as a country: ${listed(profile.unknown, 5)}. If one is a total, the figures count twice: choose the partners yourself.`,
+        ]
       : []),
     ...profile.leftOut.map(({ what, rows, example }) =>
       what === 'whole year'
@@ -226,9 +294,9 @@ function remarks(profile: Profile, options: Options): string[] {
     ...(profile.repeated
       ? [`${several(profile.repeated, 'row is', 'rows are')} in the file twice. They count once.`]
       : []),
-    ...(profile.gaps.length
+    ...(profile.different
       ? [
-          `The file has no rows for ${profile.gaps.length > 4 ? `${String(profile.gaps.length)} months, such as ${profile.gaps[0] ?? ''}` : profile.gaps.join(', ')}. If there was trade, the totals are too low.`,
+          `For ${several(profile.different, 'month, partner and product', 'combinations of month, partner and product')}, the file has different figures. They are added up. If some are older versions, remove those.`,
         ]
       : []),
   ];
@@ -445,21 +513,23 @@ function OptionsForm({ analysis, options, profile, change }: OptionsProps) {
           }}
         />
       )}
-      {has('reporter') && profile.reporters.length > 1 && (
-        <Select
-          label="Reporter"
-          value={options.reporter}
-          options={[
-            ...profile.reporters.map(({ code, name }) => ({ value: code, label: name })),
-            ...(hasMembers(profile)
-              ? [{ value: 'members', label: 'All EU countries added up' }]
-              : []),
-          ]}
-          onChange={(reporter) => {
-            change({ reporter });
-          }}
-        />
-      )}
+      {has('reporter') &&
+        profile.reporters.length > 1 &&
+        !comparesReporters(analysis.id, options, profile) && (
+          <Select
+            label="Reporter"
+            value={options.reporter}
+            options={[
+              ...profile.reporters.map(({ code, name }) => ({ value: code, label: name })),
+              ...(hasMembers(profile)
+                ? [{ value: 'members', label: 'All EU countries added up' }]
+                : []),
+            ]}
+            onChange={(reporter) => {
+              change({ reporter });
+            }}
+          />
+        )}
     </form>
   );
 }
@@ -562,7 +632,7 @@ function Analyse({
         analyse,
       ),
   });
-  const notes = remarks(profile, options);
+  const notes = remarks(profile, options, opened);
   const filtered = [
     ...(options.partners.length && analysis.options.includes('partners')
       ? ['the partners that you chose']
@@ -571,7 +641,14 @@ function Analyse({
   ];
   // With few countries in the file, "the total" is easily taken for all trade.
   const countries = profile.partners.filter(({ isTotal }) => !isTotal).length;
-  const isPart = countries > 0 && countries < 30;
+  const [area] = profile.areas;
+  const only =
+    countries < 30
+      ? several(countries, 'partner', 'partners')
+      : profile.areas.length === 1
+        ? `partners ${area === 'intra_eu' ? 'in' : 'outside'} the EU only`
+        : '';
+  const isPart = countries > 0 && only !== '';
   const nameOf = (list: { code: string; name: string }[], code: string) =>
     list.find((one) => one.code === code)?.name ?? code;
   const settings: [string, string][] = [
@@ -601,7 +678,7 @@ function Analyse({
       ? [
           [
             'Note',
-            `Totals, shares and places are of the ${several(countries, 'partner', 'partners')} in the file only, not of all trade.`,
+            `The file has ${only}. Totals, shares and places are of what is in the file, not of all trade.`,
           ] as [string, string],
         ]
       : []),
@@ -690,8 +767,8 @@ function Analyse({
               <ul className="list-disc space-y-0.5 pl-4">
                 {isPart && (
                   <li>
-                    The file has {several(countries, 'partner', 'partners')}. Totals, shares and
-                    places are of {countries === 1 ? 'this one' : 'these'} only, not of all trade.
+                    The file has {only}. Totals, shares and places are of what is in the file, not
+                    of all trade.
                   </li>
                 )}
                 {filtered.length > 0 && (
@@ -754,7 +831,7 @@ export default function MyFile() {
           </Button>
         }
       >
-        <Columns key={version} opened={opened} />
+        <Columns key={`${String(version)} ${opened.unclear ?? ''}`} opened={opened} />
       </Page>
     );
   // A new file starts with its own choices.

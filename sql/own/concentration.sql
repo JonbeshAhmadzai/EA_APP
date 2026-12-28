@@ -21,13 +21,14 @@ lines AS (
         any_value(partner_name) FILTER (place = 1 AND partner_kind <> 'unspecified') AS largest,
         sum(share) FILTER (place = 1 AND partner_kind <> 'unspecified') AS share_largest,
         sum(share) FILTER (place <= 3 AND partner_kind <> 'unspecified') AS share_three,
+        coalesce(sum(share) FILTER (partner_kind = 'unspecified'), 0) AS share_hidden,
         10000 * sum(share * share) FILTER (partner_kind <> 'unspecified') AS index_hhi
     FROM shares GROUP BY code
 ),
 ranked AS (SELECT *, row_number() OVER (ORDER BY code = '', amount DESC NULLS LAST, code) AS place FROM lines)
 SELECT CASE ranked.code WHEN '' THEN 'total' ELSE 'item' END AS kind, ranked.code,
     CASE ranked.code WHEN '' THEN 'All products together' ELSE own_products.name END AS name,
-    amount, partners, largest, share_largest, share_three, index_hhi
+    amount, partners, largest, share_largest, share_three, share_hidden, index_hhi
 FROM ranked LEFT JOIN own_products ON own_products.code = ranked.code
 WHERE (place <= $top_n OR ranked.code = '') AND amount > 0
 ORDER BY place

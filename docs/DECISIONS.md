@@ -274,9 +274,12 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 4. **"Analyse this data" goes through the same reader as a file.** Then both always give the same figures.
 5. **What a file contains twice counts once.** A code is left out where the file has a shorter code for the same trade; area totals are never
    added to countries; identical rows count once. The page says what was left out.
-6. **Only complete periods are compared,** within the first and last month of the file. A month without rows inside them counts as no trade, with a
-   warning.
+6. **Only complete periods are compared,** within the first and last month of the file. A year or quarter without any row is left out, not shown as 0.
+   When only some months, one flow, one reporter or one group of partners has no rows, the page says so.
 7. **"Fastest growth" leaves out what is below 1% of the total** in both periods: there, any change is a large percentage.
 8. **A column whose unit isn't in its name is asked for,** and so is the direction of trade. A wrong guess would be wrong by a factor of 1,000.
+   The same goes for figures such as "1.234" when nothing else in the file shows which sign is the decimal one.
 9. **ExcelJS reads the files,** as it already writes them. Dates, formulas and formatted text become plain text first, so Excel and CSV files take the
    same way.
+10. **The first level shown is the most detailed one that has all of the trade in the file.** A more detailed one can be chosen, and then the page says
+    which part isn't split.

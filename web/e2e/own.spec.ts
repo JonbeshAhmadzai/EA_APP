@@ -240,6 +240,83 @@ test('A file with other columns, and files that can’t be read', async ({ page 
   await expect(page.getByRole('button', { name: 'Make the report' })).toBeDisabled();
 });
 
+test('A file never gives wrong figures in silence', async ({ page }) => {
+  const total = async () => {
+    await expect(page.getByRole('heading', { name: 'Total imports' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await ready(page);
+    return (await cellsOf(page, 'Total imports')).map((cells) => cells.slice(0, 3));
+  };
+  const next = () => page.getByRole('button', { name: 'Another file' }).click();
+  const head = 'Year,Country,HS code,Flow,';
+  await open(page, '/analysis/file');
+
+  // Thousands of euros.
+  await plugIn(
+    page,
+    csv('scale.csv', [
+      `${head}Value (€ '000)`,
+      '2025,China,7604,Import,6000',
+      '2025,Türkiye,7604,Import,3000',
+    ]),
+  );
+  expect(await total()).toEqual([['2025', '9,000', '']]);
+  await next();
+
+  // Another level for each country and year: all of the trade counts.
+  await plugIn(
+    page,
+    csv('levels.csv', [
+      `${head}Tonnes`,
+      '2024,China,7606,Import,5000',
+      '2025,China,76061110,Import,6000',
+      '2025,Türkiye,7606,Import,3000',
+    ]),
+  );
+  expect(await total()).toEqual([
+    ['2024', '5,000', ''],
+    ['2025', '9,000', '80.0%'],
+  ]);
+  await page.getByRole('radio', { name: 'CN8' }).check();
+  await expect(
+    page.getByText(/57.1% of the trade in your file isn’t split into CN8 codes \(7606\)/),
+  ).toBeVisible();
+  await next();
+
+  // A missing year is not a year without trade.
+  await plugIn(
+    page,
+    csv('gap.csv', [
+      `${head}Tonnes`,
+      '2023,China,7606,Import,5000',
+      '2025,China,7606,Import,6000',
+      '2025,World total,7606,Import,6000',
+    ]),
+  );
+  expect(await total()).toEqual([
+    ['2023', '5,000', ''],
+    ['2025', '6,000', ''],
+  ]);
+  await expect(page.getByText(/no rows for 2024/)).toBeVisible();
+  await next();
+
+  // "500.000" is half a million in Germany.
+  await plugIn(
+    page,
+    csv('german.csv', [
+      'Year;Country;HS code;Flow;Value EUR',
+      '2025;China;7604;Import;500.000',
+      '2025;Türkiye;7604;Import;100.000',
+    ]),
+  );
+  await expect(page.getByText(/The figure “100.000” can mean two things/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make the report' })).toBeDisabled();
+  await page.getByLabel('What is 100.000?').selectOption('100000 (no decimals)');
+  await page.getByRole('button', { name: 'Make the report' }).click();
+  expect(await total()).toEqual([['2025', '600', '']]);
+});
+
 for (const theme of THEMES)
   test(`accessible: get data and analyse, ${theme}`, async ({ page }, info) => {
     await useTheme(page, theme);

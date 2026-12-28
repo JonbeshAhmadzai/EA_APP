@@ -20,7 +20,13 @@ export interface Profile {
   last: string;
   yearly: boolean;
   /** Digits of the codes: "2", "4", "6" or "8". */
-  levels: { level: string; codes: number; addedUp: boolean }[];
+  levels: {
+    level: string;
+    codes: number;
+    addedUp: boolean;
+    /** The part of the trade that isn't split into this level, from 0 to 1. */
+    lost: number;
+  }[];
   /** Codes that a level has to leave out, because the file doesn't split them. */
   notSplit: { level: string; codes: string }[];
   flows: string[];
@@ -29,7 +35,14 @@ export interface Profile {
   partners: (Named & { isTotal: boolean })[];
   products: (Named & { level: string })[];
   periods: Period[];
-  gaps: string[];
+  /** Months or years without rows: of the whole file, of one flow, or of one group in it. */
+  gaps: { flow: string; who: string; when: string; count: number }[];
+  /** Partner names that the app doesn't know. */
+  unknown: string[];
+  /** "extra_eu" and "intra_eu", as far as the file has them. */
+  areas: string[];
+  /** Trade that is in the file with different figures. */
+  different: number;
   leftOut: { what: string; rows: number; example: string }[];
   repeated: number;
   hasValue: boolean;
@@ -42,11 +55,12 @@ export function profileOf(rows: Row[]): Profile {
   const all = (what: string) =>
     rows
       .filter((row) => row.what === what)
-      .map(({ code, name, n, note }) => ({
+      .map(({ code, name, n, note, lost }) => ({
         code: text(code),
         name: text(name),
         n: Number(n),
         note: text(note),
+        lost: Number(lost ?? 0),
       }));
   const [span] = all('span');
   const measures = new Map(all('measure').map(({ code, n }) => [code, n > 0]));
@@ -56,10 +70,11 @@ export function profileOf(rows: Row[]): Profile {
     first: span?.code ?? '',
     last: span?.name ?? '',
     yearly: span?.note === 'yearly',
-    levels: all('level').map(({ code, n, note }) => ({
+    levels: all('level').map(({ code, n, note, lost }) => ({
       level: code,
       codes: n,
       addedUp: note !== '',
+      lost,
     })),
     notSplit: all('not split').map(({ code, name }) => ({ level: code, codes: name })),
     flows: all('flow').map(({ code }) => code),
@@ -72,7 +87,15 @@ export function profileOf(rows: Row[]): Profile {
       const [kind = '', first = ''] = code.split(' ');
       return { kind: kind as Kind, first, label: name };
     }),
-    gaps: all('gap').map(({ name }) => name),
+    gaps: all('gap').map(({ code, name, n, note }) => ({
+      flow: code,
+      who: name,
+      when: note,
+      count: n,
+    })),
+    unknown: all('unknown').map(({ code }) => code),
+    areas: all('area').map(({ code }) => code),
+    different: all('different')[0]?.n ?? 0,
     leftOut: all('left out').map(({ code, name, n }) => ({ what: code, example: name, rows: n })),
     repeated: all('repeated')[0]?.n ?? 0,
     hasValue: measures.get('value_eur') ?? false,

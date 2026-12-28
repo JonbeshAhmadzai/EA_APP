@@ -1,0 +1,23 @@
+# Review of Phase 12b
+
+An independent reviewer checked `61c2d58` on 2026-12-28 in a copy of its own.
+
+**First verdict: CHANGES REQUIRED.** The calculations were right: 530,786 comparisons with an independent calculation in plain Python gave no
+difference. The problems were in reading files.
+
+| # | Severity | Finding | Now |
+|---|---|---|---|
+| 1 | blocker | Units such as "€ '000" or "1000 kg" were read as euros or kg | Every word of the name must be understood, otherwise the app asks |
+| 2 | blocker | Trade disappeared when partners or years have codes of different lengths | Checked for each month and partner. The page starts at a level that has everything, and says what others leave out |
+| 3 | should fix | "1.234" and "0,123" could be read wrongly by a factor of 1,000 | Decided per column from clear figures. When there are none, the app asks. Numbers in Excel cells are never read as text |
+| 4 | should fix | Missing years and months counted as no trade | Missing years are left out, and gaps are named for each flow, reporter and group of partners |
+| 5 | should fix | "World total" and similar names counted as a country | Recognised as totals. Unknown names are listed |
+| 6 | should fix | A price or a change could be taken for the value | Such columns are skipped. When several fit, the app asks |
+| 7 | should fix | Only one sheet was read, without saying so | The page names the others |
+| 8 | should fix | Partner names with a comma could not be chosen | Fixed |
+| 9 | should fix | Comparing reporters showed only the EU27 | Compares the EU countries |
+| 10 | minor | Zeros that Excel drops, a line below the table, two versions of the same trade, "All others" in Country focus, hidden partners in Dependence, files with only partners outside the EU, quotes and `sep=` in CSV, limitations | Fixed or documented |
+
+## Second check
+
+Pending.

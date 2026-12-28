@@ -32,6 +32,11 @@ export interface Opened {
   /** The first rows, to choose the columns by. */
   sample: Row[];
   mapping: Mapping;
+  /** Other sheets of the workbook that look like data too. */
+  otherSheets: string[];
+  sheet: string;
+  /** A figure such as "1.234" that can mean two things. The person has to say which. */
+  unclear?: string | undefined;
 }
 
 /** The file that is open. Only one at a time. */
@@ -60,6 +65,8 @@ const quoted = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"
 function cellText(value: CellValue): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) return value.toISOString().slice(0, 10);
+  // The mark says that it was a number, not text. sql/own/read.sql knows it.
+  if (typeof value === 'number') return `${String(value)}\u2060`;
   if (typeof value !== 'object') return String(value).replace(/\s*[\r\n]+\s*/g, ' ');
   if ('result' in value) return cellText(value.result);
   if ('richText' in value) return cellText(value.richText.map(({ text }) => text).join(''));
@@ -68,7 +75,9 @@ function cellText(value: CellValue): string {
 }
 
 /** The sheet of an Excel file that has the data, as CSV. Titles above the table are skipped. */
-async function sheetText(file: File): Promise<string> {
+async function sheetText(
+  file: File,
+): Promise<Pick<Opened, 'sheet' | 'otherSheets'> & { text: string }> {
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   try {
@@ -82,10 +91,12 @@ async function sheetText(file: File): Promise<string> {
   }
   let best:
     { score: number; from: number; sheet: (typeof workbook.worksheets)[number] } | undefined;
+  const scores = new Map<string, number>();
   for (const sheet of workbook.worksheets) {
     for (let from = 1; from <= Math.min(sheet.rowCount, 20); from += 1) {
       const headers = (sheet.getRow(from).values as CellValue[]).slice(1).map(cellText);
       const score = Object.keys(guess(headers.filter(Boolean)).mapping.columns).length;
+      scores.set(sheet.name, Math.max(score, scores.get(sheet.name) ?? 0));
       if (score > 0 && score > (best?.score ?? 0)) best = { score, from, sheet };
     }
   }
@@ -106,18 +117,29 @@ async function sheetText(file: File): Promise<string> {
     if (number === from) width = values.length;
     result.push(values.slice(0, width).join());
   });
-  return `${result.join('\n')}\n`;
+  const { score } = best;
+  return {
+    text: `${result.join('\n')}\n`,
+    sheet: sheet.name,
+    // The app's own files have a sheet "metadata", which doesn't score.
+    otherSheets: [...scores].flatMap(([other, its]) =>
+      other !== sheet.name && its >= Math.min(score, 4) ? [other] : [],
+    ),
+  };
 }
 
 /** Excel saves "CSV" in the old Windows alphabet, and "Unicode text" in UTF-16. */
 async function csvText(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  let text: string;
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
+    text = new TextDecoder('windows-1252').decode(bytes);
   }
+  // A line for Excel only.
+  return text.replace(/^sep=.\r?\n/i, '');
 }
 
 /** Opens a file, and reads it when it is clear which column is which. */
@@ -135,11 +157,13 @@ export async function openFile(file: File): Promise<void> {
       isExcel ? 'Save it as CSV, which can be larger.' : 'Use fewer products or months.',
     );
   }
-  const text = isExcel ? await sheetText(file) : await csvText(file);
+  const { text, sheet, otherSheets } = isExcel
+    ? await sheetText(file)
+    : { text: await csvText(file), sheet: '', otherSheets: [] };
   const { headers, sample } = await task(async ({ db, connection }) => {
     await db.dropFile(FILE).catch(() => undefined);
     await db.registerFileText(FILE, text);
-    const delimiter = isExcel ? `, delim = ',', quote = '"', escape = '"'` : '';
+    const delimiter = isExcel ? `, delim = ','` : '';
     try {
       // The last file is gone from now on, also when this one can't be read.
       useOwn.setState(({ version }) => ({
@@ -149,7 +173,8 @@ export async function openFile(file: File): Promise<void> {
       }));
       await connection.query(
         `CREATE OR REPLACE TEMP TABLE own_file AS
-         FROM read_csv('${FILE}', header = true, all_varchar = true, null_padding = true${delimiter})`,
+         FROM read_csv('${FILE}', header = true, all_varchar = true, null_padding = true,
+           quote = '"', escape = '"'${delimiter})`,
       );
     } catch (error) {
       console.warn('The file could not be read', error);
@@ -167,7 +192,7 @@ export async function openFile(file: File): Promise<void> {
     };
   });
   const { mapping, sure } = guess(headers);
-  useOwn.setState({ opened: { name: file.name, headers, sample, mapping } });
+  useOwn.setState({ opened: { name: file.name, headers, sample, mapping, sheet, otherSheets } });
   if (sure) await readColumns(mapping);
 }
 
@@ -196,6 +221,7 @@ export async function readColumns(mapping: Mapping): Promise<void> {
       const { text, values } = usedIn(statement, {
         flow: mapping.flow,
         reporter: 'Not stated',
+        unclear: mapping.unclear,
         value_factor: Number(mapping.valueUnit),
         quantity_factor: Number(mapping.quantityUnit),
       });
@@ -206,6 +232,15 @@ export async function readColumns(mapping: Mapping): Promise<void> {
     return select(connection, profileSql.replace(/--.*$/gm, ''));
   });
   const profile = profileOf(rows);
+  const unclear = profile.leftOut.find(({ what }) => what === 'unclear number');
+  if (unclear) {
+    // Not a guess: a mistake would be a factor of 1,000.
+    useOwn.setState(({ opened }) => ({
+      opened: opened && { ...opened, mapping, unclear: unclear.example },
+      profile: undefined,
+    }));
+    return;
+  }
   if (!profile.levels.length || !profile.periods.length) {
     const [left] = profile.leftOut;
     throw new Problem(

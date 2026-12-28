@@ -140,8 +140,12 @@ export function analysisOf(id: AnalysisId): Analysis {
 
 export const LEVEL_NAMES: Record<string, string> = { 2: 'HS2', 4: 'HS4', 6: 'HS6', 8: 'CN8' };
 export const EU = 'EU27_2020';
+/** Less than this is rounding. */
+const LOST = 0.001;
+export const losesTrade = (level: Profile['levels'][number]) => level.lost > LOST;
 
-const members = ({ reporters }: Profile) => reporters.filter(({ code }) => code !== EU);
+const members = ({ reporters }: Profile) =>
+  reporters.filter(({ code }) => code !== EU && code !== 'EU28');
 export const hasMembers = (profile: Profile) => members(profile).length > 1;
 const countries = ({ partners }: Profile) => partners.filter(({ isTotal }) => !isTotal);
 
@@ -203,6 +207,16 @@ function usualKind(profile: Profile): Kind {
   return several ?? kindsOf(profile)[0]?.value ?? 'month';
 }
 
+/** Whether an analysis has a line for each reporter. */
+export const comparesReporters = (
+  id: AnalysisId,
+  { by, rows, columns }: Pick<Options, 'by' | 'rows' | 'columns'>,
+  profile: Profile,
+) =>
+  hasMembers(profile) &&
+  ((analysisOf(id).options.includes('by') && by === 'reporter') ||
+    (id === 'pivot' && (rows === 'reporter' || columns === 'reporter')));
+
 /** The person's choices, without those that this file or this analysis doesn't have. */
 export function optionsFor(
   { id, kind: ownKind }: Analysis,
@@ -216,7 +230,8 @@ export function optionsFor(
   const level = known(
     chosen.level,
     profile.levels.map((one) => one.level),
-    profile.levels.at(-1)?.level ?? '8',
+    // The most detailed one that has all of the trade.
+    (profile.levels.findLast((one) => !losesTrade(one)) ?? profile.levels[0])?.level ?? '8',
   );
   const kinds = kindsOf(profile).map(({ value }) => value);
   const kind = known(
@@ -233,6 +248,11 @@ export function optionsFor(
   );
   const start = single.find(({ code }) => code === 'CN') ?? single[0];
   const sides: Side[] = ['partner', 'product', 'reporter', 'period', 'flow'];
+  const by = known<By>(
+    chosen.by,
+    hasMembers(profile) ? ['partner', 'product', 'reporter'] : ['partner', 'product'],
+    'partner',
+  );
   const rows = known(chosen.rows, sides, 'partner');
   const columns = known(chosen.columns, sides, 'product');
   return {
@@ -241,8 +261,10 @@ export function optionsFor(
     first,
     last,
     flow: known(chosen.flow, profile.flows, profile.flows[0] ?? '1'),
+    // Reporters are compared with each other, not with the EU as a whole.
     reporter:
-      id === 'reporters'
+      id === 'reporters' ||
+      comparesReporters(id, { by, rows, columns: chosen.columns ?? 'product' }, profile)
         ? 'members'
         : known(
             chosen.reporter,
@@ -263,7 +285,7 @@ export function optionsFor(
     products: (chosen.products ?? []).filter((code) =>
       profile.products.some((one) => one.level === level && one.code === code),
     ),
-    by: chosen.by ?? 'partner',
+    by,
     partner: known(
       chosen.partner,
       single.map(({ code }) => code),

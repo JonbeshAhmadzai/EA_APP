@@ -13,6 +13,7 @@ from comext_pipeline.own import analyse, read_file
 NAMES = ("period", "reporter", "partner", "flow", "product")
 SHORT = {name: name for name in NAMES} | {"value": "value_eur", "quantity": "qty_tonnes"}
 Row = dict[str, Any]
+MONTHS = [f"{year}-{month:02}" for year in (2024, 2025) for month in range(1, 13)]
 
 
 @pytest.fixture
@@ -114,11 +115,18 @@ def test_countries_flows_and_codes(
     [
         (('"1,234.5"', "7"), 1234.5),
         (('"1.234,5"', "7"), 1234.5),
-        (('"1,234"', "7"), 1234),
         # The other column shows that the comma is a decimal one.
         (('"1,234"', '"0,75"'), 1.234),
         (("1 234", "7"), 1234),
         (("-5", "7"), -5),
+        # A number that starts with 0 has no thousands.
+        (('"0,123"', "7"), 0.123),
+        (("0.123", "7"), 0.123),
+        (("1.234.567", "7"), 1234567),
+        (("1.234", '"0,75"'), 1234),
+        # From Excel, where it was a number. A text cell elsewhere doesn't change it.
+        (("1234.5\u2060", '"0,5"'), 1234.5),
+        (("1.234\u2060", '"0,5"'), 1.234),
     ],
 )
 def test_numbers(
@@ -127,6 +135,97 @@ def test_numbers(
 ) -> None:  # fmt: skip
     read(f"2025-01,EU27_2020,CN,1,7604,{figures[1]},{figures[0]}")
     assert connection.sql("SELECT qty_tonnes FROM own_rows").fetchall() == [(expected,)]
+
+
+@pytest.mark.parametrize("written", ["1.234", '"1,234"'])
+def test_figures_that_can_mean_two_things(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]], written: str
+) -> None:
+    """The app asks. It doesn't guess: a mistake would be a factor of 1,000."""
+    line = f"2025-01,EU27_2020,CN,1,7604,,{written}"
+    assert part(read(line), "left out") == [("unclear number", written.strip('"'), 1)]
+    for unclear, expected in (("decimal", 1.234), ("thousands", 1234)):
+        read(line, unclear=unclear)
+        assert connection.sql("SELECT qty_tonnes FROM own_rows").fetchall() == [(expected,)]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "World total", "Grand total", "All countries", "All partners", "_World", "WORLD", "Total",
+        "Extra EU", "Extra EU27", "EXTRA_EU", "Extra-EU27 (from 2020)", "EU27_2020_EXTRA",
+        "Intra-EU28", "EU-27", "EU28", "EU27_2020", "European Union", "Non-EU countries",
+    ],
+)  # fmt: skip
+def test_totals_are_not_countries(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]], name: str
+) -> None:
+    rows = read(*year("CN", "7604", 6), *year("TR", "7604", 4), *year(name, "7604", 10))
+    assert part(rows, "unknown") == []
+    assert ask(connection, "table")[-1]["amount"] == 120
+
+
+def test_unknown_partner(read: Callable[..., list[Row]]) -> None:
+    assert part(read(*year("Atlantis", "7604", 1)), "unknown") == [("Atlantis", None, 12)]
+
+
+def test_levels_that_differ_between_partners_and_years(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    rows = read(
+        "2024,EU27_2020,CN,1,7606,1,5000", "2025,EU27_2020,CN,1,76061110,1,6000",
+        "2025,EU27_2020,TR,1,7606,1,3000",
+    )  # fmt: skip
+    lost = {row["code"]: row["lost"] for row in rows if row["what"] == "level"}
+    assert (lost["2"], lost["4"]) == (0, 0)
+    assert lost["8"] == pytest.approx(2 / 3)
+    assert part(rows, "not split") == [("6", "7606", 1), ("8", "7606", 1)]
+    assert ask(connection, "table")[-1]["amount"] == 9000
+
+
+def gaps(rows: list[Row]) -> list[tuple[str, str, str]]:
+    return [(row["code"], row["name"], row["note"]) for row in rows if row["what"] == "gap"]
+
+
+def test_missing_year(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    """A year that isn't in the file is not a year without trade."""
+    rows = read("2023,EU27_2020,CN,1,7604,1,5000", "2025,EU27_2020,CN,1,7604,1,6000")
+    assert gaps(rows) == [("", "", "2024")]
+    assert [label for _, label, _ in part(rows, "period")] == ["2023", "2025"]
+    last = ask(connection, "table", first="2023-01-01")[-1]
+    assert (last["amount"], last["amount_change"], last["pct_year"]) == (6000, None, None)
+
+
+def test_flows_reporters_and_areas_that_stop_earlier(read: Callable[..., list[Row]]) -> None:
+    exports = year("CN", "7604", 1, flow="2")[:-1]
+    germany = [line.replace("EU27_2020", "DE") for line in year("CN", "7604", 1)][:-2]
+    rows = read(*year("CN", "7604", 1), *exports, *germany, *year("FR", "7604", 1)[:-1])
+    assert gaps(rows) == [
+        ("1", "Germany", "Nov 2025, Dec 2025"), ("1", "partners in the EU", "Dec 2025"),
+        ("2", "", "Dec 2025"),
+    ]  # fmt: skip
+
+
+def test_line_below_the_table(read: Callable[..., list[Row]]) -> None:
+    rows = read("2025,EU27_2020,CN,1,7604,1,10", "Source: Eurostat 2026,,,,,,")
+    assert [label for _, label, _ in part(rows, "period")] == ["2025"]
+
+
+def test_zeros_that_excel_drops(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    rows = read(
+        "2024.02\u2060,EU27_2020,CN,1,7606.1\u2060,1,1", "2024.1\u2060,EU27_2020,CN,1,7606,1,1"
+    )
+    assert connection.sql("SELECT product FROM own_rows").fetchall() == [("760610",)]
+    assert [(code, n) for code, _, n in part(rows, "left out")] == [("month", 1)]
+
+
+def test_same_trade_with_different_figures(read: Callable[..., list[Row]]) -> None:
+    rows = read("2025-01,EU27_2020,CN,1,7604,1,100", "2025-01,EU27_2020,CN,1,7604,1,120")
+    assert part(rows, "different") == [(None, None, 1)]
 
 
 def test_units_and_missing_columns(
@@ -196,7 +295,7 @@ def test_codes_that_are_not_split(read: Callable[..., list[Row]]) -> None:
 
 def test_periods(read: Callable[..., list[Row]]) -> None:
     """Only complete periods are compared."""
-    lines = [f"{m},EU27_2020,CN,1,7604,1,1" for m in ("2023-11", "2024-01", "2025-03", "2026-02")]
+    lines = [f"{m},EU27_2020,CN,1,7604,1,1" for m in ("2023-11", *MONTHS, "2026-01", "2026-02")]
     rows = part(read(*lines), "period")
     labels: dict[str, list[str]] = {}
     for code, label, _ in rows:
@@ -303,6 +402,7 @@ def test_concentration(
     assert heading["share_largest"] == pytest.approx(0.6)
     assert heading["share_three"] == pytest.approx(0.9)
     assert heading["index_hhi"] == pytest.approx(3600 + 900)
+    assert heading["share_hidden"] == pytest.approx(0.1)
     assert total["share_largest"] == pytest.approx(11 / 15)
 
 
@@ -315,6 +415,12 @@ def test_focus(connection: duckdb.DuckDBPyConnection, read: Callable[..., list[R
     assert first["share_market"] == pytest.approx(6 / 24)
     assert second["place"] == 1
     assert total["share_market"] == pytest.approx(8 / 26)
+    _, rest, _ = ask(connection, "focus", top_n=1)
+    assert (rest["kind"], rest["amount"], rest["share_partner"]) == (
+        "rest",
+        24,
+        pytest.approx(1 / 4),
+    )
 
 
 @pytest.mark.parametrize("measure", ["qty_tonnes", "value_eur"])

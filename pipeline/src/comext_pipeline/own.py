@@ -31,6 +31,7 @@ def read_file(
     reporter: str = "Not stated",
     value_factor: float = 1,
     quantity_factor: float = 1,
+    unclear: str = "",
 ) -> None:
     """Reads a CSV file. `columns` says which column of the file each of COLUMNS is."""
     selected = ", ".join(
@@ -43,7 +44,7 @@ def read_file(
         [str(path)],
     )
     parameters = {
-        "flow": flow, "reporter": reporter, "value_factor": value_factor,
+        "flow": flow, "reporter": reporter, "value_factor": value_factor, "unclear": unclear,
         "quantity_factor": quantity_factor,
     }  # fmt: skip
     for statement in (SQL / "read.sql").read_text().split(";\n"):

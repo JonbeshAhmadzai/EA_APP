@@ -167,7 +167,7 @@ const parametersOf = (options: Options): Record<string, Value> => ({
   level: options.level,
   flow: options.flow,
   reporter: options.reporter,
-  partners: options.partners.join() || 'all',
+  partners: options.partners.join('\u001f') || 'all',
   products: options.products.join() || 'all',
   measure: options.measure,
   kind: options.kind,
@@ -814,6 +814,9 @@ async function concentration(ask: Ask, { options, labelOf }: Settings): Promise<
     { id: 'largest', header: 'Largest', gap: true },
     { id: 'share_largest', header: 'Its share' },
     { id: 'share_three', header: 'Share of the three largest' },
+    ...(rows.some((row) => number(row.share_hidden))
+      ? [{ id: 'share_hidden', header: 'Hidden countries' }]
+      : []),
     { id: 'index_hhi', header: 'Concentration index', gap: true },
   ];
   const quoter = new Quoter(rows, measure);
@@ -822,6 +825,11 @@ async function concentration(ask: Ask, { options, labelOf }: Settings): Promise<
     quoter.add(
       (quote) =>
         `${quote(total, 'largest')} has ${quote(total, 'share_largest')} of all products together, and the three largest countries have ${quote(total, 'share_three')}.`,
+    );
+  if (total && number(total.share_hidden))
+    quoter.add(
+      (quote) =>
+        `For ${quote(total, 'share_hidden')}, the country is confidential. It is not in the index, so the real dependence can be higher.`,
     );
   quoter.add(
     () =>
