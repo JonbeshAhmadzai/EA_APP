@@ -336,8 +336,8 @@ function Footer({
   return (
     <footer className="text-sm text-muted">
       <p>
-        Source: Eurostat Comext DS-045409. Data as of {monthLabel(LATEST)}, extracted {EXTRACTED}.{' '}
-        {choice.flow === 'import' ? 'Imports' : 'Exports'},{' '}
+        Source: Eurostat Comext DS-045409. Data as of {monthLabel(LATEST)}, last extracted{' '}
+        {EXTRACTED}. {choice.flow === 'import' ? 'Imports' : 'Exports'},{' '}
         {choice.measure === 'value_eur' ? '€ thousand' : 'tonnes'}.
         {pulls.length > 0 &&
           ` Months before ${monthLabel(FIRST)} come from your own extracts of ${extractedText(pulls)}.`}

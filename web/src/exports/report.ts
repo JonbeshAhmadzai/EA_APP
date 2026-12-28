@@ -20,7 +20,7 @@ import { fileName, save } from './files';
 import { chartImage, toBlob } from './image';
 import type { ChartSpec } from '../report/charts';
 
-export const SOURCE = `Source: Eurostat Comext DS-045409, data as of ${monthLabel(LATEST)}, extracted ${EXTRACTED}`;
+export const SOURCE = `Source: Eurostat Comext DS-045409, data as of ${monthLabel(LATEST)}, last extracted ${EXTRACTED}`;
 
 const pullLines = (pulls: Pull[]): [string, string][] =>
   pulls.map(({ name, extracted }) => [
@@ -31,7 +31,7 @@ const pullLines = (pulls: Pull[]): [string, string][] =>
 const about = (lines: [string, string][], pulls: Pull[]): [string, string][] => [
   ...lines,
   ['Data as of', monthLabel(LATEST)],
-  ['Extracted from Eurostat', EXTRACTED],
+  ['Last extracted from Eurostat', EXTRACTED],
   ...pullLines(pulls),
   ['Source', 'Eurostat Comext, dataset DS-045409, EU trade since 1988 by HS2-4-6 and CN8'],
   ['Source address', 'https://ec.europa.eu/eurostat/databrowser/product/view/ds-045409'],

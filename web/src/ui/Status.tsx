@@ -73,7 +73,7 @@ export function SourceBadge({ source, extracted }: { source: Source; extracted: 
   return (
     <span className="inline-flex items-center gap-2 text-xs text-muted">
       <Badge look={look}>{label}</Badge>
-      Extracted {extracted}
+      {source === 'base' ? 'Last extracted' : 'Extracted'} {extracted}
     </span>
   );
 }

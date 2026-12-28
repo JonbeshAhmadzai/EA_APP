@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
-import { detailedCodes, divisions, manifest } from '../data/codes';
+import { catalog } from '../data/catalog';
+import { countryOptions, detailedCodes, divisions, manifest } from '../data/codes';
 import { filesFor } from '../data/engine';
 import { requestsFor, tooLarge } from '../data/eurostat';
 import type { Pull } from '../data/workspace';
@@ -255,7 +256,7 @@ describe('months outside the shared base', () => {
     first: '2017-01',
     last: '2017-12',
     newest: '2017-12',
-    extracted: '',
+    extracted: '2026-12-28T05:18:23Z',
     rows: 1,
     ...more,
   });
@@ -328,6 +329,37 @@ describe('months outside the shared base', () => {
     expect(covers(pull({ partners: ['TR'] }), { ...query, to: '2017-12' })).toBe(false);
   });
 
+  it('stay complete when Eurostat adds a code later', () => {
+    // A code that is new in 2022, and an extract from before and after that.
+    const code = '76042910';
+    const product = catalog().products.find((one) => one.code === code);
+    if (!product) throw new Error(code);
+    const before = product.first_month;
+    const products = detailedCodes(['7604']).filter((one) => one !== code);
+    const early = { ...query, products: ['7604'], partners: ['CN'], to: '2017-12' };
+    const asked = { ...START, products: ['7604'] };
+    const old = pull({ query: asked, products, extracted: '2021-12-20T00:00:00Z' });
+    expect(covers(old, early)).toBe(false);
+    product.first_month = '2022-01';
+    try {
+      expect(covers(old, early)).toBe(true);
+      expect(missingMonths(early, [old])).toEqual([]);
+      // An extract of something else says nothing about the new code.
+      const other = {
+        ...old,
+        query: { ...START, products: ['7606'] },
+        products: detailedCodes(['7606']),
+      };
+      expect(covers(other, { ...early, products: [code] })).toBe(false);
+      // It should have asked for the code.
+      expect(
+        covers(pull({ query: asked, products, extracted: '2022-01-20T00:00:00Z' }), early),
+      ).toBe(false);
+    } finally {
+      product.first_month = before;
+    }
+  });
+
   it('are the only months that use pulls', () => {
     const inside = pull({ id: 3, first: '2020-01', last: '2020-12' });
     expect(pullsFor(query, [pull({}), inside]).map(({ id }) => id)).toEqual([1]);
@@ -386,4 +418,15 @@ describe('requests to Eurostat', () => {
       tooLarge({ ...START, products: ['7606', '8708', '7616'], partners: [], from: '2002-01' }),
     ).toBe(true);
   });
+});
+
+it('lists countries without any trade last, and says so', () => {
+  const without = countryOptions.findIndex(({ label }) =>
+    label.startsWith('(no trade since 2018)'),
+  );
+  expect(without).toBeGreaterThan(0);
+  expect(countryOptions.slice(without).every(({ label }) => label.startsWith('(no trade'))).toBe(
+    true,
+  );
+  expect(countryOptions.slice(0, without).some(({ value }) => value === 'TR')).toBe(true);
 });

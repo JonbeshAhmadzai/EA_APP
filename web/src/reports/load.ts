@@ -3,6 +3,7 @@ import type { Row, Value, ViewName } from '../analysis/queries';
 import { monthLabel } from '../analysis/labels';
 import {
   areaOf,
+  codesAfter,
   dateLabel,
   detailedCodes,
   FIRST,
@@ -190,13 +191,20 @@ function lacking(
 ): string[] {
   if (!months.length) return [];
   const codes = detailedCodes(query.products);
-  const useful = pulls.filter((pull) => sameSide(pull, query));
+  const useful = pulls
+    .filter((pull) => sameSide(pull, query))
+    .map((pull) => {
+      // It asked for a heading before Eurostat added this code to it, so it has nothing less without the code.
+      const added = codesAfter(pull.extracted.slice(0, 7));
+      const asked = detailedCodes(pull.query.products).filter((code) => added.has(code));
+      return { pull, codes: new Set([...pull.products, ...asked]) };
+    });
   const partners = query.partners.length ? query.partners : [''];
   return months.filter((month) => {
-    const now = useful.filter((pull) => has(pull, month));
+    const now = useful.filter(({ pull }) => has(pull, month));
     return !codes.every((code) =>
       partners.every((partner) =>
-        now.some((pull) => pull.products.includes(code) && hasPartner(pull, partner)),
+        now.some(({ pull, codes: has }) => has.has(code) && hasPartner(pull, partner)),
       ),
     );
   });

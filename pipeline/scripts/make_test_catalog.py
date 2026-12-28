@@ -9,11 +9,12 @@ TARGET = ROOT / "web" / "src" / "test" / "catalog.json"
 LISTS = {
     "products": """
         SELECT code, level, parent, description, division, is_residual,
-            first_month IS NOT NULL AS has_trade
+            first_month IS NOT NULL AS has_trade, strftime(first_month, '%Y-%m') AS first_month
         FROM products ORDER BY code
     """,
     "countries": r"""
-        SELECT code, regexp_replace(name, '\s*\(.*', '') AS name, trade_area, is_reporter
+        SELECT code, regexp_replace(name, '\s*\(.*', '') AS name, trade_area, is_reporter,
+            first_month IS NOT NULL AS has_trade
         FROM geo WHERE kind = 'country' ORDER BY name, code
     """,
 }
@@ -29,6 +30,15 @@ def main() -> None:
             "built_at": "2026-12-28T06:20:16Z",
             "eurostat_extracted_at": "2026-12-28T05:18:23Z",
             "golden_check": "pass",
+            "history": [
+                {
+                    "at": "2026-12-28T06:20:16Z",
+                    "first": "2018-01",
+                    "last": "2026-09",
+                    "data_as_of": "2026-09",
+                    "revised": [],
+                }
+            ],
             "facts": [
                 {"path": f"{hs2}-{year}.parquet", "rows": 1, "bytes": 1, "hs2": hs2, "year": year}
                 for hs2 in ("26", "28", "76", "87")

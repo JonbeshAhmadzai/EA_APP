@@ -143,13 +143,14 @@ export async function readLists({ dimensions }: Manifest): Promise<Omit<Catalog,
     products: (await select(
       connection,
       `SELECT code, level, parent, description, division, is_residual,
-         first_month IS NOT NULL AS has_trade
+         first_month IS NOT NULL AS has_trade, strftime(first_month, '%Y-%m') AS first_month
        FROM read_parquet('${dimensions.products.path}') ORDER BY code`,
     )) as unknown as Product[],
     countries: (await select(
       connection,
       // Without Eurostat's notes on history, such as "(incl. Liechtenstein 'LI' -> 1994)".
-      `SELECT code, regexp_replace(name, '\\s*\\(.*', '') AS name, trade_area, is_reporter
+      `SELECT code, regexp_replace(name, '\\s*\\(.*', '') AS name, trade_area, is_reporter,
+         first_month IS NOT NULL AS has_trade
        FROM read_parquet('${dimensions.geo.path}') WHERE kind = 'country' ORDER BY name, code`,
     )) as unknown as Country[],
   }));

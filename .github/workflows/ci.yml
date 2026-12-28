@@ -26,7 +26,13 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest
+      - run: |
+          set -o pipefail
+          uv run pytest 2>&1 | tee "$RUNNER_TEMP/output" || {
+            # Shown on the page of the run, also without opening the log.
+            tail -n 12 "$RUNNER_TEMP/output" | sed -z 's/%/%25/g; s/\n/%0A/g; s/^/::error::/'
+            exit 1
+          }
 
   web:
     runs-on: ubuntu-latest

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
-import { countLabel, dateLabel, manifest, sizeLabel, LATEST } from '../data/codes';
-import { Badge, Notice } from '../ui/Status';
+import { countLabel, dateLabel, manifest, sizeLabel } from '../data/codes';
+import { isLate, lastRefresh, revisedText } from '../data/refreshes';
+import { Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
 
@@ -11,6 +12,9 @@ const CHAPTERS: Record<string, string> = {
   '76': 'Aluminium and articles (76)',
   '87': 'Automotive parts (8708)',
 };
+
+const { history } = manifest;
+const late = isLate(history, Date.now());
 
 const files = [...manifest.facts, ...Object.values(manifest.dimensions)];
 const total = (list: { rows: number; bytes: number }[], key: 'rows' | 'bytes') =>
@@ -26,7 +30,7 @@ const chapters = [...Map.groupBy(manifest.facts, ({ hs2 }) => hs2)].map(([hs2, l
 export function DataStatus() {
   const facts: [string, ReactNode][] = [
     ['Months', `${monthLabel(manifest.data_from)} to ${monthLabel(manifest.data_as_of)}`],
-    ['Extracted from Eurostat', dateLabel(manifest.eurostat_extracted_at)],
+    ['Last extracted from Eurostat', dateLabel(manifest.eurostat_extracted_at)],
     ['Published in the app', dateLabel(manifest.built_at)],
     ['Rows', countLabel(total(manifest.facts, 'rows'))],
     ['Size', `${sizeLabel(total(files, 'bytes'))} in ${String(files.length)} files`],
@@ -78,25 +82,31 @@ export function DataStatus() {
             Refreshes
           </h2>
           <p className="mb-2 text-muted">
-            Eurostat corrects earlier months. This is the newest version.
+            Eurostat corrects earlier months. A refresh on the 20th of each month downloads the
+            newest 13 months again.
           </p>
+          {late && (
+            <div className="mb-3">
+              <Notice tone="warn" title="The monthly refresh is late">
+                The last one was on {dateLabel(lastRefresh(history)?.at ?? manifest.built_at)}. The
+                figures are right as of that day, but newer months and corrections are missing.
+              </Notice>
+            </div>
+          )}
           <Table
             caption="Refreshes"
-            rows={[
-              { date: dateLabel(manifest.built_at), text: `Figures up to ${monthLabel(LATEST)}` },
-            ]}
-            rowKey={(refresh) => refresh.date}
+            rows={history.map((refresh, index) => ({ ...refresh, index })).toReversed()}
+            rowKey={({ at }) => at}
             columns={[
-              { header: 'Date', cell: ({ date }) => date },
-              { header: 'Contents', cell: ({ text }) => text },
+              { header: 'Date', cell: ({ at }) => dateLabel(at) },
+              { header: 'Data as of', cell: ({ data_as_of }) => monthLabel(data_as_of) },
               {
-                header: 'Check',
-                cell: () =>
-                  manifest.golden_check === 'pass' ? (
-                    <Badge look="good">Passed</Badge>
-                  ) : (
-                    <Badge look="warn">Not run</Badge>
-                  ),
+                header: 'Downloaded',
+                cell: ({ first, last }) => `${monthLabel(first)} to ${monthLabel(last)}`,
+              },
+              {
+                header: 'Corrections by Eurostat',
+                cell: ({ index }) => revisedText(history, index),
               },
             ]}
           />
