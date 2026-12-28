@@ -41,7 +41,18 @@ const offline: Plugin = {
   },
 };
 
+/** The preview, and so every browser test, sends the same headers as the real site. */
+const { services } = parse(readFileSync(new URL('../render.yaml', import.meta.url), 'utf8')) as {
+  services: { headers: { path: string; name: string; value: string }[] }[];
+};
+const headers = Object.fromEntries(
+  (services[0]?.headers ?? [])
+    .filter(({ path }) => path === '/*')
+    .map(({ name, value }) => [name, value]),
+);
+
 export default defineConfig({
+  preview: { headers },
   plugins: [react(), tailwindcss(), yaml, offline],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // The report queries are shared with the pipeline, one folder up.

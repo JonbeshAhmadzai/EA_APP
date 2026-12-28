@@ -865,3 +865,20 @@ published 2026-01 to 2026-09, and the live check passed. More than one year in o
 
 ### Date / commit SHA
 2026-12-28 / approved at `e9e82bd`. The fixes after it are in the last commit of `phase-11-refresh`.
+
+---
+
+## Phase 12 — Deploy and professional QA   Status: prepared, not deployed yet
+
+**Goal:** the app is online for Jonbesh and colleagues, safe, tested there, and somebody else could look after it.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | The real address loads, cold in under 3 s | **OPEN**, needs Render |
+| 2 | The browser tests pass against the real site | **OPEN**, needs Render. They pass on the build with the same headers |
+| 3 | CSP and CORS | CSP **PASS** on the build: a request to another address and an inline script are refused. CORS doesn't apply (`docs/DECISIONS.md`, Phase 12) |
+| 4 | No credentials in the finished app | **PASS**, gitleaks on `dist/`, also in CI |
+| 5 | `docs/RUNBOOK.md` | **PASS**, all six subjects |
+| 🧑‍💼 | Jonbesh compares an analysis with their own workbook, and tries the work laptop | **OPEN** |
