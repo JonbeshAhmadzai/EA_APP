@@ -186,7 +186,8 @@ reporters, all partners, both flows and 20 product groups (every heading of chap
 ```
 No value differs by more than 9.52 EUR. Bulk values have decimals and API values are whole euros, so
 sums of many records differ slightly. The figures outside 0.5% are therefore all below about 1,900
-EUR. One figure is in only one source, and its value and quantity are 0.
+EUR. One figure is in only one source. It is at
+most 8.59 EUR and less than 1 kg.
 
 This tests fetching, unit conversion and aggregation. Both sources are Eurostat, so it does not test
 agreement with Jonbesh's workbooks. The golden values remain necessary.
