@@ -147,3 +147,34 @@ host: all four checks passed, an earlier visit was found, and the range read too
 
 ### Date / commit SHA
 2026-12-28 / reviewed at `376610f`. CI: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52197761272
+
+## Phase 2 — Data contract and Eurostat client   Status: FAIL (criterion 3 needs golden values)
+
+**Goal:** record how Comext really behaves, and a client that handles it politely.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Every contract item is backed by real responses, with URLs | **PASS**, `docs/DATA_CONTRACT.md` |
+| 2 | A live tiny query returns rows with the documented columns | **PASS** |
+| 3 | Every golden value matches within 0.5% | **PENDING:** `reference/golden_values.csv` is empty |
+| 4 | Retry and concurrency unit tests | **PASS** |
+
+### Evidence
+
+```
+$ uv run pytest -q
+30 passed, 2 deselected in 1.03s
+$ uv run pytest -q -s -m live -k smoke
+│ 2025-01-01 ┆ EU27_2020 ┆ TR ┆ 7604 ┆ 1 ┆ VALUE_IN_EUROS ┆ 7.8149322e7 ┆ 2026-12-16 11:00:00 │
+1 passed
+```
+`ruff` and strict `mypy` pass.
+
+**4.** In `pipeline/tests/test_client.py`: `test_429_then_200_succeeds`,
+`test_three_503s_raise_unavailable` and `test_never_more_than_two_requests_at_once` (eight callers,
+peak of two).
+
+Real answers are recorded for a direct request, a rejection, an empty result and a queued job.
+
+### Known limitations
+- The chunked route is tested with simulated answers only. Phase 4 adds a recorded one.

@@ -1,0 +1,29 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+      user-agent:
+      - comext-aluminium-app/0.1
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/M.EU27_2020.EU27_2020_EXTRA.7604.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-01
+  response:
+    body:
+      string: '<?xml version="1.0" encoding="UTF-8"?><S:Fault xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><faultcode>150</faultcode><faultstring>INVALID_QUERY_DIMENSION_VALUE:
+        Query is invalid as per its structure&apos;s definition. The following values
+        for dimension are not allowed: PARTNER=EU27_2020_EXTRA.</faultstring></S:Fault>'
+    headers:
+      content-type:
+      - application/xml
+    http_version: HTTP/1.1
+    status:
+      code: 400
+      message: Bad Request
+version: 1

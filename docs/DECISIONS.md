@@ -58,3 +58,20 @@
 9. **Every write to the workspace is followed by `CHECKPOINT`.** The Phase 1 reviewer found that
    without it, committed rows were lost after a browser restart, with no error. This applies to
    presets, notes, pulls and settings in Phase 10, and needs a restart test for each.
+
+## Phase 2
+
+Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`). Items 1 to 3 need
+Jonbesh's approval at the Phase 2 checkpoint.
+
+1. **Residual `XX` product codes are kept, although the brief doesn't mention them.** They held 2.2%
+   of EU27 aluminium import value in 2024. Proposal: a code under one heading goes to that heading's
+   division; chapter-level codes (`76XXXXXX`) go to a separate "Aluminium, not specified" division.
+   They then count in totals and stay visible.
+2. **No confidentiality marker.** This dataset has no flags, so the "c" of section 6.4 can't be
+   shown. Proposal: show the residual product and partner codes as "not specified", with a footer
+   note.
+3. **Two "latest months".** Extra-EU data arrives a month before Intra-EU data. Proposal: use the
+   latest complete month everywhere by default, and let Extra-EU reports switch to the newer one.
+4. **Aggregates are `EXT_EU27_2020` and `INT_EU27_2020`.**
+5. **The API is enough for the backfill,** at about 504 queued jobs. Bulk files are not needed.

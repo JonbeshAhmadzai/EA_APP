@@ -1,0 +1,22 @@
+# Facts about the source are explained, with their evidence, in docs/DATA_CONTRACT.md.
+eurostat:
+  base_url: https://ec.europa.eu/eurostat/api/comext/dissemination
+  dataset: DS-045409
+  user_agent: comext-aluminium-app/0.1
+  max_concurrent_requests: 2
+  max_attempts: 3
+  backoff_seconds: 2
+  timeout_seconds: 120
+  # Request cost = positions selected in each dimension, multiplied together.
+  sync_max_cells: 500_000
+  async_max_cells: 5_000_000
+  async_poll_seconds: 5
+  async_timeout_seconds: 900
+
+scope:
+  start: 2018-01
+  reporters: [EU27_2020, AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU,
+    LV, MT, NL, PL, PT, RO, SE, SI, SK]
+  partner_aggregates: {extra_eu: EXT_EU27_2020, intra_eu: INT_EU27_2020}
+  product_prefixes: ["76", "8708", "281820", "2606"]
+  flows: {import: "1", export: "2"}
