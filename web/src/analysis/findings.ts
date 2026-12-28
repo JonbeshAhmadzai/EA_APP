@@ -114,10 +114,13 @@ function tradeWith(flow: Context['flow'], trade: Context['trade']): string {
     : `${flow}s ${direction} EU countries`;
 }
 
-/** What the largest row of a block is. With one partner, the rows are member states. */
+/**
+ * What the largest row of a block is. With one partner, the rows are member states. Otherwise a partner that
+ * Eurostat doesn't name can be larger, and is part of the rest row.
+ */
 function roleOf({ flow, trade }: Context): string {
   if ('partner' in trade) return flow === 'import' ? 'EU destination' : 'EU origin';
-  const role = flow === 'import' ? 'supplier' : 'destination';
+  const role = flow === 'import' ? 'named supplier' : 'named destination';
   if (trade.partners === 'all') return role;
   return `${role} ${trade.partners === 'extra_eu' ? 'outside' : 'in'} the EU`;
 }

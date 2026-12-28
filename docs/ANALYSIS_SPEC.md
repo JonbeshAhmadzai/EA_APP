@@ -173,10 +173,11 @@ they apply, it also shows notes on:
 
 ## Findings
 
-A report can show up to 5 sentences made from templates, such as "Türkiye was the largest supplier outside the EU in
-2025 with 222,655 t".
+A report can show up to 5 sentences made from templates, such as "Türkiye was the largest named supplier outside
+the EU in 2025 with 222,655 t".
 - **Every number in a sentence is a cell of the report, as displayed.** A test compares each sentence with its
   own cells, and with their periods and names. Clicking a sentence shows the cell.
+- "Named", because a partner that Eurostat doesn't name can be larger. It counts in the rest row.
 - A sentence says which trade it is about: "total imports from countries outside the EU", not "total imports".
 - No sentence is made about an amount displayed as 0, or about the largest or highest when two look the same.
 - Report G says "of the percentage changes shown". Trade that stopped has no percentage, so it gets its own
