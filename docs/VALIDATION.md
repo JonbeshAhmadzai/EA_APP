@@ -494,7 +494,7 @@ deliberate breaks from the review's list each fail a test.
 
 ---
 
-## Phase 7 — Analysis spec with real outputs   Status: AWAITING REVIEW
+## Phase 7 — Analysis spec with real outputs   Status: criteria 1–3 met (builder and reviewer); comparison with Jonbesh's workbooks not done
 
 **Goal:** fix exactly what every report shows, and prove it with real samples.
 
@@ -538,10 +538,12 @@ $ uv run pytest -m live pipeline/tests/test_golden.py
 ```
 
 **Do the tests notice broken SQL?** 35 deliberate breaks, such as a reversed sort, a wrong period or another
-default, each fail a test. They include the ones that the review found to pass.
+default, each fail a test. They include most of the ones that the review found to pass. The re-check names a few that
+still pass (finding 9 in `docs/reviews/phase-7.md`).
 
 **After the review,** all seven findings are fixed. The pack was built again: two charts of report D now name
-Bahrain and Oman, and the footers are complete. The displayed numbers are the same.
+Bahrain and Oman, and the footers of reports A and D are complete. Report E still lacks the note on confidential
+trade, which concerns 0.3 t in 2025. The displayed numbers are the same.
 
 **From the Phase 6 re-check:** findings 8 to 11 are fixed and tested.
 
@@ -552,4 +554,4 @@ Bahrain and Oman, and the footers are complete. The displayed numbers are the sa
 - The golden values cover two months, 2024-06 and 2025-03.
 
 ### Date / commit SHA
-2026-12-28 / the commit that adds this section
+2026-12-28 / approved at `26a6fa1`. The re-check's findings 8 and 9 are handled in Phase 8.

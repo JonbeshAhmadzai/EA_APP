@@ -94,3 +94,58 @@ their maker.
 ## Verdict: APPROVED
 The three criteria are met, and every number I calculated again is right. Fix findings 1 to 3 before
 Jonbesh looks at the pack, and findings 4 and 5 in Phase 8.
+
+---
+
+# Re-check
+
+Commit: `26a6fa1` (`phase-7-analysis-spec`), changes since `8cda639`. Date: 2026-12-28. New clone, new venv. The
+review above is unchanged and applies to `8cda639`.
+
+`uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (242 passed, 3 live tests
+deselected) and gitleaks pass. **CI is green** for this commit: `python`, `web` and `secret-scan`.
+
+## The seven findings
+
+1. **Fixed.** The charts of `76069100` and `76061193` now name Bahrain and Oman, and `76061292` and `76061293` name Oman. I
+   worked out from the Excel files which partners each of the 15 charts should name. The 6 charts I looked at match.
+2. **Fixed for reports A and D, not completely for E** (finding 8).
+3. **Fixed.** The specification says that the average for early 2022 uses months of 2021.
+4. **Mostly fixed.** Of the 30 breaks that were real gaps, 25 now fail a test (finding 9).
+5. **Fixed.** All pairs of equal partners in 7606 and 7607 that were at risk are now in the right order. Two
+   builds of the pack give the same value in every cell. No figure in the base has more than 3 decimals, so rounding
+   loses nothing.
+6. **Fixed.** `EH` is shown as "Western Sahara". No name in the geography table keeps a bracket or becomes empty.
+7. **Fixed.** Product `87` gives a clear message and exit code 1, and the base stays as it was.
+
+## Repeated checks
+- **The new pack:** all 1,374 figures calculated again from the raw downloads, 0 different. Order, headers, blank cells and
+  the `data` sheets are right. No displayed number changed. A rebuild gives pixel-identical images.
+- **Other settings:** 150 random rounds of the three queries, 1,901 tables with 120,155 figures: 0 wrong.
+- **The Excel and image metadata** still hold no personal details.
+
+## New findings
+
+8. **Not blocking — `pipeline/scripts/sample_pack.py`, notes of report E: the note on confidential trade is still
+   missing.** The table includes `XX` codes of 7604 and 7608: 133 rows in the `data` sheet, 0.3 t in 2025. So the note
+   applies, and `docs/VALIDATION.md` says that the footers are complete. The effect on the numbers is negligible.
+9. **Not blocking — `pipeline/tests/test_analysis.py`: a few breaks still pass every test.** The code is right today.
+   - `cn8_breakdown.sql`: `ytd_current` ignored when choosing the top 10, high seas shown as a partner when there is
+     room in the top 10, blocks with only older trade included, and no protection against a total of 0
+   - `supplier_destinations.sql`: names with Eurostat's notes
+   - `partner_summary.sql` and `cn8_breakdown.sql`: sums rounded to whole tonnes instead of 3 decimals
+   - `sample_pack.py`: watch-list partners left out of the chart again, or notes removed. The script has no tests. The app
+     will need its own for both rules
+
+   `docs/VALIDATION.md` says that its 35 breaks include the ones that the review found to pass. Two that the review
+   named are not caught: the second sort in `cn8_breakdown.sql`, and the names in `supplier_destinations.sql`.
+
+## Not verified
+- The comparison with Jonbesh's workbooks. Nobody has done it.
+- 9 of the 17 new images by eye. They are identical to a new build from the same data.
+- The new Excel files in Excel or LibreOffice. I read them with a script.
+- Reports B, C and G with real data, the queries in a browser, and a real deploy to GitHub.
+- The live golden test and the bulk files, not repeated: the golden values didn't change.
+
+## Final verdict: APPROVED
+The fixes caused no new errors in the numbers. Findings 8 and 9 can be handled in Phase 8.
