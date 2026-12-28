@@ -313,6 +313,12 @@ describe('months outside the shared base', () => {
     expect(ids([pull({}), pull({ id: 3, partners: ['DE'] })], { partners: ['extra_eu'] })).toEqual([
       1,
     ]);
+    // The newest one for China replaces the one before it.
+    const china = [2, 3].map((id) => pull({ id, partners: ['CN'] }));
+    expect(ids([pull({}), ...china], { partners: [] })).toEqual([1, 3]);
+    // Two that have one partner each leave nothing for an older one.
+    const each = [pull({ id: 2, partners: ['CN'] }), pull({ id: 3, partners: ['TR'] })];
+    expect(ids([pull({}), ...each], { partners: ['CN', 'TR'] })).toEqual([2, 3]);
   });
 
   it('are refused when a pull in the address has only a part', () => {

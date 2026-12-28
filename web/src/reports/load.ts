@@ -231,17 +231,20 @@ export function pullsFor(query: Query, pulls: Pull[]): Pull[] {
   const used = new Set<Pull>();
   for (const month of outsideOf(query)) {
     const now = useful.filter((pull) => hasMonth(pull, month));
-    for (const code of codes)
+    for (const code of codes) {
+      const covered = new Set<string>();
       for (const pull of now) {
         if (!pull.products.includes(code)) continue;
+        const added = pull.partners.filter((one) => asked(one) && !covered.has(one));
+        // Newer ones replace all of it.
+        if (pull.partners.length && !added.length) continue;
         used.add(pull);
+        for (const one of added) covered.add(one);
         // Older ones have nothing to add.
-        if (
-          !pull.partners.length ||
-          (partners.length && partners.every((one) => hasPartner(pull, one)))
-        )
+        if (!pull.partners.length || (partners.length && partners.every((one) => covered.has(one))))
           break;
       }
+    }
   }
   return pulls.filter((pull) => used.has(pull));
 }
@@ -256,7 +259,7 @@ export function incomplete({ to }: Query, used: Pull[]): string | undefined {
       .at(-1) ?? '';
   const from = newest > LATEST ? newest : LATEST;
   return (
-    `Months after ${monthLabel(LATEST)} are not complete. EU countries report their trade with each other later, so totals are too low.` +
+    `Months after ${monthLabel(LATEST)} are not complete. EU countries report their trade with each other later, so totals that include it are too low.` +
     (from < to ? ` Eurostat had no figures yet after ${monthLabel(from)}.` : '')
   );
 }

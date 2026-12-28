@@ -16,9 +16,9 @@ Commit: `ab000a8`. Date: 2026-12-28. Written down by the builder from the report
 
 ## Reviewer-only checks
 - 11 selections in all seven reports, compared with own SQL on the live base: 8,263 figures in tables, 0 different.
-- 8 Excel files: 2,563 cells, 0 different from the screen. Data explorer: 17,047 rows, 0 different.
-- 90 quick changes of settings, wrong addresses, SQL and HTML in the address and in a backup: no wrong figure, no harm.
-- No secrets, workbooks or licensed data. Invented test figures can't reach the published base.
+- 8 Excel files: 2,563 cells, 0 different from the screen. Data explorer: 17,047 rows, 0 different in the CSV files. In Excel, only their number was compared.
+- 90 quick changes of settings, of which 4 combinations were seen with settled figures. Wrong addresses, SQL and HTML in the address and in a backup: no wrong figure, no harm.
+- No secrets (searched by hand) or licensed data. The only workbooks are the three samples of Phase 7, made from Eurostat's figures. Invented test figures can't reach the published base.
 
 ## Findings
 1. **Blocking:** "Back up" failed when the workspace is only in memory: in other browsers, in a second tab, or when it is damaged.
@@ -38,3 +38,28 @@ Not checked: a clean checkout, CI, other browsers, a screen reader, Excel itself
 figures inside pictures.
 
 ## Verdict: CHANGES REQUESTED
+
+# Re-check
+
+Commit: `c5d43cc`. Date: 2026-12-28. The same laptop, on battery. Written down by the builder from the report of the reviewer.
+
+- 296 Python tests, 64 unit tests, lint, types and formatting: **PASS**. Browser tests: 44 of 45. The first load took 9.0 s, and the
+  budget is 5 s.
+- Findings 1, 2, 4, 5, 6, 8, 9 and 10 are fixed, 7 is fixed for open tabs, and 3 is mostly fixed. 9 and 10 were checked by reading.
+- 11 backups in different situations: all open in Python with the right number of rows.
+- 3,000 random sets of extracts and queries, compared with the SQL: nothing counted twice, nothing missing in a query that counts as
+  complete. In 98 cases an extract was named that gives nothing.
+- The old and the new build are equally slow on the same plain server, 4.9 to 5.6 s. The reviewer accepts this, because the budget
+  was met on this laptop before.
+
+## New findings, none blocking
+11. After an update, the app opens the old version when there is no connection. To fix before the first deployment.
+12. An extract that newer ones have fully replaced can still be named.
+13. An older extract may stop opening when Eurostat adds a product code. To check in Phase 11.
+14. The warning "totals are too low" is wrong for a query on China only. Saving an outdated sentence without a change deletes the
+    person's version.
+
+Not checked: CI, a clean checkout, gitleaks, Render, other browsers, a screen reader, Excel itself, and another live extract.
+
+## Verdict: APPROVED, if GitHub's run of the code is green, including the budgets
+GitHub's three checks passed on `c5d43cc`.

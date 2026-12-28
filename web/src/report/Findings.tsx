@@ -53,10 +53,12 @@ export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Prop
                     event.preventDefault();
                     const value = new FormData(event.currentTarget).get('sentence');
                     const sentence = typeof value === 'string' ? value.trim() : '';
-                    onEdit(
-                      index,
-                      sentence && sentence !== text ? { own: sentence, about: text } : undefined,
-                    );
+                    // Saving without a change keeps the version that was about other figures.
+                    if (sentence !== (own ?? text))
+                      onEdit(
+                        index,
+                        sentence && sentence !== text ? { own: sentence, about: text } : undefined,
+                      );
                     stop(index);
                   }}
                 >

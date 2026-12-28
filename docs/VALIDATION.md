@@ -694,7 +694,7 @@ continue", which is taken as the approval of the design.
 2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
 Phase 10.
 
-## Phase 10 — Web app   Status: findings of the review fixed, waiting for the re-check
+## Phase 10 — Web app   Status: APPROVED
 
 **Goal:** connect the approved design to the real figures, and keep people's own work in their browser.
 
@@ -739,9 +739,11 @@ $ uv run pytest                 all passed
 | First report, one division: 5 s | 3.9 s | 4.0 s |
 | 50,000 rows scroll smoothly | 51,947 rows: 17 ms per picture, 95% within 27 ms | – |
 
-These figures are from the laptop on mains power. On battery it is about half as fast, and the first load then misses the budget:
-4.6 to 5.0 s from a plain server, and 8.7 s from Vite's preview server, which compresses the database (34 MB) for every first load.
-The build before the review is equally slow there. GitHub's computers run the same test with the same limits.
+These figures were measured before the review. After it, with the laptop on battery, the first load **missed the 5 s budget** there:
+8.7 s in the last runs from Vite's preview server, and 4.6 to 5.0 s from a plain server. The build before the review was equally slow in a
+comparison side by side, so the fixes are not the cause. The battery is the likely cause, but this is not proven, and why the preview
+server is slower than the plain one is not explained. The budget stays at 5 s, and GitHub's run of `c5d43cc` met it. The work laptop
+must show it in Phase 12: the margin is thin on a slow computer.
 
 Home needs 5.6 to 6.5 s for its first figures in an empty browser: it shows all ten product groups. Lighthouse gives 100 for
 performance, accessibility and best practices. Its times (0.2 s) are for the first screen, before the figures.
@@ -761,7 +763,7 @@ with Phase 11.
 its own SQL: 0 different. All ten findings are handled:
 - 1: "Back up" works in every tab and browser. A test makes two backups in a second tab and restores one in the first.
 - 2: months newer than the shared base come with a warning (`docs/DECISIONS.md`, 5).
-- 3: the badge, the footer and the files name only the extracts that give figures to the query.
+- 3: the badge, the footer and the files name the newest extracts for the months, products and partners of the query, and no others.
 - 4, 5, 6: a long session no longer leaves a report loading, an extract in the address must cover the query, and "Copy query" says
   when there is nothing to copy.
 - 7: files of the version before stay available to open tabs, and a page that can't be opened offers to reload. The new test
@@ -771,12 +773,19 @@ its own SQL: 0 different. All ten findings are handled:
 - 10: "Stop" is off while an extract is saved, unknown partners no longer become all partners, `render.yaml` sends every
   address to the app, and two texts are corrected.
 
+**After the re-check:** the reviewer approved `c5d43cc`, with four small findings. Three are fixed:
+- 11: without a connection, the newest version of the app opens. The test fails without the fix.
+- 12: an extract that newer ones have fully replaced is no longer named.
+- 14: the warning about new months no longer says that every total is too low, and saving a sentence without a change keeps the
+  earlier version.
+
 ### Known limitations
 - Some figures of the browser tests are invented (`docs/DECISIONS.md`). The queries are compared with real figures only.
+- An extract may no longer count as complete when Eurostat adds a product code (finding 13). Phase 11 looks at this.
 - Two tabs with the app use a lot of memory. On a computer with 8 GB, keep it open in one.
 - Only Chromium on Linux was tried. Edge, Windows and the work laptop come in Phase 12.
 - Nobody has tried a screen reader.
 - Eurostat's answer to a very large extract was not tried live, only a small one.
 
 ### Date / commit SHA
-2026-12-28 / the tip of `phase-10-web-app`
+2026-12-28 / approved at `c5d43cc`. The fixes after it are in the last commit of `phase-10-web-app`.

@@ -349,6 +349,11 @@ test('a tab that is still open works after a new version', async ({ page, contex
       worker,
       readFileSync(worker, 'utf8').replace(`"${old}",`, '').replace('const CACHE = `app-', '$&2:'),
     );
+    const index = join(root, 'dist/index.html');
+    writeFileSync(
+      index,
+      readFileSync(index, 'utf8').replace('</head>', '<meta name="version" content="2"></head>'),
+    );
     const second = await context.newPage();
     await second.goto(`${url}/help`);
     // Until the new version has taken over, and has cleaned up.
@@ -372,6 +377,12 @@ test('a tab that is still open works after a new version', async ({ page, contex
     await second.close();
     await page.getByRole('link', { name: 'Data explorer' }).first().click();
     await expect(page.getByRole('gridcell').first()).toBeVisible({ timeout: 20_000 });
+    // Without a connection, the new version opens, and not the one that is kept for open tabs.
+    server.closeAllConnections();
+    server.close();
+    await page.goto(`${url}/help`);
+    await expect(page.locator('meta[name=version]')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   } finally {
     server.closeAllConnections();
     server.close();

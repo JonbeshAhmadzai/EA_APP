@@ -4,6 +4,12 @@ const CACHE = `app-${'%VERSION%'}`;
 const FILES = ['%FILES%'];
 // The files are the same for everyone, also when the server says that they vary by the asking page.
 const ANY = { ignoreSearch: true, ignoreVary: true };
+const find = (request) =>
+  // This version first. The cache of the version before is for the files of open tabs only.
+  caches
+    .open(CACHE)
+    .then((cache) => cache.match(request, ANY))
+    .then((kept) => kept ?? caches.match(request, ANY));
 const EXTENSION = '/duckdb-extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm';
 
 self.addEventListener('install', (event) => {
@@ -37,9 +43,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   if (request.mode === 'navigate') {
     // The newest version when there is a connection.
-    event.respondWith(fetch(request).catch(() => caches.match('/', ANY)));
+    event.respondWith(fetch(request).catch(() => find('/')));
   } else {
     // The names of these files change with their content.
-    event.respondWith(caches.match(request, ANY).then((kept) => kept ?? fetch(request)));
+    event.respondWith(find(request).then((kept) => kept ?? fetch(request)));
   }
 });
