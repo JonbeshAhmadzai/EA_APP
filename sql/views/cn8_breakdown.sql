@@ -77,25 +77,51 @@ lines AS (
     UNION ALL
     SELECT block, is_residual, 4, 'total', NULL, y, ytd_prior, ytd_current
     FROM blocks
+),
+shares AS (
+    SELECT lines.*, unit, lines.y / nullif(blocks.y, 0) AS share_y,
+        lines.ytd_current / nullif(blocks.ytd_current, 0) AS share_ytd
+    FROM lines
+    CROSS JOIN (SELECT unit FROM params)
+    JOIN blocks ON blocks.block = lines.block
+),
+-- The chart names the seven partners with the largest share in either period, if it is at least 1%.
+sized AS (
+    SELECT *, kind IN ('partner', 'watch') AS is_named,
+        coalesce(greatest(share_y, share_ytd), 0) AS largest
+    FROM shares
+),
+charted AS (
+    SELECT *, is_named AND largest >= 0.01 AND row_number() OVER (
+        PARTITION BY block
+        ORDER BY is_named DESC, largest DESC, section, y DESC NULLS LAST,
+            ytd_current DESC NULLS LAST, partner
+    ) <= 7 AS charted
+    FROM sized
 )
 -- A change is left out when the earlier figure is shown as 0.
-SELECT lines.block, lines.kind, lines.partner AS code,
-    CASE lines.kind
+SELECT charted.block, charted.kind, charted.partner AS code,
+    CASE charted.kind
         WHEN 'rest' THEN CASE $partners WHEN 'intra_eu' THEN 'Rest of EU' ELSE 'Rest of world' END
         WHEN 'total' THEN 'Total'
         -- Without Eurostat's notes on history, such as "(incl. Liechtenstein 'LI' -> 1994)".
         ELSE regexp_replace(geo.name, '\s*\(.*', '')
     END AS name,
-    coalesce(lines.partner IN (SELECT partner FROM watched), false) AS watched,
-    lines.y, lines.ytd_prior, lines.ytd_current,
-    CASE WHEN round(lines.ytd_prior / unit) > 0
-        THEN (lines.ytd_current - lines.ytd_prior) / lines.ytd_prior
+    coalesce(charted.partner IN (SELECT partner FROM watched), false) AS watched,
+    charted.y, charted.ytd_prior, charted.ytd_current,
+    CASE WHEN round(charted.ytd_prior / unit) > 0
+        THEN (charted.ytd_current - charted.ytd_prior) / charted.ytd_prior
     END AS pct_ytd,
-    lines.y / nullif(blocks.y, 0) AS share_y,
-    lines.ytd_current / nullif(blocks.ytd_current, 0) AS share_ytd
-FROM lines
-CROSS JOIN (SELECT unit FROM params)
-JOIN blocks ON blocks.block = lines.block
-LEFT JOIN geo ON geo.code = lines.partner
-ORDER BY lines.is_residual, lines.block, lines.section, lines.y DESC NULLS LAST,
-    lines.ytd_current DESC NULLS LAST, lines.partner
+    share_y, share_ytd, charted,
+    -- What the chart leaves unnamed, on the row of the total. Rounded, because the order of a sum of
+    -- DOUBLE changes its last digits.
+    CASE WHEN charted.kind = 'total' AND share_y IS NOT NULL THEN greatest(0, round(
+        1 - coalesce(sum(share_y) FILTER (charted) OVER (PARTITION BY charted.block), 0), 9))
+    END AS others_y,
+    CASE WHEN charted.kind = 'total' AND share_ytd IS NOT NULL THEN greatest(0, round(
+        1 - coalesce(sum(share_ytd) FILTER (charted) OVER (PARTITION BY charted.block), 0), 9))
+    END AS others_ytd
+FROM charted
+LEFT JOIN geo ON geo.code = charted.partner
+ORDER BY charted.is_residual, charted.block, charted.section, charted.y DESC NULLS LAST,
+    charted.ytd_current DESC NULLS LAST, charted.partner

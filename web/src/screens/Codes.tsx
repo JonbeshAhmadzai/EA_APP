@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { countLabel, divisionName, partners, products } from '../prototype/data';
+import { countLabel, countries, divisionName, products } from '../data/codes';
 import { Segmented, TextField } from '../ui/Field';
 import { Badge, Empty } from '../ui/Status';
 import { Table } from '../ui/Table';
@@ -16,7 +16,7 @@ export function Codes() {
   const foundProducts = products.filter(({ code, description, division }) =>
     matches(`${code} ${description} ${divisionName(division)}`),
   );
-  const foundCountries = partners.filter(({ code, name }) => matches(`${code} ${name}`));
+  const foundCountries = countries.filter(({ code, name }) => matches(`${code} ${name}`));
   const count = kind === 'products' ? foundProducts.length : foundCountries.length;
 
   return (
@@ -70,7 +70,15 @@ export function Codes() {
               ),
             },
             { header: 'Level', cell: ({ level }) => <Badge>{level}</Badge> },
-            { header: 'Description', cell: ({ description }) => description },
+            {
+              header: 'Description',
+              cell: ({ description, has_trade }) => (
+                <>
+                  {description}
+                  {!has_trade && <span className="text-muted"> (no trade in the app)</span>}
+                </>
+              ),
+            },
             { header: 'Division', cell: ({ division }) => divisionName(division) },
             { header: 'Part of', cell: ({ parent }) => parent },
           ]}

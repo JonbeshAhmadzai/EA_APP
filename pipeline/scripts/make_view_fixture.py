@@ -39,7 +39,7 @@ def main() -> None:
     tables = {
         "facts": f"""
             SELECT period, year, reporter, partner, product_cn8, hs4, division, flow, value_eur,
-                qty_tonnes, supp_qty
+                qty_tonnes, supp_qty, flags
             FROM facts
             WHERE {PARTS} OR EXISTS (
                 FROM golden

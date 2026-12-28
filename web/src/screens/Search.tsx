@@ -3,8 +3,8 @@ import { Command } from 'cmdk';
 import { Bookmark, Clock, Search as Glass } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState, type ReactNode } from 'react';
-import { reports } from '../prototype/reports';
-import { usePrototype, type Recent } from '../prototype/store';
+import { useWorkspace, type Opened } from '../data/workspace';
+import { reports } from '../reports/reports';
 import { useReturnFocus } from '../ui/focus';
 import { rank } from '../ui/match';
 import { ReportIcon } from './ReportIcon';
@@ -26,7 +26,7 @@ interface Entry {
 export function Search() {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
-  const { presets, recent } = usePrototype();
+  const { presets, recent } = useWorkspace();
   const navigate = useNavigate();
   const focus = useReturnFocus();
 
@@ -45,7 +45,7 @@ export function Search() {
     };
   }, []);
 
-  const visit = ({ report, choice, query }: Recent) =>
+  const visit = ({ report, choice, query }: Opened) =>
     report
       ? navigate({ to: '/analysis/$report', params: { report }, search: choice ?? {} })
       : navigate({ to: '/explorer', search: query ?? {} });

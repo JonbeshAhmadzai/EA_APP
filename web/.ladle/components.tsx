@@ -1,6 +1,7 @@
 import { useLadleContext, type GlobalProvider } from '@ladle/react';
 import { createElement, useEffect } from 'react';
 import '../src/design/tokens.css';
+import '../src/test/setup';
 import { useSettings, type Theme } from '../src/design/theme';
 
 export const Provider: GlobalProvider = ({ children }) => {

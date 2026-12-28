@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
-import { countLabel, dateLabel, sizeLabel, status } from '../prototype/data';
+import { countLabel, dateLabel, manifest, sizeLabel } from '../data/codes';
 import { Badge, Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
@@ -12,13 +12,23 @@ const CHAPTERS: Record<string, string> = {
   '87': 'Automotive parts (8708)',
 };
 
+const files = [...manifest.facts, ...Object.values(manifest.dimensions)];
+const total = (list: { rows: number; bytes: number }[], key: 'rows' | 'bytes') =>
+  list.reduce((sum, file) => sum + file[key], 0);
+const chapters = [...Map.groupBy(manifest.facts, ({ hs2 }) => hs2)].map(([hs2, list]) => ({
+  hs2,
+  files: list.length,
+  rows: total(list, 'rows'),
+  bytes: total(list, 'bytes'),
+}));
+
 export function DataStatus() {
   const facts: [string, ReactNode][] = [
-    ['Months', `${monthLabel(status.data_from)} to ${monthLabel(status.data_as_of)}`],
-    ['Extracted from Eurostat', dateLabel(status.eurostat_extracted_at)],
-    ['Published in the app', dateLabel(status.built_at)],
-    ['Rows', countLabel(status.rows)],
-    ['Size', `${sizeLabel(status.bytes)} in ${String(status.files)} files`],
+    ['Months', `${monthLabel(manifest.data_from)} to ${monthLabel(manifest.data_as_of)}`],
+    ['Extracted from Eurostat', dateLabel(manifest.eurostat_extracted_at)],
+    ['Published in the app', dateLabel(manifest.built_at)],
+    ['Rows', countLabel(total(manifest.facts, 'rows'))],
+    ['Size', `${sizeLabel(total(files, 'bytes'))} in ${String(files.length)} files`],
   ];
   return (
     <Page title="Data status" intro="What is in the shared base, and how it was checked.">
@@ -35,10 +45,16 @@ export function DataStatus() {
               </div>
             ))}
           </dl>
-          <Notice tone="good" title="The check against known figures passed">
-            Before every publication, 18 figures from Eurostat’s separate bulk files are compared
-            with the shared base. If one differs by more than 0.5%, nothing is published.
-          </Notice>
+          {manifest.golden_check === 'pass' ? (
+            <Notice tone="good" title="The check against known figures passed">
+              Before every publication, figures from Eurostat’s separate bulk files are compared
+              with the shared base. If one differs by more than 0.5%, nothing is published.
+            </Notice>
+          ) : (
+            <Notice tone="warn" title="The check against known figures was not run">
+              Compare important figures with Eurostat’s website before you use them.
+            </Notice>
+          )}
         </section>
         <section aria-labelledby="chapters">
           <h2 id="chapters" className="mb-2 text-lg">
@@ -46,7 +62,7 @@ export function DataStatus() {
           </h2>
           <Table
             caption="Contents of the shared base"
-            rows={status.chapters}
+            rows={chapters}
             rowKey={(chapter) => chapter.hs2}
             columns={[
               { header: 'Products', cell: ({ hs2 }) => CHAPTERS[hs2] },
@@ -65,12 +81,20 @@ export function DataStatus() {
           </p>
           <Table
             caption="Refreshes"
-            rows={[{ date: dateLabel(status.built_at), text: 'First version, all months' }]}
+            rows={[{ date: dateLabel(manifest.built_at), text: 'First version, all months' }]}
             rowKey={(refresh) => refresh.date}
             columns={[
               { header: 'Date', cell: ({ date }) => date },
               { header: 'What changed', cell: ({ text }) => text },
-              { header: 'Check', cell: () => <Badge look="good">Passed</Badge> },
+              {
+                header: 'Check',
+                cell: () =>
+                  manifest.golden_check === 'pass' ? (
+                    <Badge look="good">Passed</Badge>
+                  ) : (
+                    <Badge look="warn">Not run</Badge>
+                  ),
+              },
             ]}
           />
         </section>

@@ -1,212 +1,350 @@
 import { useNavigate } from '@tanstack/react-router';
-import { BookmarkPlus, CloudDownload, FileDown, FileChartColumn, Play } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  BookmarkPlus,
+  ClipboardCopy,
+  CloudDownload,
+  FileChartColumn,
+  FileDown,
+  Play,
+} from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Measure } from '../analysis/format';
 import { monthLabel } from '../analysis/labels';
 import {
+  codeOptions,
   countLabel,
+  countryName,
+  countryOptions,
+  dateLabel,
   EXTRACTED,
+  FIRST,
   LATEST,
-  loadExplorer,
-  partnerName,
-  partners,
-  products,
-  type ExplorerRow,
-} from '../prototype/data';
+  reporterName,
+} from '../data/codes';
+import { useConnection } from '../data/connection';
+import type { Problem } from '../data/base';
+import { extract, tooLarge } from '../data/eurostat';
+import { attempt, say } from '../data/messages';
+import { problemOf, useLoad } from '../data/useLoad';
+import { savePreset, useWorkspace, visit } from '../data/workspace';
+import { copyText } from '../exports/copy';
+import { Chart } from '../report/Chart';
+import type { ChartSpec } from '../report/charts';
 import {
+  countRows,
+  explorerStep,
+  loadRows,
+  missingMonths,
+  MOST_ROWS,
+  pullsFor,
+  type ExplorerRow,
+} from '../reports/load';
+import {
+  AREAS,
   breakdownOf,
   describe,
-  EXAMPLE,
+  isOutside,
   isValid,
+  MEMBERS,
+  partnerText,
+  queryReporters,
   sameQuery,
   toQuery,
   toSearch,
   type Query,
   type QuerySearch,
-} from '../prototype/query';
-import { usePrototype } from '../prototype/store';
-import { Chart } from '../report/Chart';
-import type { ChartSpec } from '../report/charts';
+} from '../reports/query';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Segmented, Select, TextField } from '../ui/Field';
 import { Picker } from '../ui/Picker';
+import { ProblemNotice } from '../ui/ProblemNotice';
 import { Badge, Empty, Loading, Notice, SourceBadge } from '../ui/Status';
 import { Page } from './Page';
 
 const Grid = lazy(() => import('../ui/Grid'));
 
-const FIRST = '2018-01';
-
-const productOptions = products
-  .filter(({ level }) => level === 'HS4' || level === 'CN8')
-  .map(({ code, level, description }) => ({
-    value: code,
-    label: description,
-    short: code,
-    code,
-    group: level === 'HS4' ? 'Headings (HS4)' : 'Detailed products (CN8)',
-  }));
-const partnerOptions = partners.map(({ code, name }) => ({ value: code, label: name, code }));
-const reporterOptions = [
-  { value: 'EU27_2020', label: 'EU27' },
-  ...partners
-    .filter((partner) => partner.is_reporter)
-    .map(({ code, name }) => ({ value: code, label: name })),
+const partnerOptions = [
+  ...Object.entries(AREAS).map(([value, label]) => ({ value, label, group: 'Trade areas' })),
+  ...countryOptions.map((option) => ({ ...option, group: 'Countries' })),
 ];
 
-function lines(rows: ExplorerRow[], product: string, measure: Measure): ChartSpec {
+/** More lines can't be told apart. */
+const MOST_LINES = 7;
+
+/** One line per partner, or per member state when there are several. */
+function lines(rows: ExplorerRow[], product: string, by: 'partner' | 'reporter', measure: Measure) {
   const chosen = rows.filter((row) => row.product === product);
   const months = [...new Set(chosen.map((row) => row.period))].toSorted();
-  const names = [...new Set(chosen.map((row) => row.partner))].toSorted();
-  return {
+  const codes = [...new Set(chosen.map((row) => row[by]))].toSorted();
+  const figures = new Map(chosen.map((row) => [`${row.period} ${row[by]}`, row[measure]]));
+  const spec: ChartSpec = {
     type: 'lines',
     measure,
     categories: months.map(monthLabel),
-    series: names.map((name) => ({
-      name,
-      values: months.map(
-        (month) =>
-          chosen.find((row) => row.period === month && row.partner === name)?.[measure] ?? null,
-      ),
+    series: codes.slice(0, MOST_LINES).map((code) => ({
+      name: by === 'partner' ? countryName(code) : reporterName(code),
+      values: months.map((month) => figures.get(`${month} ${code}`) ?? null),
     })),
   };
+  return { spec, all: codes.length };
 }
 
-/** `search` is the query in the address. */
+interface ChartProps {
+  rows: ExplorerRow[];
+  query: Query;
+}
+
+function ResultChart({ rows, query }: ChartProps) {
+  const [measure, setMeasure] = useState<Measure>('qty_tonnes');
+  const products = useMemo(() => [...new Set(rows.map((row) => row.product))].toSorted(), [rows]);
+  const [picked, setProduct] = useState<string>();
+  const product = picked && products.includes(picked) ? picked : (products[0] ?? '');
+  const partners = useMemo(() => [...new Set(rows.map((row) => row.partner))], [rows]);
+  const [pickedPartner, setPartner] = useState<string>();
+  const members = query.reporter === MEMBERS;
+  const partner =
+    pickedPartner && partners.includes(pickedPartner) ? pickedPartner : (partners[0] ?? '');
+  const { spec, all } = useMemo(
+    () =>
+      lines(
+        members ? rows.filter((row) => row.partner === partner) : rows,
+        product,
+        members ? 'reporter' : 'partner',
+        measure,
+      ),
+    [rows, members, partner, product, measure],
+  );
+  return (
+    <div className="space-y-3 rounded-md border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <Select
+          label="Product"
+          className="w-32"
+          value={product}
+          options={products.map((code) => ({ value: code, label: code }))}
+          onChange={setProduct}
+        />
+        {members && (
+          <Select
+            label="Partner"
+            className="w-44"
+            value={partner}
+            options={partners.map((code) => ({ value: code, label: countryName(code) }))}
+            onChange={setPartner}
+          />
+        )}
+        <Segmented
+          label="Measure"
+          value={measure}
+          options={[
+            { value: 'qty_tonnes', label: 'Tonnes' },
+            { value: 'value_eur', label: '€ thousand' },
+          ]}
+          onChange={setMeasure}
+        />
+      </div>
+      <Chart
+        title={`${product}: ${members ? `member states’ ${query.flow}s, ${countryName(partner)}` : `${reporterName(query.reporter)} ${query.flow}s by partner`}`}
+        spec={spec}
+      />
+      {all > MOST_LINES && (
+        <p className="text-sm text-muted">
+          The chart shows {MOST_LINES} of {all} {members ? 'member states' : 'partners'}, in the
+          order of their codes. Choose fewer to decide which. For the largest partners, open report
+          “Monthly trend by partner”.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** `search` is the query in the address: the results are always of that query. */
 export default function Explorer({ search }: { search: QuerySearch }): ReactNode {
   const navigate = useNavigate();
-  const { preview, setPreview, savePreset, visit, say } = usePrototype();
-  const [query, setQuery] = useState(() => toQuery(search));
-  const [ran, setRan] = useState(query);
-  const [rows, setRows] = useState<ExplorerRow[]>();
+  const { offline } = useConnection();
+  const { mode, pulls } = useWorkspace();
+  const ran = useMemo(() => toQuery(search), [search]);
+  const [query, setQuery] = useState(ran);
   const [view, setView] = useState<'grid' | 'chart'>('grid');
-  const [product, setProduct] = useState('76061292');
-  const [measure, setMeasure] = useState<Measure>('qty_tonnes');
   const [asking, setAsking] = useState(false);
-  const [source, setSource] = useState<'base' | 'pull'>('base');
+  const [progress, setProgress] = useState<{ done: number; all: number }>();
+  const [refused, setRefused] = useState<Problem>();
+  const cancel = useRef<AbortController>(undefined);
+  const [exporting, setExporting] = useState(false);
 
+  const valid = isValid(ran);
+  const own = ran.pull === undefined ? undefined : pulls.find(({ id }) => id === ran.pull);
+  // Months outside the shared base come from the workspace. So wait until it is open.
+  const needsWorkspace = ran.pull !== undefined || (valid && isOutside(ran));
+  const waiting = needsWorkspace && !mode;
+  const missing = valid && ran.pull === undefined && mode ? missingMonths(ran, pulls) : [];
+  const lost = ran.pull !== undefined && mode !== undefined && !own;
+  const used = needsWorkspace ? pullsFor(ran, pulls) : [];
+  const { data, problem, retry } = useLoad(
+    !valid || waiting || missing.length || lost
+      ? undefined
+      : {
+          key: JSON.stringify(['explorer', explorerStep(ran), used.map(({ id }) => id)]),
+          load: async () => {
+            const count = await countRows(ran);
+            return { count, rows: count > MOST_ROWS ? [] : await loadRows(ran) };
+          },
+        },
+  );
+
+  const text = describe(ran);
   useEffect(() => {
-    void loadExplorer().then(setRows);
-  }, []);
-  useEffect(() => {
-    visit({ text: describe(ran), query: toSearch(ran) });
-  }, [ran, visit]);
-  const spec = useMemo(() => lines(rows ?? [], product, measure), [rows, product, measure]);
+    if (mode && valid) void attempt(() => visit({ text, query: toSearch(ran) }));
+    // The text describes the query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, mode === undefined]);
+  // Leaving the page stops asking Eurostat.
+  useEffect(
+    () => () => {
+      cancel.current?.abort();
+    },
+    [],
+  );
 
   const change = (next: Partial<Query>) => {
     setQuery((old) => ({ ...old, ...next }));
   };
-  const valid = isValid(query);
+  const show = (next: Query) => {
+    setRefused(undefined);
+    void navigate({ to: '/explorer', search: toSearch(next) });
+  };
+
+  const formValid = isValid(query);
+  const outside = formValid && isOutside(query);
+  const uncovered = outside && mode ? missingMonths(query, pulls) : [];
   const breakdown = breakdownOf(query);
-  const outside = valid && query.from < FIRST;
+
+  const run = () => {
+    setAsking(false);
+    setRefused(undefined);
+    const controller = new AbortController();
+    cancel.current = controller;
+    const asked = { ...query, pull: undefined };
+    extract(asked, controller.signal, (done, all) => {
+      setProgress({ done, all });
+    })
+      .then(
+        (pull) => {
+          say('Saved in your workspace.');
+          show({ ...asked, pull });
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) setRefused(problemOf(error));
+        },
+      )
+      .finally(() => {
+        setProgress(undefined);
+      });
+  };
 
   const results = () => {
-    if (preview === 'loading' || (preview === 'normal' && !rows))
-      return <Loading label="Running your query…" rows={12} />;
-    if (preview === 'error')
+    if (progress)
       return (
-        <Notice
-          tone="danger"
-          title="Eurostat didn’t answer"
-          action={
-            <Button
-              onClick={() => {
-                setPreview('normal');
-              }}
-            >
-              Try again
-            </Button>
-          }
-        >
-          Eurostat may be busy or under maintenance. Try again in a few minutes. Data in the shared
-          base still works.
-        </Notice>
+        <div>
+          <Loading
+            label={`Asking Eurostat: ${String(progress.done)} of ${String(progress.all)} parts received…`}
+            rows={8}
+          />
+          <Button
+            className="mt-3"
+            onClick={() => {
+              cancel.current?.abort();
+              say('Stopped. Nothing was saved.');
+            }}
+          >
+            Stop
+          </Button>
+        </div>
       );
-    if (preview === 'empty')
+    if (refused) return <ProblemNotice problem={refused} onRetry={run} />;
+    if (!valid)
+      return (
+        <Empty title="Choose products and months">
+          Then select “Show data”. Write months like 2024-01.
+        </Empty>
+      );
+    if (lost)
+      return (
+        <Empty title="This extracted data is not in your workspace">
+          It was deleted, or extracted in another browser. Select “Show data” for the shared base,
+          or extract it again.
+        </Empty>
+      );
+    if (missing.length)
+      return (
+        <Empty title="Some of these months are not in the app">
+          The shared base has {monthLabel(FIRST)} to {monthLabel(LATEST)}. Select “Extract from
+          Eurostat” to get{' '}
+          {missing.length === 1
+            ? monthLabel(missing[0] ?? '')
+            : `${monthLabel(missing[0] ?? '')} to ${monthLabel(missing.at(-1) ?? '')}`}
+          .
+        </Empty>
+      );
+    if (problem) return <ProblemNotice problem={problem} onRetry={retry} />;
+    if (!data) return <Loading label="Running your query…" rows={12} />;
+    if (!data.count)
       return (
         <Empty title="No trade recorded">
           Eurostat has no figures for these products, countries and months. Try a longer period or
           more partners.
         </Empty>
       );
-    if (!sameQuery(ran, EXAMPLE))
+    if (data.count > MOST_ROWS)
       return (
-        <Empty
-          title="The prototype has no figures for this query"
-          action={
-            <Button
-              look="primary"
-              onClick={() => {
-                setQuery(EXAMPLE);
-                setRan(EXAMPLE);
-              }}
-            >
-              Back to the example
-            </Button>
-          }
-        >
-          It only knows the example. The finished app answers every query.
+        <Empty title={`That is ${countLabel(data.count)} rows`}>
+          The app shows up to {countLabel(MOST_ROWS)}. Choose fewer products, partners or months, or
+          one row for each chosen product.
         </Empty>
       );
     return (
       <>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-4">
-            <Segmented
-              hideLabel
-              label="View"
-              value={view}
-              options={[
-                { value: 'grid', label: 'Table' },
-                { value: 'chart', label: 'Chart' },
-              ]}
-              onChange={setView}
-            />
-            {view === 'chart' && (
-              <>
-                <Select
-                  label="Product"
-                  className="w-32"
-                  value={product}
-                  options={EXAMPLE.products.map((code) => ({ value: code, label: code }))}
-                  onChange={setProduct}
-                />
-                <Segmented
-                  label="Measure"
-                  value={measure}
-                  options={[
-                    { value: 'qty_tonnes', label: 'Tonnes' },
-                    { value: 'value_eur', label: '€ thousand' },
-                  ]}
-                  onChange={setMeasure}
-                />
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <SourceBadge
-              source={source}
-              extracted={source === 'base' ? EXTRACTED : 'just now (example)'}
-            />
-            <Badge>{countLabel(rows?.length ?? 0)} rows</Badge>
+          <Segmented
+            hideLabel
+            label="View"
+            value={view}
+            options={[
+              { value: 'grid', label: 'Table' },
+              { value: 'chart', label: 'Chart' },
+            ]}
+            onChange={setView}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            {ran.pull === undefined && <SourceBadge source="base" extracted={EXTRACTED} />}
+            {used.slice(0, 1).map(({ id, extracted }) => (
+              <SourceBadge key={id} source="pull" extracted={dateLabel(extracted)} />
+            ))}
+            <Badge>{countLabel(data.count)} rows</Badge>
           </div>
         </div>
         {view === 'grid' ? (
           <Suspense fallback={<Loading label="Preparing the table…" />}>
-            <Grid rows={rows ?? []} />
+            <Grid rows={data.rows} reporter={ran.reporter === MEMBERS} />
           </Suspense>
         ) : (
-          <div className="rounded-md border border-line bg-surface p-4">
-            <Chart title={`${product}: EU27 imports by partner`} spec={spec} />
-          </div>
+          <ResultChart rows={data.rows} query={ran} />
         )}
       </>
     );
   };
 
-  const files = (kind: string) => () => {
-    say(`The prototype doesn’t make files. The finished app saves a ${kind} file here.`);
+  const hasRows = Boolean(data?.rows.length) && !progress && !refused;
+  const download = (kind: 'csv' | 'xlsx') => () => {
+    if (!data) return;
+    setExporting(true);
+    void attempt(async () => {
+      const { exportQuery } = await import('../exports/report');
+      say(`Saved ${await exportQuery(ran, data.rows, used, kind)} in your downloads.`);
+    }).finally(() => {
+      setExporting(false);
+    });
   };
 
   return (
@@ -216,13 +354,34 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
       actions={
         <>
           <Button
+            disabled={!valid}
             onClick={() => {
-              savePreset({
-                name: `Query of ${query.products.join(', ')}`,
-                query: toSearch(query),
-                text: describe(query),
-              });
-              say('Query saved in Presets.');
+              void attempt(
+                () =>
+                  navigator.clipboard.writeText(
+                    copyText(text, [explorerStep(ran)], used.length > 0),
+                  ),
+                'Copied: the SQL query, with these settings and the addresses of the data.',
+              );
+            }}
+          >
+            <ClipboardCopy aria-hidden /> Copy query
+          </Button>
+          <Button
+            disabled={!formValid}
+            onClick={() => {
+              void attempt(
+                () =>
+                  savePreset({
+                    name: `Query of ${query.products.length > 4 ? `${String(query.products.length)} products` : query.products.join(', ')}`,
+                    query: toSearch({
+                      ...query,
+                      pull: sameQuery(query, ran) ? ran.pull : undefined,
+                    }),
+                    text: describe(query),
+                  }),
+                'Query saved in Presets.',
+              );
             }}
           >
             <BookmarkPlus aria-hidden /> Save as preset
@@ -233,21 +392,27 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
               void navigate({
                 to: '/analysis/$report',
                 params: { report: 'cn8_breakdown' },
-                search: breakdown,
+                search: breakdown.choice,
               });
-              if (query.partners.length)
-                say('The report shows the 10 largest partners, not only the ones you chose.');
+              if (breakdown.wider.length)
+                say(
+                  `The report is wider than your query. It shows ${breakdown.wider.join(', and ')}.`,
+                );
             }}
             disabled={!breakdown}
-            title={breakdown ? undefined : 'A report needs products of one heading, such as 7606'}
+            title={
+              breakdown
+                ? undefined
+                : 'A report needs one reporter, and products of one heading, such as 7606'
+            }
           >
             <FileChartColumn aria-hidden /> Open as report
           </Button>
-          <Button onClick={files('CSV')}>
+          <Button onClick={download('csv')} disabled={!hasRows || exporting}>
             <FileDown aria-hidden /> CSV
           </Button>
-          <Button onClick={files('Excel')}>
-            <FileDown aria-hidden /> Excel
+          <Button onClick={download('xlsx')} disabled={!hasRows || exporting}>
+            <FileDown aria-hidden /> {exporting ? 'Making the file…' : 'Excel'}
           </Button>
         </>
       }
@@ -258,16 +423,26 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           className="h-fit space-y-3.5 rounded-md border border-line bg-surface p-4"
           onSubmit={(event) => {
             event.preventDefault();
-            setRan(query);
-            setSource('base');
+            show({ ...query, pull: undefined });
           }}
         >
           <Picker
             label="Products"
-            options={productOptions}
+            options={codeOptions}
             selected={query.products}
             onChange={(selected) => {
               change({ products: selected });
+            }}
+          />
+          <Segmented
+            label="Rows"
+            value={query.rows}
+            options={[
+              { value: 'detail', label: 'Each CN8 code' },
+              { value: 'chosen', label: 'Added up' },
+            ]}
+            onChange={(rows) => {
+              change({ rows });
             }}
           />
           <Picker
@@ -282,7 +457,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           <Select
             label="Reporter"
             value={query.reporter}
-            options={reporterOptions}
+            options={queryReporters}
             onChange={(reporter) => {
               change({ reporter });
             }}
@@ -304,7 +479,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
               placeholder="2024-01"
               value={query.from}
               onChange={(from) => {
-                change({ from });
+                change({ from: from.trim() });
               }}
             />
             <TextField
@@ -312,41 +487,49 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
               placeholder={LATEST}
               value={query.to}
               onChange={(to) => {
-                change({ to });
+                change({ to: to.trim() });
               }}
             />
           </div>
-          {!valid && (
+          {!formValid && (
             <p className="text-sm text-danger" role="alert">
-              Choose at least one product, and write months like 2024-01.
+              Choose at least one product, and write months like 2024-01, the earlier one first.
             </p>
           )}
           {outside && (
             <Notice tone="info">
-              The shared base starts in {monthLabel(FIRST)}. Extract earlier months from Eurostat.
+              The shared base has {monthLabel(FIRST)} to {monthLabel(LATEST)}.{' '}
+              {uncovered.length
+                ? 'Extract the other months from Eurostat.'
+                : 'The other months come from your own extracts.'}
             </Notice>
           )}
           <div className="grid gap-2 border-t border-line pt-3.5">
-            <Button look="primary" type="submit" disabled={!valid || outside}>
+            <Button look="primary" type="submit" disabled={!formValid || uncovered.length > 0}>
               <Play aria-hidden /> Show data
             </Button>
             <Button
-              disabled={!valid || preview === 'offline'}
+              disabled={
+                !formValid || offline || !mode || query.reporter === MEMBERS || Boolean(progress)
+              }
               onClick={() => {
-                setAsking(true);
+                if (tooLarge(query))
+                  say('That is too much for one extract. Choose fewer products or months.');
+                else setAsking(true);
               }}
             >
               <CloudDownload aria-hidden /> Extract from Eurostat
             </Button>
             <p className="text-xs text-muted">
-              Show data uses the shared base and is instant. Extract asks Eurostat now, for the
-              newest revisions or for months before 2018.
+              {query.reporter === MEMBERS
+                ? 'To extract from Eurostat, choose one reporter.'
+                : `Show data uses the shared base. Extract asks Eurostat now, for the newest revisions or for months before ${monthLabel(FIRST)}.`}
             </p>
           </div>
         </form>
         <section aria-label="Results" className="min-w-0">
-          <h2 className="mb-3 text-base">{describe(ran)}</h2>
-          {!sameQuery(query, ran) && (
+          <h2 className="mb-3 text-base">{text}</h2>
+          {!sameQuery(query, ran) && !progress && (
             <div className="mb-3">
               <Notice tone="warn" title="You changed the settings">
                 These results are still for the query above. Select “Show data” to update them.
@@ -372,15 +555,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
             >
               Cancel
             </Button>
-            <Button
-              look="primary"
-              onClick={() => {
-                setAsking(false);
-                setRan(query);
-                setSource('pull');
-                say('This is an example: the prototype didn’t contact Eurostat.');
-              }}
-            >
+            <Button look="primary" onClick={run}>
               Extract
             </Button>
           </>
@@ -390,9 +565,9 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           <dt className="text-muted">Products</dt>
           <dd>{query.products.join(', ')}</dd>
           <dt className="text-muted">Partners</dt>
-          <dd>{query.partners.map(partnerName).join(', ') || 'All partners'}</dd>
+          <dd>{query.partners.map(partnerText).join(', ') || 'All partners'}</dd>
           <dt className="text-muted">Reporter</dt>
-          <dd>{query.reporter === 'EU27_2020' ? 'EU27' : partnerName(query.reporter)}</dd>
+          <dd>{reporterName(query.reporter)}</dd>
           <dt className="text-muted">Flow</dt>
           <dd>{query.flow === 'import' ? 'Imports' : 'Exports'}</dd>
           <dt className="text-muted">Months</dt>

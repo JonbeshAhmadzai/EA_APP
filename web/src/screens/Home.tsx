@@ -3,13 +3,17 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
-import { codesOf, divisionName, LATEST, loadReports, type ReportRows } from '../prototype/data';
-import { usePrototype } from '../prototype/store';
-import { summaryBlock, trendBlock } from '../report/build';
+import { divisionName, LATEST } from '../data/codes';
+import { useLoadAll } from '../data/useLoad';
+import { useWorkspace } from '../data/workspace';
+import { blocksOf } from '../reports/blocks';
+import { run, stepsOf } from '../reports/load';
+import { defaultsOf, reports, SUMMARY_BLOCKS } from '../reports/reports';
 import { Chart } from '../report/Chart';
 import { unit } from '../report/charts';
 import { cx } from '../ui/cx';
 import { Segmented } from '../ui/Field';
+import { ProblemNotice } from '../ui/ProblemNotice';
 import { Loading } from '../ui/Status';
 import { WIDTH } from './Page';
 import { PresetLink } from './PresetLink';
@@ -100,7 +104,7 @@ function Tile({ look, total, measure, chosen, onChoose }: TileProps) {
 }
 
 interface GroupsProps {
-  rows: ReportRows['A'];
+  rows: Record<string, Row[] | undefined>;
   measure: Measure;
   chosen: string;
   onChoose: (id: string) => void;
@@ -128,8 +132,13 @@ function Groups({ rows, measure, chosen, onChoose }: GroupsProps) {
         </tr>
       </thead>
       <tbody>
-        {Object.entries(rows).map(([id, block]) => {
-          const total = totalOf(block);
+        {SUMMARY_BLOCKS.map((id) => {
+          const total = totalOf(rows[id]);
+          const figures = [
+            formatAmount(amount(total, 'ytd_prior'), measure),
+            formatAmount(amount(total, 'ytd_current'), measure),
+            formatChange(amount(total, 'pct_ytd')),
+          ];
           return (
             <tr
               key={id}
@@ -153,11 +162,17 @@ function Groups({ rows, measure, chosen, onChoose }: GroupsProps) {
                   {divisionName(id)}
                 </button>
               </th>
-              <td className={figure}>{formatAmount(amount(total, 'ytd_prior'), measure)}</td>
-              <td className={cx(figure, 'font-medium')}>
-                {formatAmount(amount(total, 'ytd_current'), measure)}
-              </td>
-              <td className={figure}>{formatChange(amount(total, 'pct_ytd'))}</td>
+              {rows[id] ? (
+                figures.map((text, index) => (
+                  <td key={index} className={cx(figure, index === 1 && 'font-medium')}>
+                    {text}
+                  </td>
+                ))
+              ) : (
+                <td colSpan={3} className={cx(figure, 'text-muted')}>
+                  Loading…
+                </td>
+              )}
             </tr>
           );
         })}
@@ -166,50 +181,59 @@ function Groups({ rows, measure, chosen, onChoose }: GroupsProps) {
   );
 }
 
+const reportOf = (letter: string) => {
+  const report = reports.find((one) => one.letter === letter);
+  if (!report) throw new Error(`There is no report ${letter}`);
+  return report;
+};
+const SUMMARY = reportOf('A');
+const TREND = reportOf('B');
+
 export default function Home() {
-  const { presets, recent } = usePrototype();
+  const { presets, recent } = useWorkspace();
   const [flow, setFlow] = useState<'import' | 'export'>('import');
   const [measure, setMeasure] = useState<Measure>('qty_tonnes');
   const [chosen, setChosen] = useState('extrusions');
+  const want = { flow, measure };
+  const steps = [
+    ...stepsOf(SUMMARY, { ...defaultsOf('A'), ...want }),
+    ...stepsOf(TREND, { ...defaultsOf('B'), ...want }),
+  ];
+  const { data, problem, retry } = useLoadAll(
+    steps.map((step) => ({ key: JSON.stringify([step, []]), load: () => run(step) })),
+  );
   // While other figures load, the page keeps the old ones with their own unit.
-  const [loaded, setLoaded] = useState<{ rows: ReportRows; flow: typeof flow; measure: Measure }>();
-
+  const [before, setBefore] = useState<{ data: typeof data } & typeof want>();
+  const complete = data.every((rows) => rows !== undefined);
+  const now = { data, ...want };
   useEffect(() => {
-    let current = true;
-    void loadReports(flow, measure).then((rows) => {
-      if (current) setLoaded({ rows, flow, measure });
-    });
-    return () => {
-      current = false;
-    };
-  }, [flow, measure]);
+    if (complete) setBefore(now);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow, measure, complete]);
+  const loaded = (complete ? undefined : before) ?? now;
+  const summaries = Object.fromEntries(SUMMARY_BLOCKS.map((id, index) => [id, loaded.data[index]]));
+  const rows = summaries[chosen];
+  const trendRows = loaded.data[SUMMARY_BLOCKS.length];
+  const { flow: shownFlow, measure: shownMeasure } = loaded;
 
   const group = useMemo(() => {
-    if (!loaded) return undefined;
-    return summaryBlock(
-      loaded.rows.A[chosen] ?? [],
-      { latest: LATEST, measure: loaded.measure, flow: loaded.flow },
-      { id: chosen, title: divisionName(chosen), codes: codesOf(chosen), partners: 'extra_eu' },
-    );
-  }, [loaded, chosen]);
+    const choice = { ...defaultsOf('A'), flow: shownFlow, measure: shownMeasure };
+    return rows && blocksOf(SUMMARY, chosen, rows, choice, false)[0];
+  }, [rows, chosen, shownFlow, shownMeasure]);
   const trend = useMemo(() => {
-    if (!loaded) return undefined;
-    return trendBlock(
-      loaded.rows.B,
-      { latest: LATEST, measure: loaded.measure, flow: loaded.flow },
-      { title: 'Extrusions', codes: codesOf('extrusions'), partners: 'extra_eu' },
-    );
-  }, [loaded]);
+    const choice = { ...defaultsOf('B'), flow: shownFlow, measure: shownMeasure };
+    return trendRows && blocksOf(TREND, 'trend', trendRows, choice, false)[0];
+  }, [trendRows, shownFlow, shownMeasure]);
 
   const link = 'text-sm font-medium text-accent underline underline-offset-2';
-  const settings = loaded && { flow: loaded.flow, measure: loaded.measure };
+  const settings = { flow: shownFlow, measure: shownMeasure };
   return (
     <>
       <div className={cx(WIDTH, 'flex flex-wrap items-end justify-between gap-4 pt-6')}>
         <div>
           <h1 className="text-2xl leading-tight">EU aluminium trade, up to {monthLabel(LATEST)}</h1>
           <p className="mt-1 text-muted">
-            {loaded?.flow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
+            {shownFlow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
             {header.ytd_current} compared with {header.ytd_prior}.
           </p>
         </div>
@@ -238,8 +262,9 @@ export default function Home() {
       </div>
 
       <div className={cx(WIDTH, 'space-y-6 pt-5 pb-8')}>
-        {!loaded || !group ? (
-          <Loading label="Loading the latest figures…" rows={12} />
+        {problem && <ProblemNotice problem={problem} onRetry={retry} />}
+        {!TILES.every(({ id }) => summaries[id]) ? (
+          !problem && <Loading label="Loading the latest figures…" rows={12} />
         ) : (
           <>
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -247,8 +272,8 @@ export default function Home() {
                 <Tile
                   key={look.id}
                   look={look}
-                  total={totalOf(loaded.rows.A[look.id])}
-                  measure={loaded.measure}
+                  total={totalOf(summaries[look.id])}
+                  measure={shownMeasure}
                   chosen={chosen === look.id}
                   onChoose={() => {
                     setChosen(look.id);
@@ -262,19 +287,19 @@ export default function Home() {
                 action={<span className="text-sm text-muted">Select one to see its partners</span>}
               >
                 <Groups
-                  rows={loaded.rows.A}
-                  measure={loaded.measure}
+                  rows={summaries}
+                  measure={shownMeasure}
                   chosen={chosen}
                   onChoose={setChosen}
                 />
               </Panel>
               <Panel
-                title={group.chart?.title ?? group.title}
+                title={group?.chart?.title ?? divisionName(chosen)}
                 action={
                   <Link
                     to="/analysis/$report"
                     params={{ report: 'division_summary' }}
-                    search={settings ?? {}}
+                    search={settings}
                     hash={chosen}
                     className={link}
                   >
@@ -282,7 +307,13 @@ export default function Home() {
                   </Link>
                 }
               >
-                {group.chart && <Chart bare title={group.chart.title} spec={group.chart.spec} />}
+                {group?.chart ? (
+                  <Chart bare title={group.chart.title} spec={group.chart.spec} />
+                ) : group ? (
+                  <p className="text-muted">No trade with these countries was recorded.</p>
+                ) : (
+                  <Loading label={`Loading ${divisionName(chosen)}…`} />
+                )}
               </Panel>
             </div>
           </>
@@ -303,7 +334,7 @@ export default function Home() {
                 <Link
                   to="/analysis/$report"
                   params={{ report: 'monthly_trend' }}
-                  search={settings ?? {}}
+                  search={settings}
                   className={link}
                 >
                   All months

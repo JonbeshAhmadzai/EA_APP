@@ -16,9 +16,11 @@ def main() -> None:
         {
             "name": case["name"],
             "rows": run(connection, case["view"], **case["parameters"]),
-            "labels": labels(date.fromisoformat(case["parameters"]["latest"])),
+            # Only reports have headers that depend on the latest month.
+            "labels": labels(date.fromisoformat(latest)) if latest else None,
         }
         for case in cases
+        for latest in [case["parameters"].get("latest")]
     ]
     print(json.dumps(results, ensure_ascii=False, allow_nan=False))
 

@@ -1,10 +1,10 @@
-import type { Letter } from '../prototype/reports';
+import type { Letter } from '../reports/reports';
 import { Page } from './Page';
 import { ReportCards } from './ReportCards';
 
 const HAS: Record<Letter, string> = {
   A: 'Ten product groups, each with its top 10 partners and a chart',
-  B: 'Every month since January 2022, with a line per partner',
+  B: 'Every month since January 2022 or earlier, with a line per partner',
   C: 'Tonnes, value and optionally €/t per month',
   D: 'A block per CN8 code, with shares and your watch list',
   E: 'The top 10 member states, for example for Turkish extrusions',

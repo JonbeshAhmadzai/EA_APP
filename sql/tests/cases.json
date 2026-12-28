@@ -18,5 +18,10 @@
   {"name": "F: totals", "view": "extra_intra_totals", "parameters": {"latest": "2026-09-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "2", "measure": "qty_tonnes"}},
   {"name": "F: totals without trade", "view": "extra_intra_totals", "parameters": {"latest": "2026-09-01", "codes": "2606", "reporter": "MT", "flow": "2", "measure": "value_eur"}},
   {"name": "G: Norway", "view": "country_focus", "parameters": {"latest": "2026-09-01", "reporter": "EU27_2020", "partner": "NO", "flow": "1", "measure": "qty_tonnes"}},
-  {"name": "G: Malta and Türkiye, euros", "view": "country_focus", "parameters": {"latest": "2026-01-01", "reporter": "MT", "partner": "TR", "flow": "1", "measure": "value_eur"}}
+  {"name": "G: Malta and Türkiye, euros", "view": "country_focus", "parameters": {"latest": "2026-01-01", "reporter": "MT", "partner": "TR", "flow": "1", "measure": "value_eur"}},
+  {"name": "Rows: hidden partners", "view": "trade_rows", "parameters": {"codes": "7604", "partners": "NO,QZ,TR", "reporter": "EU27_2020", "flow": "2", "first": "2024-01-01", "last": "2024-06-01"}},
+  {"name": "Rows: member states", "view": "trade_rows", "parameters": {"codes": "7604,7608", "partners": "TR", "reporter": "members", "flow": "1", "first": "2026-01-01", "last": "2026-09-01"}},
+  {"name": "Rows: a trade area", "view": "trade_rows", "parameters": {"codes": "76061292", "partners": "extra_eu", "reporter": "EU27_2020", "flow": "1", "first": "2026-08-01", "last": "2026-09-01"}},
+  {"name": "Totals: a heading and one of its codes", "view": "trade_totals", "parameters": {"codes": "7604,76042910", "partners": "CN,TR", "reporter": "EU27_2020", "flow": "1", "first": "2025-01-01", "last": "2026-09-01"}},
+  {"name": "Totals: a trade area and one more country", "view": "trade_totals", "parameters": {"codes": "7606", "partners": "intra_eu,TR", "reporter": "EU27_2020", "flow": "1", "first": "2026-09-01", "last": "2026-09-01"}}
 ]

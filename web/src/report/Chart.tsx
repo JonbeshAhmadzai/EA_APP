@@ -7,7 +7,7 @@ import {
 } from 'echarts/components';
 import { init, use as register, type EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useSettings } from '../design/theme';
 import { chartOption, type ChartSpec } from './charts';
 
@@ -21,7 +21,7 @@ register([
   TooltipComponent,
 ]);
 
-const HEIGHTS: Record<ChartSpec['type'], number> = {
+export const HEIGHTS: Record<ChartSpec['type'], number> = {
   columns: 410,
   bars: 340,
   lines: 300,
@@ -35,9 +35,11 @@ interface Props {
   title: string;
   /** Inside a panel that already has a border and a title. */
   bare?: boolean;
+  /** Next to the title. */
+  action?: ReactNode;
 }
 
-export function Chart({ spec, title, bare }: Props) {
+export function Chart({ spec, title, bare, action }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const theme = useSettings((state) => state.theme);
 
@@ -59,7 +61,14 @@ export function Chart({ spec, title, bare }: Props) {
 
   return (
     <figure className={bare ? undefined : 'rounded-md border border-line bg-surface px-3 py-2.5'}>
-      <figcaption className={bare ? 'sr-only' : 'mb-1 text-sm font-medium'}>{title}</figcaption>
+      <figcaption
+        className={
+          bare ? 'sr-only' : 'mb-1 flex items-start justify-between gap-2 text-sm font-medium'
+        }
+      >
+        {title}
+        {action}
+      </figcaption>
       <div
         ref={element}
         role="img"

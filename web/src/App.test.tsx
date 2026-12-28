@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
 import pkg from '../package.json';
 import { App } from './App';
-import { readChoice } from './router';
+import { readChoice } from './reports/reports';
 
 // Before the modules load.
 vi.hoisted(() => {

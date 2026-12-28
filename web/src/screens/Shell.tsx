@@ -1,89 +1,46 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { Moon, Sun } from 'lucide-react';
-import { Popover } from 'radix-ui';
 import { useState } from 'react';
 import { monthLabel } from '../analysis/labels';
 import { useSettings } from '../design/theme';
-import { EXTRACTED, LATEST } from '../prototype/data';
-import { usePrototype, type Preview } from '../prototype/store';
+import { EXTRACTED, FIRST, LATEST, sizeLabel } from '../data/codes';
+import { useConnection } from '../data/connection';
+import { useMessage } from '../data/messages';
+import { useWorkspace } from '../data/workspace';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
-import { Select } from '../ui/Field';
+import { Mark } from '../ui/Mark';
 import { Meter, Notice } from '../ui/Status';
 import { Onboarding } from './Onboarding';
 import { WIDTH } from './Page';
 import { Search } from './Search';
 import { SECTIONS } from './sections';
 
-const PREVIEWS: { value: Preview; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'loading', label: 'Loading' },
-  { value: 'empty', label: 'Nothing found' },
-  { value: 'error', label: 'Error' },
-  { value: 'offline', label: 'Offline' },
-  { value: 'browser', label: 'Unsupported browser' },
-];
-
-function Mark() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-7">
-      <path d="M2 22V13h5.5v9z" fill="var(--brand-blue)" />
-      <path d="M9.25 22V8h5.5v14z" fill="var(--brand-yellow)" />
-      <path d="M16.5 22V2H22v20z" fill="var(--brand-fuchsia)" />
-    </svg>
-  );
-}
-
-/** What is not real yet, and a way to see the screens when something is wrong. */
-function PrototypeMenu() {
-  const { preview, setPreview, setOnboarding } = usePrototype();
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className="rounded-md bg-brand-yellow px-2 py-1 text-xs font-semibold text-brand-navy hover:opacity-85">
-        Prototype
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={8}
-          aria-label="About the prototype"
-          className="z-50 w-80 space-y-3 rounded-lg border border-line bg-surface p-4 text-ink shadow-lg"
-        >
-          <p>
-            Figures are real, for one selection per report. Presets and workspace contents are
-            examples.
-          </p>
-          <Select
-            label="Show screens as"
-            value={preview}
-            options={PREVIEWS}
-            onChange={(value) => {
-              setPreview(value as Preview);
-              setOpen(false);
-            }}
-          />
-          <Button
-            onClick={() => {
-              setOpen(false);
-              setOnboarding(true);
-            }}
-          >
-            Show the first-run guide
-          </Button>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
+/** Why the workspace is not kept, and what to do. */
+const NOT_SAVED = {
+  busy: {
+    title: 'The app is already open in another tab',
+    text: 'Your presets, notes and extracted data are there. What you save in this tab is lost when you close it. To use your workspace here, close the other tab and reload this page.',
+  },
+  unsupported: {
+    title: 'Use Chrome or Edge to save your workspace',
+    text: 'In this browser, everything works until you close the tab. Presets, notes and extracted data are then lost. Back up your workspace first if you want to keep them.',
+  },
+  broken: {
+    title: 'Your workspace could not be opened',
+    text: 'The reports still work, but what you save now is lost when you close the tab. Reload the page to try again. If that doesn’t help, start with an empty workspace, or restore a backup afterwards, in Workspace.',
+  },
+};
 
 const RAIL =
   'flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs leading-tight text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav';
 
 export function Shell() {
   const { theme, setTheme } = useSettings();
-  const { preview, message } = usePrototype();
+  const { offline } = useConnection();
+  const { message } = useMessage();
+  const { mode, used, quota } = useWorkspace();
   const [news, setNews] = useState(false);
   const dark = theme === 'dark';
 
@@ -123,7 +80,6 @@ export function Shell() {
             <Search />
           </div>
           <div className="flex items-center gap-2">
-            <PrototypeMenu />
             <Button
               look="quiet"
               square
@@ -136,18 +92,17 @@ export function Shell() {
             </Button>
           </div>
         </header>
-        {preview === 'offline' && (
+        {offline && (
           <div className={cx(WIDTH, 'py-3')}>
             <Notice tone="warn" title="Offline: cached data">
               You can open everything you viewed before. New figures need a connection.
             </Notice>
           </div>
         )}
-        {preview === 'browser' && (
+        {mode && mode !== 'saved' && (
           <div className={cx(WIDTH, 'py-3')}>
-            <Notice tone="warn" title="Use Chrome or Edge to save your workspace">
-              In this browser, everything works until you close the tab. Presets, notes and
-              extracted data are then lost. Back up your workspace first if you want to keep them.
+            <Notice tone="warn" title={NOT_SAVED[mode].title}>
+              {NOT_SAVED[mode].text}
             </Notice>
           </div>
         )}
@@ -159,7 +114,7 @@ export function Shell() {
             Data as of <strong className="font-semibold text-ink">{monthLabel(LATEST)}</strong>
           </span>
           <span className="flex-1 truncate">Eurostat Comext DS-045409, extracted {EXTRACTED}</span>
-          <Meter compact label="Workspace" share={0.02} text="12 MB" />
+          <Meter compact label="Workspace" share={used / quota} text={sizeLabel(used)} />
           <button
             type="button"
             className="underline underline-offset-2 hover:text-ink"
@@ -198,7 +153,14 @@ export function Shell() {
       >
         <ul className="list-disc space-y-1 pl-5">
           <li>Seven ready-made reports, with charts and key findings.</li>
-          <li>Trade data from January 2018 to September 2026.</li>
+          <li>
+            Trade data from {monthLabel(FIRST)} to {monthLabel(LATEST)}.
+          </li>
+          <li>Extract other months directly from Eurostat in Data explorer.</li>
+          <li>Export every report to Excel, and every chart as a picture.</li>
+          <li>
+            Presets, notes and extracted data are kept in this browser. Back them up in Workspace.
+          </li>
         </ul>
       </Dialog>
       <Onboarding />

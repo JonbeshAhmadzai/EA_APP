@@ -22,21 +22,6 @@ export type ChartSpec =
 const number = (value: unknown) => (typeof value === 'number' ? value : null);
 export const values = (rows: Row[], column: string) => rows.map((row) => number(row[column]));
 
-const NAMED = 7;
-
-/**
- * Report D's chart names the seven partners with the largest share in either period, if it is at least 1%.
- * They keep the order of the table. The grey part is what is left of 100%.
- */
-export function sharePartners(rows: Row[]): Row[] {
-  const largest = (row: Row) => Math.max(number(row.share_y) ?? 0, number(row.share_ytd) ?? 0);
-  const candidates = rows.filter(
-    (row) => (row.kind === 'partner' || row.kind === 'watch') && largest(row) >= 0.01,
-  );
-  const chosen = new Set(candidates.toSorted((a, b) => largest(b) - largest(a)).slice(0, NAMED));
-  return candidates.filter((row) => chosen.has(row));
-}
-
 export const unit = (measure: Measure) => (measure === 'value_eur' ? '€ thousand' : 'tonnes');
 
 /** The ECharts options for a chart, in the colours of the current theme. */

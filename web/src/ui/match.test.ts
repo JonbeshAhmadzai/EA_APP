@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { divisions, partners, products } from '../prototype/data';
+import { countries as partners, divisions, products } from '../data/codes';
 import { match, rank } from './match';
 
 it('finds every typed word, in any order and without accents', () => {

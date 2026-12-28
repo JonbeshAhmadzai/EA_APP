@@ -5,4 +5,4 @@ playwright-report
 coverage
 test-data
 gallery
-src/prototype/data
+src/test/catalog.json

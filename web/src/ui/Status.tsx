@@ -61,11 +61,10 @@ export function Badge({
   );
 }
 
-export type Source = 'base' | 'pull' | 'live';
+export type Source = 'base' | 'pull';
 const SOURCES = {
   base: ['Shared base', 'neutral'],
   pull: ['My pull', 'accent'],
-  live: ['Eurostat live', 'good'],
 } as const;
 
 /** Where figures come from, and when Eurostat gave them. */

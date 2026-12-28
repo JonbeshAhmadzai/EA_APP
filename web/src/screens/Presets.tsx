@@ -1,26 +1,34 @@
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { reports } from '../prototype/reports';
-import { usePrototype, type Preset } from '../prototype/store';
+import { attempt } from '../data/messages';
+import {
+  deletePreset,
+  renamePreset,
+  savePreset,
+  useWorkspace,
+  type Preset,
+} from '../data/workspace';
+import { reports } from '../reports/reports';
 import { Button } from '../ui/Button';
 import { Confirm, Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/Field';
-import { Empty } from '../ui/Status';
+import { Empty, Loading } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
 import { PresetLink } from './PresetLink';
 
 export function Presets() {
-  const { preview, presets, savePreset, renamePreset, deletePreset, say } = usePrototype();
+  const { presets, mode } = useWorkspace();
   const [deleting, setDeleting] = useState<Preset>();
   const [renaming, setRenaming] = useState<Preset>();
-  const shown = preview === 'empty' ? [] : presets;
   return (
     <Page title="Presets" intro="Saved reports and queries. They open with the latest figures.">
-      {shown.length ? (
+      {!mode ? (
+        <Loading label="Opening your workspace…" />
+      ) : presets.length ? (
         <Table
           caption="Presets"
-          rows={shown}
+          rows={presets}
           rowKey={(preset) => String(preset.id)}
           columns={[
             {
@@ -53,8 +61,10 @@ export function Presets() {
                     square
                     aria-label={`Duplicate ${preset.name}`}
                     onClick={() => {
-                      savePreset({ ...preset, name: `${preset.name} (copy)` });
-                      say('Preset duplicated.');
+                      void attempt(
+                        () => savePreset({ ...preset, name: `${preset.name} (copy)` }),
+                        'Preset duplicated.',
+                      );
                     }}
                   >
                     <Copy aria-hidden />
@@ -88,8 +98,7 @@ export function Presets() {
         description={`“${deleting?.name ?? ''}” can’t be brought back. The data itself is not deleted.`}
         action="Delete preset"
         onConfirm={() => {
-          if (deleting) deletePreset(deleting.id);
-          say('Preset deleted.');
+          if (deleting) void attempt(() => deletePreset(deleting.id), 'Preset deleted.');
         }}
       />
       <Dialog
@@ -100,7 +109,7 @@ export function Presets() {
         title="Rename preset"
         description="The settings stay the same."
         onSubmit={() => {
-          if (renaming) renamePreset(renaming.id, renaming.name.trim());
+          if (renaming) void attempt(() => renamePreset(renaming.id, renaming.name.trim()));
           setRenaming(undefined);
         }}
         actions={

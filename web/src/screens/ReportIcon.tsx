@@ -8,7 +8,7 @@ import {
   MapPin,
   Table2,
 } from 'lucide-react';
-import type { Letter } from '../prototype/reports';
+import type { Letter } from '../reports/reports';
 import { cx } from '../ui/cx';
 
 /** Every report has one colour, wherever it is listed. */
