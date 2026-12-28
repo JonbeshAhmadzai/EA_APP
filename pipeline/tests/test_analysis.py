@@ -128,6 +128,15 @@ def breakdown(connection: duckdb.DuckDBPyConnection, **changes: object) -> list[
 
 def test_definitions_fit_the_divisions(views: Views) -> None:
     assert set(views.reports) == set("ABCDEFG")
+    assert {letter: (r.sql, r.totals_sql) for letter, r in views.reports.items()} == {
+        "A": ("partner_summary", None),
+        "B": ("monthly_trend", None),
+        "C": ("partner_product_detail", None),
+        "D": ("cn8_breakdown", None),
+        "E": ("supplier_destinations", None),
+        "F": ("partner_summary", "extra_intra_totals"),
+        "G": ("country_focus", None),
+    }
     known = {division.id for division in load_divisions()}
     assert set(views.reports["A"].blocks) <= known
     assert {"NO", "GB"} <= set(views.watch_list) & set(views.mirror_partners)
@@ -393,6 +402,8 @@ def test_connect_reads_a_published_base(tmp_path: Any, monkeypatch: pytest.Monke
     assert connection.execute("SELECT hs2, year, value_eur FROM facts").fetchall() == [
         ("76", 2025, 5)
     ]
+    for name in ("geo", "products", "divisions"):
+        assert connection.table(name).fetchall() == [("x",)]
 
 
 def test_settings_are_those_of_the_specification(views: Views) -> None:
@@ -718,6 +729,112 @@ def test_year_to_date_in_any_month(latest: date, prior: int, current: int) -> No
     ytd = [row for row in trend(connection, latest=latest) if row["section"] == "ytd"]
     assert [row["amount"] for row in ytd if row["kind"] == "total"] == [prior, current]
     assert len(detail(connection, latest=latest)) == 12 + latest.month
+
+
+def focus(connection: duckdb.DuckDBPyConnection, **changes: object) -> dict[str, Any]:
+    """The extrusions row of report G."""
+    parameters: dict[str, object] = {
+        "latest": LATEST, "reporter": "EU27_2020", "partner": "C01", "flow": "1",
+        "measure": "qty_tonnes",
+    }  # fmt: skip
+    rows = run(connection, "country_focus", **(parameters | changes))
+    return next(row for row in rows if row["code"] == "extrusions")
+
+
+def area_total(connection: duckdb.DuckDBPyConnection, **changes: object) -> dict[str, Any]:
+    """The Extra-EU row of report F's third block."""
+    parameters: dict[str, object] = {
+        "latest": LATEST, "codes": "7604", "reporter": "EU27_2020", "flow": "1",
+        "measure": "qty_tonnes",
+    }  # fmt: skip
+    return run(connection, "extra_intra_totals", **(parameters | changes))[0]
+
+
+def members(connection: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    return run(
+        connection, "supplier_destinations", latest=LATEST, codes="7604", partner="C01",
+        flow="1", measure="qty_tonnes", top_n=10,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("report", [focus, area_total])
+def test_focus_and_totals_in_euros(report: Any) -> None:
+    facts = [eu("C01", year, year) for year in range(2023, 2027)]
+    euros = [eu("C01", 2023 + n, (n + 1) * 1000, measure="eur") for n in range(4)]
+    row = report(tables(*facts, *euros), measure="value_eur")
+    columns = ("y2", "y1", "y", "ytd_prior", "ytd_current", "pct_year", "pct_ytd")
+    assert [row[column] for column in columns] == [
+        1000, 2000, 3000, 3000, 4000, 0.5, pytest.approx(1 / 3),
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("report", [focus, area_total])
+@pytest.mark.parametrize(
+    ("measure", "earlier", "blank"),
+    [("t", 0.4, True), ("t", 0.6, False), ("eur", 400, True), ("eur", 600, False)],
+)
+def test_focus_and_totals_without_a_change_from_zero(
+    report: Any, measure: str, earlier: float, blank: bool
+) -> None:
+    facts = [eu("C01", year, earlier, measure=measure) for year in (2024, 2025)]
+    chosen = {"t": "qty_tonnes", "eur": "value_eur"}[measure]
+    row = report(tables(*facts, eu("C01", 2026, 50, measure=measure)), measure=chosen)
+    assert [row[column] is None for column in ("pct_year", "pct_ytd")] == [blank, blank]
+
+
+def test_every_period_keeps_three_decimals() -> None:
+    years = range(2023, 2027)
+    connection = tables(
+        *[eu("C01", year, 1.234) for year in years],
+        *[("DE", "C01", "76042100", "t", date(year, 1, 1), 1.234) for year in years],
+    )
+    for row in (focus(connection), area_total(connection), *members(connection)[::2]):
+        for column in ("y2", "y1", "y", "ytd_prior", "ytd_current"):
+            assert row[column] == 1.234, column
+    amounts = {(row["section"], row["amount"]) for row in trend(connection) if row["amount"]}
+    assert amounts == {("month", 1.234), ("ytd", 1.234)}
+
+
+def test_destinations_break_ties_and_put_new_members_last() -> None:
+    connection = tables(
+        ("DE", "C01", "76042100", "t", date(2026, 1, 1), 99),
+        ("FR", "C01", "76042100", "t", date(2025, 1, 1), 1),
+    )
+    assert [row["code"] for row in members(connection)[:2]] == ["FR", "DE"]
+    connection = tables(
+        ("FR", "C01", "76042100", "t", date(2025, 1, 1), 1),
+        ("DE", "C01", "76042100", "t", date(2025, 1, 1), 1),
+    )
+    assert [row["code"] for row in members(connection)[:2]] == ["DE", "FR"]
+
+
+def test_trend_breaks_ties_by_code_and_ranks_on_exact_tonnes() -> None:
+    def order(*facts: Fact) -> list[str]:
+        rows = trend(tables(*facts))
+        return [row["code"] for row in rows if row["period"] == "2025-01"][:2]
+
+    assert order(eu("C02", 2025, 5), eu("C01", 2025, 5)) == ["C01", "C02"]
+    assert order(eu("C01", 2025, 5.1), eu("C02", 2025, 5.2)) == ["C02", "C01"]
+    # The same in 2025, so the current year decides.
+    same = [eu("C01", 2025, 5), eu("C02", 2025, 5)]
+    assert order(*same, eu("C01", 2026, 1.1), eu("C02", 2026, 1.2)) == ["C02", "C01"]
+
+
+def test_detail_prices_exact_tonnes_and_averages_to_zero() -> None:
+    connection = tables(eu("C01", 2025, 1.6), eu("C01", 2025, 800, measure="eur"))
+    assert detail(connection)[0]["eur_per_tonne"] == 500
+    assert {row["average_12_months"] for row in detail(connection, partner="C09")} == {0}
+
+
+def test_detail_averages_exact_sums() -> None:
+    """As DOUBLE, ten times 0.1 is not exactly 1."""
+    connection = tables(*[eu("C01", 2025, 0.1, month=month) for month in range(1, 11)])
+    assert detail(connection)[9]["average_12_months"] == 1 / 12
+
+
+def test_summary_leaves_out_partners_with_only_older_trade() -> None:
+    rows = summary(tables(eu("C01", 2025, 5), eu("C02", 2022, 900)))
+    assert [row["name"] for row in rows] == ["Country 1", "Rest of world", "Total"]
 
 
 REPORTED = [g for g in load_golden() if g.indicator != "supp_qty"]

@@ -1,9 +1,12 @@
 /**
  * Sentences about a report. Every number in them is a cell of the report, formatted in the same way.
- * To keep it so, a number only enters a sentence through `Sentence.cell`, and a period through a header.
+ * To keep it so, a number only enters a sentence through `Quoter.cell`, and a period through a header.
+ *
+ * A sentence must be true for every selection. So it says which trade it is about, and it is left out when
+ * partners tie, or when the amount is displayed as 0.
  */
 import { formatAmount, formatChange, formatShare, withUnit, type Measure } from './format';
-import { labels, monthLabel, ytdName, type PeriodColumn } from './labels';
+import { labels, monthLabel, ytdName } from './labels';
 import type { Row } from './queries';
 
 export interface Cell {
@@ -17,22 +20,25 @@ export interface Finding {
   cells: Cell[];
 }
 
+export type Partners = 'extra_eu' | 'intra_eu' | 'all';
+
 export interface Context {
   latest: string;
   measure: Measure;
   flow: 'import' | 'export';
+  /** Which trade the report covers: a group of partners, or the name of one partner. */
+  trade: { partners: Partners } | { partner: string };
 }
 
 const MOST = 5;
 
-const number = (row: Row | undefined, column: string): number | null => {
+const valueOf = (row: Row | undefined, column: string): number | null => {
   const value = row?.[column];
   return typeof value === 'number' ? value : null;
 };
 
-/** Quotes cells, and remembers which. */
 class Quoter {
-  readonly findings: Finding[] = [];
+  private readonly findings: Finding[] = [];
   private cells: Cell[] = [];
   private readonly rows: Row[];
   private readonly measure: Measure;
@@ -42,24 +48,54 @@ class Quoter {
     this.measure = measure;
   }
 
-  cell(row: number, column: string): string {
-    const value = number(this.rows[row], column);
-    this.cells.push({ row, column });
+  /** The cell as the report displays it, without a unit. */
+  private shown(row: number, column: string): string {
+    const value = valueOf(this.rows[row], column);
     if (column.startsWith('pct_')) return formatChange(value);
     if (column.startsWith('share_')) return formatShare(value);
-    return withUnit(formatAmount(value, this.measure), this.measure);
+    return formatAmount(value, this.measure);
+  }
+
+  /** Quotes a cell, and remembers it for the sentence. */
+  cell(row: number, column: string): string {
+    this.cells.push({ row, column });
+    const text = this.shown(row, column);
+    return column.startsWith('pct_') || column.startsWith('share_')
+      ? text
+      : withUnit(text, this.measure);
   }
 
   name(row: number): string {
     return String(this.rows[row]?.name);
   }
 
-  has(row: number, ...columns: string[]): boolean {
-    return columns.every((column) => number(this.rows[row], column) !== null);
+  has(row: number, column: string): boolean {
+    return valueOf(this.rows[row], column) !== null;
+  }
+
+  /** Whether there is an amount that is not displayed as 0. */
+  hasAmount(row: number, column: string): boolean {
+    return this.has(row, column) && this.shown(row, column) !== '0';
+  }
+
+  /** The row with the highest or lowest value, or -1 if there is none, or if two look the same. */
+  extreme(column: string, direction: 1 | -1, allowed: (row: Row) => boolean = () => true): number {
+    let best = -1;
+    let tied = false;
+    for (const [index, row] of this.rows.entries()) {
+      const value = valueOf(row, column);
+      if (value === null || !allowed(row)) continue;
+      if (best >= 0 && this.shown(index, column) === this.shown(best, column)) tied = true;
+      else if (best < 0 || (value - (valueOf(this.rows[best], column) ?? 0)) * direction > 0) {
+        best = index;
+        tied = false;
+      }
+    }
+    return tied ? -1 : best;
   }
 
   add(text: string) {
-    this.findings.push({ text, cells: this.cells });
+    this.findings.push({ text: text.charAt(0).toUpperCase() + text.slice(1), cells: this.cells });
     this.cells = [];
   }
 
@@ -68,36 +104,38 @@ class Quoter {
   }
 }
 
-/** Index of the row with the highest value in a column, or -1. */
-function highest(rows: Row[], column: string, allowed: (row: Row) => boolean): number {
-  let best = -1;
-  rows.forEach((row, index) => {
-    const value = number(row, column);
-    if (value === null || !allowed(row)) return;
-    if (best < 0 || value > (number(rows[best], column) ?? -Infinity)) best = index;
-  });
-  return best;
+/** "imports from China", or "exports to countries outside the EU". */
+function tradeWith(flow: Context['flow'], trade: Context['trade']): string {
+  const direction = flow === 'import' ? 'from' : 'to';
+  if ('partner' in trade) return `${flow}s ${direction} ${trade.partner}`;
+  if (trade.partners === 'all') return `${flow}s`;
+  return trade.partners === 'extra_eu'
+    ? `${flow}s ${direction} countries outside the EU`
+    : `${flow}s ${direction} EU countries`;
 }
 
-const flowName = (flow: Context['flow']) => `${flow}s`;
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** What the largest row of a block is. With one partner, the rows are member states. */
+function roleOf({ flow, trade }: Context): string {
+  if ('partner' in trade) return flow === 'import' ? 'EU destination' : 'EU origin';
+  const role = flow === 'import' ? 'supplier' : 'destination';
+  if (trade.partners === 'all') return role;
+  return `${role} ${trade.partners === 'extra_eu' ? 'outside' : 'in'} the EU`;
+}
 
-/**
- * Reports A, D, E and F: one block with ranked rows and a total. `role` says what the ranked rows are, for
- * example "supplier" or "EU destination".
- */
-export function blockFindings(rows: Row[], context: Context, role: string): Finding[] {
+/** Reports A, D and E, and the first two blocks of F: ranked rows, and one total. */
+export function blockFindings(rows: Row[], context: Context): Finding[] {
   const quote = new Quoter(rows, context.measure);
-  const header: Record<PeriodColumn, string> = labels(context.latest);
-  const flow = flowName(context.flow);
-  const ranked = (row: Row) => row.kind === 'partner' || row.kind === 'reporter';
-  const first = highest(rows, 'y', ranked);
-  const total = rows.findIndex((row) => row.kind === 'total');
+  const header = labels(context.latest);
+  const { flow, trade } = context;
+  const all = tradeWith(flow, trade);
 
-  if (first >= 0 && quote.has(first, 'y')) {
+  const first = quote.extreme('y', 1, (row) => row.kind === 'partner' || row.kind === 'reporter');
+  if (quote.hasAmount(first, 'y')) {
     const name = quote.name(first);
-    quote.add(`${name} was the largest ${role} in ${header.y} with ${quote.cell(first, 'y')}.`);
-    if (quote.has(first, 'share_y', 'share_ytd')) {
+    quote.add(
+      `${name} was the largest ${roleOf(context)} in ${header.y} with ${quote.cell(first, 'y')}.`,
+    );
+    if (quote.has(first, 'share_y') && quote.has(first, 'share_ytd')) {
       const before = quote.cell(first, 'share_y');
       const now = quote.cell(first, 'share_ytd');
       quote.add(
@@ -105,59 +143,94 @@ export function blockFindings(rows: Row[], context: Context, role: string): Find
       );
     }
     if (quote.has(first, 'pct_ytd')) {
+      const subject =
+        'partner' in trade
+          ? `${flow}s by ${name} ${flow === 'import' ? 'from' : 'to'} ${trade.partner}`
+          : tradeWith(flow, { partner: name });
       const change = quote.cell(first, 'pct_ytd');
       quote.add(
-        `For ${name}, ${flow} in ${header.ytd_current} changed by ${change} compared with ${header.ytd_prior}.`,
+        `${subject} in ${header.ytd_current} changed by ${change} compared with ${header.ytd_prior}.`,
       );
     }
   }
-  if (quote.has(total, 'y')) {
-    const amount = quote.cell(total, 'y');
-    const change = quote.has(total, 'pct_year')
-      ? `, a change of ${quote.cell(total, 'pct_year')} compared with ${header.y1}`
-      : '';
-    quote.add(`Total ${flow} in ${header.y} were ${amount}${change}.`);
-  }
-  if (quote.has(total, 'ytd_current')) {
-    const amount = quote.cell(total, 'ytd_current');
-    const change = quote.has(total, 'pct_ytd')
-      ? `, a change of ${quote.cell(total, 'pct_ytd')} compared with ${header.ytd_prior}`
-      : '';
-    quote.add(`Total ${flow} in ${header.ytd_current} were ${amount}${change}.`);
+
+  const totals = rows.flatMap((row, index) => (row.kind === 'total' ? [index] : []));
+  const [total] = totals;
+  if (total !== undefined && totals.length === 1) {
+    addTotal(quote, total, `total ${all}`, header, 'year');
+    addTotal(quote, total, `total ${all}`, header, 'ytd');
   }
   return quote.result;
 }
 
-/** Report B: compares January to the latest month between the last two years. */
+function addTotal(
+  quote: Quoter,
+  row: number,
+  subject: string,
+  header: ReturnType<typeof labels>,
+  period: 'year' | 'ytd',
+) {
+  const [amount, change, now, before] =
+    period === 'year'
+      ? (['y', 'pct_year', header.y, header.y1] as const)
+      : (['ytd_current', 'pct_ytd', header.ytd_current, header.ytd_prior] as const);
+  if (!quote.hasAmount(row, amount)) return;
+  const text = `${subject} in ${now} were ${quote.cell(row, amount)}`;
+  quote.add(
+    quote.has(row, change)
+      ? `${text}, a change of ${quote.cell(row, change)} compared with ${before}.`
+      : `${text}.`,
+  );
+}
+
+/** Report F, third block: Extra-EU, Intra-EU and both together. */
+export function totalsFindings(rows: Row[], context: Omit<Context, 'trade'>): Finding[] {
+  const quote = new Quoter(rows, context.measure);
+  const header = labels(context.latest);
+  const subject = (row: Row) =>
+    row.code === 'all'
+      ? `total ${context.flow}s, inside and outside the EU,`
+      : tradeWith(context.flow, { partners: row.code as Partners });
+  rows.forEach((row, index) => {
+    addTotal(quote, index, subject(row), header, 'year');
+  });
+  rows.forEach((row, index) => {
+    if (row.code === 'all') addTotal(quote, index, subject(row), header, 'ytd');
+  });
+  return quote.result;
+}
+
+/** Report B: January to the latest month, this year and last year. */
 export function trendFindings(rows: Row[], context: Context): Finding[] {
   const quote = new Quoter(rows, context.measure);
   const year = Number(context.latest.slice(0, 4));
-  const flow = flowName(context.flow);
   const period = (value: number) => `${ytdName(context.latest)} ${String(value)}`;
-  const find = (value: number, wanted: (row: Row) => boolean) =>
-    rows.findIndex((r) => r.section === 'ytd' && r.period === String(value) && wanted(r));
+  const find = (value: number, kind: Row['kind'], code: Row['code']) =>
+    rows.findIndex(
+      (row) =>
+        row.section === 'ytd' &&
+        row.period === String(value) &&
+        row.kind === kind &&
+        row.code === code,
+    );
 
-  const compare = (subject: string, wanted: (row: Row) => boolean) => {
-    const now = find(year, wanted);
-    const before = find(year - 1, wanted);
-    if (!quote.has(now, 'amount')) return;
-    const amount = quote.cell(now, 'amount');
-    const earlier = quote.has(before, 'amount')
-      ? `, after ${quote.cell(before, 'amount')} in ${period(year - 1)}`
-      : '';
-    quote.add(`${subject} in ${period(year)} were ${amount}${earlier}.`);
+  const compare = (subject: string, kind: Row['kind'], code: Row['code']) => {
+    const now = find(year, kind, code);
+    const before = find(year - 1, kind, code);
+    if (!quote.hasAmount(now, 'amount')) return;
+    const text = `${subject} in ${period(year)} were ${quote.cell(now, 'amount')}`;
+    quote.add(
+      quote.hasAmount(before, 'amount')
+        ? `${text}, after ${quote.cell(before, 'amount')} in ${period(year - 1)}.`
+        : `${text}.`,
+    );
   };
 
-  compare(`Total ${flow}`, (row) => row.kind === 'total');
-  const direction = context.flow === 'import' ? 'from' : 'to';
-  const partners = rows.filter(
-    (row) => row.section === 'ytd' && row.period === String(year) && row.kind === 'partner',
-  );
-  for (const partner of partners.slice(0, MOST - 1)) {
-    compare(
-      `${capital(flow)} ${direction} ${String(partner.name)}`,
-      (row) => row.code === partner.code,
-    );
+  compare(`total ${tradeWith(context.flow, context.trade)}`, 'total', null);
+  for (const row of rows) {
+    if (row.section === 'ytd' && row.period === String(year) && row.kind === 'partner') {
+      compare(tradeWith(context.flow, { partner: String(row.name) }), 'partner', row.code ?? null);
+    }
   }
   return quote.result;
 }
@@ -165,46 +238,72 @@ export function trendFindings(rows: Row[], context: Context): Finding[] {
 /** Report C: the latest month, the same month a year earlier, and the highest month. */
 export function detailFindings(rows: Row[], context: Context): Finding[] {
   const quote = new Quoter(rows, context.measure);
-  const flow = flowName(context.flow);
+  const column = context.measure;
+  const trade = tradeWith(context.flow, context.trade);
   const month = (row: number) => monthLabel(String(rows[row]?.period));
   const last = rows.length - 1;
-  const say = (subject: string, row: number) => {
-    quote.add(`${subject} ${month(row)} were ${quote.cell(row, context.measure)}.`);
-  };
-  if (quote.has(last, context.measure)) say(`${capital(flow)} in`, last);
-  if (quote.has(last - 12, context.measure)) say(`One year earlier, ${flow} in`, last - 12);
-  const top = highest(rows, context.measure, () => true);
-  if (top >= 0) {
-    quote.add(`The highest month was ${month(top)} with ${quote.cell(top, context.measure)}.`);
+  if (last < 0) return [];
+
+  if (!quote.has(last, column)) {
+    quote.cell(last, column);
+    quote.add(`no ${trade} were recorded in ${month(last)}.`);
+  } else if (quote.hasAmount(last, column)) {
+    quote.add(`${trade} in ${month(last)} were ${quote.cell(last, column)}.`);
+  }
+  if (quote.hasAmount(last - 12, column)) {
+    quote.add(
+      `${trade} in ${month(last - 12)}, one year earlier, were ${quote.cell(last - 12, column)}.`,
+    );
+  }
+  const top = quote.extreme(column, 1);
+  if (quote.hasAmount(top, column)) {
+    quote.add(
+      `The highest month since ${month(0)} was ${month(top)} with ${quote.cell(top, column)}.`,
+    );
   }
   return quote.result;
 }
 
-/** Report G: the divisions that changed most. Amounts of different divisions are never compared. */
+/**
+ * Report G: the highest and lowest percentage changes, and trade that stopped. Amounts of different
+ * divisions are never compared: a tonne of bauxite is not a tonne of foil.
+ */
 export function focusFindings(rows: Row[], context: Context): Finding[] {
   const quote = new Quoter(rows, context.measure);
   const header = labels(context.latest);
-  const flow = capital(flowName(context.flow));
-  const negated = rows.map((row) => ({
-    pct_year: -(number(row, 'pct_year') ?? NaN),
-    pct_ytd: -(number(row, 'pct_ytd') ?? NaN),
-  }));
-  for (const [column, now, before] of [
-    ['pct_year', header.y, header.y1],
-    ['pct_ytd', header.ytd_current, header.ytd_prior],
-  ] as const) {
-    const up = highest(rows, column, (row) => (number(row, column) ?? 0) > 0);
-    const down = highest(negated, column, (row) => (number(row, column) ?? 0) > 0);
-    for (const [row, word] of [
-      [up, 'increase'],
-      [down, 'decrease'],
+  const direction = context.flow === 'import' ? 'from' : 'to';
+  const partner = 'partner' in context.trade ? ` ${direction} ${context.trade.partner}` : '';
+  const trade = (row: number) => `${context.flow}s of ${quote.name(row)}${partner}`;
+  const periods = [
+    ['pct_year', 'y', 'y1'],
+    ['pct_ytd', 'ytd_current', 'ytd_prior'],
+  ] as const;
+
+  for (const [change, now, before] of periods) {
+    // With one change there is nothing to compare.
+    if (rows.filter((_, row) => quote.has(row, change)).length < 2) continue;
+    for (const [direction, word] of [
+      [1, 'highest'],
+      [-1, 'lowest'],
     ] as const) {
+      const row = quote.extreme(change, direction);
       if (row < 0) continue;
-      const change = quote.cell(row, column);
+      const value = quote.cell(row, change);
       quote.add(
-        `${flow} of ${quote.name(row)} had the largest ${word} in ${now} compared with ${before}: ${change}.`,
+        `Of the percentage changes shown for ${header[now]} compared with ${header[before]}, the ${word} is ${value}, for ${trade(row)}.`,
       );
     }
+  }
+  // No percentage is shown for these, so the sentences above don't cover them.
+  for (const [, now, before] of periods.toReversed()) {
+    rows.forEach((_, row) => {
+      if (quote.has(row, now) || !quote.hasAmount(row, before)) return;
+      quote.cell(row, now); // the dash
+      const amount = quote.cell(row, before);
+      quote.add(
+        `No ${trade(row)} were recorded in ${header[now]}, after ${amount} in ${header[before]}.`,
+      );
+    });
   }
   return quote.result;
 }

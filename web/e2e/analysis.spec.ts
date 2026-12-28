@@ -7,6 +7,7 @@ import {
   blockFindings,
   detailFindings,
   focusFindings,
+  totalsFindings,
   trendFindings,
   type Context,
   type Finding,
@@ -102,72 +103,133 @@ test('headers are the same in Python and in the browser', () => {
   });
 });
 
-/** Every text that the table of a report shows. */
-function shown(rows: Row[], { latest, measure }: Context, view: ViewName): Set<string> {
-  const texts = new Set<string>();
-  const add = (text: string) => {
-    for (const number of numbersIn(text)) texts.add(number);
+const PARTNERS: Record<string, string> = {
+  CN: 'China',
+  NO: 'Norway',
+  OM: 'Oman',
+  TR: 'Türkiye',
+};
+
+function contextOf({ parameters }: Case): Context {
+  const { latest, measure, flow, partner, partners } = parameters;
+  const name = partner === undefined ? undefined : PARTNERS[partner];
+  return {
+    latest: String(latest),
+    measure: measure as Context['measure'],
+    flow: flow === '1' ? 'import' : 'export',
+    trade: name ? { partner: name } : { partners: partners as 'extra_eu' | 'intra_eu' | 'all' },
   };
-  if (view === 'monthly_trend') {
-    for (const row of rows) add(String(row.period).slice(0, 4));
-    add(ytdName(latest));
-  } else if (view === 'partner_product_detail') {
-    for (const row of rows) add(monthLabel(String(row.period)));
-  } else {
-    Object.values(labels(latest)).forEach(add);
-  }
-  for (const row of rows) {
-    for (const [column, value] of Object.entries(row)) {
-      if (typeof value !== 'number') continue;
-      if (column.startsWith('pct_')) add(formatChange(value));
-      else if (column.startsWith('share_')) add(formatShare(value));
-      else if (column !== 'average_12_months' && column !== 'eur_per_tonne')
-        add(formatAmount(value, column === 'amount' ? measure : amountMeasure(column, measure)));
-    }
-  }
-  return texts;
 }
-const amountMeasure = (column: string, measure: Context['measure']) =>
-  column === 'qty_tonnes' || column === 'value_eur' ? column : measure;
 
-const numbersIn = (text: string) => text.match(/-?\d[\d,]*(?:\.\d+)?%?/g) ?? [];
-
-function findingsOf(view: ViewName, rows: Row[], context: Context): Finding[] {
+/** The tables of a report with their findings. Report D has one set per block. */
+function findingsOf(view: ViewName, rows: Row[], context: Context): [Row[], Finding[]][] {
   switch (view) {
     case 'monthly_trend':
-      return trendFindings(rows, context);
+      return [[rows, trendFindings(rows, context)]];
     case 'partner_product_detail':
-      return detailFindings(rows, context);
+      return [[rows, detailFindings(rows, context)]];
     case 'country_focus':
-      return focusFindings(rows, context);
-    case 'cn8_breakdown': {
-      // One set of findings per block.
+      return [[rows, focusFindings(rows, context)]];
+    case 'extra_intra_totals':
+      return [[rows, totalsFindings(rows, context)]];
+    default: {
       const blocks = Map.groupBy(rows, (row) => row.block);
-      return [...blocks.values()].flatMap((block) => blockFindings(block, context, 'supplier'));
+      return [...blocks.values()].map((block) => [block, blockFindings(block, context)]);
     }
-    default:
-      return blockFindings(rows, context, 'supplier');
   }
 }
 
-test('findings only contain numbers that their report shows', () => {
+/** A cell as the table shows it, with its unit, made without the code of the findings. */
+function display(row: Row | undefined, column: string, { measure }: Context): string {
+  const value = row?.[column];
+  expect(typeof value === 'number' || value === null, column).toBe(true);
+  const number = value as number | null;
+  if (column.startsWith('pct_')) return formatChange(number);
+  if (column.startsWith('share_')) return formatShare(number);
+  const amount = formatAmount(number, measure);
+  return measure === 'value_eur' ? `€${amount} thousand` : `${amount} t`;
+}
+
+/** The periods that a cell is about. A change is about two. */
+function periodsOf(row: Row | undefined, column: string, latest: string): string[] {
+  const header = labels(latest);
+  if (column === 'amount') return [`${ytdName(latest)} ${String(row?.period)}`];
+  if (column === 'qty_tonnes' || column === 'value_eur') return [monthLabel(String(row?.period))];
+  if (column === 'pct_year') return [header.y, header.y1];
+  if (column === 'pct_ytd') return [header.ytd_current, header.ytd_prior];
+  if (column === 'share_y') return [header.y];
+  if (column === 'share_ytd') return [header.ytd_current];
+  return [header[column as 'y']];
+}
+
+const PERIOD = /(?:(?:Jan–)?[A-Z][a-z]{2} |H1 )?\b20\d\d\b/g;
+
+test('findings only say what the cells they refer to show', () => {
   let count = 0;
-  cases.forEach(({ name, view, parameters }, index) => {
-    const rows = python[index]?.rows ?? [];
-    const context: Context = {
-      latest: String(parameters.latest),
-      measure: parameters.measure as Context['measure'],
-      flow: parameters.flow === '1' ? 'import' : 'export',
-    };
-    const allowed = shown(rows, context, view);
-    for (const { text } of findingsOf(view, rows, context)) {
-      const numbers = numbersIn(text);
-      expect(numbers.length, text).toBeGreaterThan(0);
-      for (const number of numbers) expect(allowed, `${name}: ${text}`).toContain(number);
-      expect(text, name).not.toMatch(/null|undefined|NaN|–\s*t\b/);
-      count += numbers.length;
+  cases.forEach((one, index) => {
+    const context = contextOf(one);
+    for (const [rows, findings] of findingsOf(one.view, python[index]?.rows ?? [], context)) {
+      expect(findings.length, one.name).toBeLessThanOrEqual(5);
+      for (const { text, cells } of findings) {
+        const where = `${one.name}: ${text}`;
+        expect(cells.length, where).toBeGreaterThan(0);
+        let rest = text;
+        const periods: string[] = [];
+        for (const { row, column } of cells) {
+          const shown = display(rows[row], column, context);
+          periods.push(...periodsOf(rows[row], column, context.latest));
+          if (rows[row]?.[column] === null) {
+            expect(text, where).toMatch(/^No /);
+            continue;
+          }
+          // In the order of the cells, and each only once.
+          const at = rest.indexOf(shown);
+          expect(at, `${where} (${shown})`).toBeGreaterThanOrEqual(0);
+          rest = rest.slice(0, at) + rest.slice(at + shown.length);
+          expect(shown, where).toMatch(/[1-9]|0\.0%/);
+          count += 1;
+        }
+        // The periods of these cells and no others, in the same order.
+        if (one.view === 'partner_product_detail') rest = rest.replace(/ since \w+ \d+/, '');
+        expect(rest.match(PERIOD), where).toEqual([...new Set(periods)]);
+        expect(rest.replace(PERIOD, ''), where).not.toMatch(/\d|null|undefined|NaN|–/);
+
+        const [cell] = cells;
+        const row = rows[cell?.row ?? -1];
+        if (row?.kind !== 'total' && row?.name !== undefined) expect(text).toContain(row.name);
+        if (row?.kind === 'total' && one.view !== 'extra_intra_totals') {
+          expect(text, where).toMatch(/^Total /);
+        }
+        expect(text, where).not.toMatch(
+          context.flow === 'import' ? /export|\bto\b|origin/i : /import|\bfrom\b|supplier/i,
+        );
+        checkExtreme(text, rows, cell, context);
+      }
     }
   });
   console.log(`${String(count)} numbers checked`);
   expect(count).toBeGreaterThan(200);
 });
+
+/** A "largest", "highest" or "lowest" value is so, and no other looks the same. */
+function checkExtreme(
+  text: string,
+  rows: Row[],
+  cell: Finding['cells'][0] | undefined,
+  c: Context,
+) {
+  const word = /largest|highest|lowest/.exec(text)?.[0];
+  if (!word || !cell) return;
+  const values = rows
+    .filter((row) => !['rest', 'total'].includes(String(row.kind)))
+    .map((row) => row[cell.column])
+    .filter((value) => typeof value === 'number');
+  const value = rows[cell.row]?.[cell.column];
+  expect(value, text).toBe(word === 'lowest' ? Math.min(...values) : Math.max(...values));
+  const shown = display(rows[cell.row], cell.column, c);
+  const same = rows.filter(
+    (row) =>
+      !['rest', 'total'].includes(String(row.kind)) && display(row, cell.column, c) === shown,
+  );
+  expect(same, text).toHaveLength(1);
+}

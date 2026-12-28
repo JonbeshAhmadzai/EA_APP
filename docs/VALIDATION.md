@@ -585,8 +585,8 @@ $ pnpm test:e2e
 DuckDB v1.4.3 in the browser, 20 cases
   ✓  every query gives the same rows in Python and in the browser
   ✓  headers are the same in Python and in the browser
-663 numbers checked
-  ✓  findings only contain numbers that their report shows
+275 numbers checked
+  ✓  findings only say what the cells they refer to show
 ```
 
 **Edge cases,** in `pipeline/tests/test_analysis.py` and `sql/tests/cases.json`:
@@ -606,6 +606,14 @@ euros, without our SQL:
 test. Together with the 35 of Phase 7, this covers the gaps in SQL that the Phase 7 review listed (finding 9).
 
 **From the Phase 7 re-check:** report E in the sample pack now has the note on confidential trade.
+
+**After the review** (`docs/reviews/phase-8.md`). The review found the calculations right and some sentences false.
+All five findings are fixed:
+- 1 to 3: the sentences were rewritten. The rules are in `docs/ANALYSIS_SPEC.md`, "Findings".
+- 4: the browser test now compares every number with the exact cell its sentence refers to, and checks the period, the name,
+  the direction of trade, and that a "largest" really is. The count fell from 663 because it no longer counts years.
+  26 deliberate breaks in `findings.ts` each fail a unit test.
+- 5: new SQL tests. 36 breaks, which include those that the review listed, each fail a test.
 
 ### Known limitations
 - Only Chromium was tested. Edge, Firefox and Safari follow in Phase 12.
