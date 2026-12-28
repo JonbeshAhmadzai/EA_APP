@@ -56,13 +56,11 @@ async function expectAccessible(page: Page, name: string) {
 
 async function picture(page: Page, name: string) {
   if (!process.env.SCREENSHOTS) return;
-  // Long reports are cut off after their first chart.
+  // A higher window, so that the status line is at the bottom. Long reports are cut off after their first chart.
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.screenshot({
-    path: join(FOLDER, `${name}.png`),
-    fullPage: true,
-    clip: { x: 0, y: 0, width: 1440, height: Math.min(height, 1500) },
-  });
+  await page.setViewportSize({ width: 1440, height: Math.min(Math.max(height, 900), 1500) });
+  await page.screenshot({ path: join(FOLDER, `${name}.png`) });
+  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 for (const theme of THEMES) {
