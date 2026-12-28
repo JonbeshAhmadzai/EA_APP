@@ -40,4 +40,9 @@ one now. After the changes, the reviewer's comparison was run again by the build
 
 ## Third check
 
-Pending.
+**APPROVED** for `a3cd529` on 2026-12-29. All seven findings are fixed, a spot-check of the first ten found nothing, and the comparison (530,786 checks) shows
+no difference. Four minor points are known limitations in VALIDATION: a code in front of another country's name, rows without a reporter, codes with
+a single X, and some spellings that are listed as unknown. The reviewer also asked for a test of "Compare: Reporters", which `own.test.ts` now has.
+
+GitHub's run on `a3cd529` failed in one older test, `test_interruption_stops_requests_and_keeps_finished_chunks`: the made-up Eurostat answered all 12
+requests before the interruption came. The test now waits for it. Only this test, the test above and documents changed after the approval.

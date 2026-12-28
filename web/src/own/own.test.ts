@@ -192,6 +192,11 @@ describe('options', () => {
     expect(first(reporters(['DE', ''], ['EA20', 'total'], ['FR', '']))).toBe('members');
     expect(first(reporters(['EA20', 'total'], ['FR', '']))).toBe('FR');
     expect(first(reporters(['EA20', 'total'], ['EU15', 'total']))).toBe('EA20');
+    // Comparing reporters is about the countries, also when the EU is in the file.
+    const several = reporters(['EU27_2020', 'total'], ['DE', ''], ['FR', '']);
+    expect(first(several)).toBe('EU27_2020');
+    expect(optionsFor(analysisOf('growth'), several, { by: 'reporter' }).reporter).toBe('members');
+    expect(optionsFor(analysisOf('pivot'), several, { rows: 'reporter' }).reporter).toBe('members');
   });
 
   it('says what a file can’t answer', () => {

@@ -885,7 +885,7 @@ published 2026-01 to 2026-09, and the live check passed. More than one year in o
 
 ---
 
-## Phase 12b — Get data as a file, and analyse a file   Status: in review
+## Phase 12b — Get data as a file, and analyse a file   Status: approved by the reviewer (`a3cd529`, 2026-12-29)
 
 **Goal** (Jonbesh, 2026-12-28): choose products by HS2, HS4, HS6 or CN8, with or without descriptions, get the figures live from Eurostat as an
 Excel or CSV file without storing them, plug such a file (or another one) into Analysis, and choose what kind of analysis comes out: growth, share,
@@ -916,7 +916,11 @@ top partners, country focus and more. "Similar to the IHS one": taken as Global 
 - Year and month in two columns, quarters such as `2025Q1`, and names of months in other languages than English are left out as unreadable, with a
   message.
 - Only one sheet of a workbook is read. The app names the others that look like data.
-- A partner name that the app doesn't know counts as a country. The app lists such names.
+- A partner name that the app doesn't know counts as a country. The app lists such names. Among them are some usual spellings: "Turkiye", "Cote d'Ivoire",
+  "Taiwan, China" and "Hong Kong SAR, China".
+- In "CN - Hong Kong", the code in front counts, and the name isn't checked.
+- Rows without a reporter, in a file that has reporters, count as one more reporter, "Not stated". The page doesn't point this out.
+- Product codes with a single X ("7606129X") or with spaces between the X are read wrongly. Eurostat has no such codes.
 
 **After the two checks of the reviewer** (`docs/reviews/phase-12b.md`), the findings are handled. Tests in `test_own.py`, `own.test.ts` and `own.spec.ts`
 cover units, the decimal sign, trade that a level leaves out, gaps, names and totals of partners and reporters, codes, several sheets, a `sep=`

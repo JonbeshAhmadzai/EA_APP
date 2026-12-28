@@ -286,5 +286,6 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
     the chosen level leaves out, also when they are a small part.
 11. **A name is only shortened when it is clear what is left away:** a code ("China (CN)") or an addition ("Germany (from 1991)"). "Congo (Kinshasa)" is
     not "Congo". Names that aren't understood are listed on the page, for partners and for reporters.
+    One exception: in "CN - China" the code counts, without a check of the name after it.
 12. **Totals never count as countries, and two different totals never as one.** "Asia total" keeps its own name. "EU15" or "Euro area" among the reporters
     isn't a member state.

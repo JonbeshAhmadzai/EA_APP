@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
+from threading import Event
 
 import httpx
 import polars as pl
@@ -246,11 +247,28 @@ class Interrupting(BatchStore):
     [("save", KeyboardInterrupt()), ("save_chunk", OSError(28, "No space left on device"))],
 )
 def test_interruption_stops_requests_and_keeps_finished_chunks(
-    fake_client: FakeClient, tmp_path: Path, method: str, error: BaseException
-) -> None:
+    fake_client: FakeClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str,
+    error: BaseException,
+) -> None:  # fmt: skip
     eurostat = FakeEurostat()
     store = BatchStore(tmp_path)
-    client = fake_client(eurostat)
+    cancelled = Event()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        """Waits, or a fast computer would have every answer before the interruption."""
+        response = eurostat(request)
+        if eurostat.calls.total() > 6:
+            cancelled.wait(timeout=10)
+        return response
+
+    client = fake_client(answer)
+    cancel = client.cancel
+
+    def cancel_and_go_on() -> None:
+        cancel()
+        cancelled.set()
+
+    monkeypatch.setattr(client, "cancel", cancel_and_go_on)
     planned = len(create_batch(client, store, [LARGE], "b", NOW).chunks)
 
     with pytest.raises(type(error)):
