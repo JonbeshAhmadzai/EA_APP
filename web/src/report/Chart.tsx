@@ -48,7 +48,7 @@ export function Chart({ spec, title }: Props) {
   }, [spec, theme]);
 
   return (
-    <figure>
+    <figure className="rounded-md border border-line bg-surface px-3 py-2.5">
       <figcaption className="mb-1 text-sm font-medium">{title}</figcaption>
       <div
         ref={element}

@@ -4,52 +4,72 @@
 /* docs/DESIGN.md explains these. Components use only these names, never a colour of their own. */
 :root {
   color-scheme: light;
-  --page: #f2f5f6;
+  --page: #f4f5f6;
   --surface: #ffffff;
-  --sunken: #e6ebed;
-  --ink: #141a1e;
-  --muted: #515d66;
-  --line: #d3dade;
-  --control: #7b8891;
-  --accent: #0b5f6b;
-  --accent-hover: #084a54;
+  --sunken: #e7e9e9;
+  --ink: #00264c;
+  --muted: #4a5d70;
+  --line: #d0d4d4;
+  --control: #7b8686;
+  --accent: #5c529e;
+  --accent-hover: #443b80;
   --on-accent: #ffffff;
-  --accent-soft: #d9ecee;
+  --accent-soft: #eae8f4;
   --danger: #ac231b;
   --danger-soft: #fae7e5;
-  --warn: #774b00;
-  --warn-soft: #fbefd3;
+  --warn: #6b4e00;
+  --warn-soft: #fdf5cf;
   --good: #1b683a;
   --good-soft: #dff1e5;
-  --overlay: #141a1e73;
+  --overlay: #00264c80;
+  /* The cells that a finding quotes, as if marked with a highlighter. */
+  --mark: #fff3a0;
+  --mark-line: #8a7600;
+  --head: #eae8f4;
+  /* The navigation is navy in both themes. */
+  --nav: #00264c;
+  --on-nav: #ffffff;
+  --nav-muted: #c3cfdb;
+  --nav-hover: #1a3c5e;
+  --nav-current: #5c529e;
 
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-rest: #b4bdc3;
+  /* The organisation's colours, exactly. For areas, never for text or thin lines: some are too light. */
+  --brand-lavender: #5c529e;
+  --brand-blue: #4cd6d6;
+  --brand-fuchsia: #e5008e;
+  --brand-yellow: #ffe628;
+  --brand-purple: #b53ab2;
+  --brand-green: #80d6a5;
+  --brand-navy: #00264c;
+  --brand-grey: #a1a8a8;
+
+  --series-1: #7164c1;
+  --series-2: #00cacb;
+  --series-3: #e5008e;
+  --series-4: #ac9a00;
+  --series-5: #880087;
+  --series-6: #00673e;
+  --series-7: #579aec;
+  --series-rest: #bcc2c2;
   /* Full year, a year earlier, now: the closer to today, the stronger. */
-  --period-1: #84b9f3;
-  --period-2: #338ced;
-  --period-3: #1757ac;
+  --period-1: #b3b0e9;
+  --period-2: #857dcb;
+  --period-3: #504493;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #0f1316;
-  --surface: #171c20;
-  --sunken: #232a2f;
-  --ink: #e9edef;
-  --muted: #a3afb7;
-  --line: #2d363c;
-  --control: #74828c;
-  --accent: #6cc8d3;
-  --accent-hover: #8fd8e0;
-  --on-accent: #06252a;
-  --accent-soft: #14383e;
+  --page: #071829;
+  --surface: #0c2238;
+  --sunken: #1a344f;
+  --ink: #e8edf2;
+  --muted: #a9b8c7;
+  --line: #213c57;
+  --control: #6f8499;
+  --accent: #b5aeea;
+  --accent-hover: #cdc8f4;
+  --on-accent: #0b1a2c;
+  --accent-soft: #2a2c58;
   --danger: #f59a92;
   --danger-soft: #431b18;
   --warn: #f3c463;
@@ -57,18 +77,22 @@
   --good: #7bd49b;
   --good-soft: #15341f;
   --overlay: #000000a6;
+  --mark: #54490a;
+  --mark-line: #ffe628;
+  --head: #1d2f52;
+  --nav: #001c39;
 
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
-  --series-rest: #59656d;
-  --period-1: #1757ac;
-  --period-2: #338ced;
-  --period-3: #9dc8f7;
+  --series-1: #857ad9;
+  --series-2: #069494;
+  --series-3: #ff3ba5;
+  --series-4: #887905;
+  --series-5: #af34ad;
+  --series-6: #189f65;
+  --series-7: #5a9df0;
+  --series-rest: #54687c;
+  --period-1: #584d9a;
+  --period-2: #8278d0;
+  --period-3: #c0bdf6;
 }
 
 @theme inline {
@@ -91,6 +115,22 @@
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-overlay: var(--overlay);
+  --color-mark: var(--mark);
+  --color-mark-line: var(--mark-line);
+  --color-head: var(--head);
+  --color-nav: var(--nav);
+  --color-on-nav: var(--on-nav);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-current: var(--nav-current);
+  --color-brand-lavender: var(--brand-lavender);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-fuchsia: var(--brand-fuchsia);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-purple: var(--brand-purple);
+  --color-brand-green: var(--brand-green);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-grey: var(--brand-grey);
 
   --font-sans: 'Archivo Variable', 'Arial', sans-serif;
   --text-xs: 0.75rem;

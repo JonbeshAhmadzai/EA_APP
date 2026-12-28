@@ -44,6 +44,7 @@ import { Segmented, Select, TextField } from '../ui/Field';
 import { Picker } from '../ui/Picker';
 import { Empty, Loading, Notice, SourceBadge } from '../ui/Status';
 import { Page } from './Page';
+import { ReportIcon } from './ReportIcon';
 
 /** Partners that people may expect as reporters. */
 const MIRROR = ['GB', 'CH', 'NO', 'IS', 'LI', 'TR'];
@@ -595,6 +596,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
   return (
     <Page
       title={report.title}
+      icon={<ReportIcon letter={letter} large />}
       intro={report.question}
       actions={
         <>

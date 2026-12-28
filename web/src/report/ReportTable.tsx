@@ -54,7 +54,7 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
           <tr>
             <th
               scope="col"
-              className="sticky top-0 left-0 z-20 border-b border-control bg-sunken px-3 py-2 text-left align-bottom font-semibold"
+              className="sticky top-0 left-0 z-20 border-b border-control bg-head px-3 py-2 text-left align-bottom font-semibold"
             >
               {nameHeader}
             </th>
@@ -64,7 +64,7 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
                 scope="col"
                 aria-sort={column.main ? 'descending' : undefined}
                 className={cx(
-                  'sticky top-0 z-10 border-b border-control max-w-32 bg-sunken px-3 py-2 text-right align-bottom font-semibold text-balance',
+                  'sticky top-0 z-10 border-b border-control max-w-32 bg-head px-3 py-2 text-right align-bottom font-semibold text-balance',
                   column.gap && 'border-l border-l-control',
                 )}
               >
@@ -114,7 +114,7 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
                       columns[index]?.main && 'font-medium',
                       columns[index]?.gap && 'border-l border-l-control',
                       isMarked(cell.from) &&
-                        'bg-accent-soft! outline-2 -outline-offset-2 outline-accent',
+                        'bg-mark! outline-2 -outline-offset-2 outline-mark-line',
                     )}
                   >
                     {cell.text}

@@ -3,17 +3,22 @@ import { monthLabel } from '../analysis/labels';
 import { EXTRACTED, LATEST } from '../prototype/data';
 import { reports } from '../prototype/reports';
 import { usePrototype, type Recent } from '../prototype/store';
+import { Billets } from './Billets';
+import { ReportIcon } from './ReportIcon';
 
 export function Home() {
   const { presets, recent } = usePrototype();
   return (
-    <div className="px-6 py-8">
-      <h1 className="max-w-3xl text-2xl leading-tight">
-        EU aluminium trade, up to {monthLabel(LATEST)}
-      </h1>
-      <p className="mt-2 text-muted">Extracted from Eurostat on {EXTRACTED}.</p>
+    <div>
+      <div className="relative overflow-hidden bg-brand-lavender px-6 py-9 text-on-nav">
+        <Billets rows={4} className="absolute right-8 bottom-0 h-31" />
+        <h1 className="relative max-w-2xl text-2xl leading-tight">
+          EU aluminium trade, up to {monthLabel(LATEST)}
+        </h1>
+        <p className="relative mt-2">Extracted from Eurostat on {EXTRACTED}.</p>
+      </div>
 
-      <div className="mt-8 grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid px-6 py-7 gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="reports">
           <h2 id="reports" className="mb-2 text-lg">
             What do you want to know?
@@ -24,9 +29,10 @@ export function Home() {
                 <Link
                   to="/analysis/$report"
                   params={{ report: report.id }}
-                  className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 py-2.5 hover:bg-accent-soft focus-visible:-outline-offset-2"
+                  className="flex items-center gap-3 px-3 py-2 hover:bg-accent-soft focus-visible:-outline-offset-2"
                 >
-                  <span className="font-medium">{report.question}</span>
+                  <ReportIcon letter={report.letter} />
+                  <span className="flex-1 font-medium">{report.question}</span>
                   <span className="text-sm text-muted">{report.title}</span>
                 </Link>
               </li>
@@ -34,9 +40,12 @@ export function Home() {
             <li>
               <Link
                 to="/explorer"
-                className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 py-2.5 hover:bg-accent-soft focus-visible:-outline-offset-2"
+                className="flex items-center gap-3 px-3 py-2 hover:bg-accent-soft focus-visible:-outline-offset-2"
               >
-                <span className="font-medium">Something else: choose products and countries</span>
+                <ReportIcon />
+                <span className="flex-1 font-medium">
+                  Something else: choose products and countries
+                </span>
                 <span className="text-sm text-muted">Data explorer</span>
               </Link>
             </li>

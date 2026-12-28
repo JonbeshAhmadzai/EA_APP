@@ -140,7 +140,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
             data: spec.average.values,
             showSymbol: false,
             lineStyle: { width: 2 },
-            color: token('series-2'),
+            color: token('series-3'),
           },
         ],
       };
@@ -182,7 +182,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
             name: unit(spec.measure),
             data: spec.values,
             barMaxWidth: 18,
-            itemStyle: { color: token('period-1'), borderRadius: [0, 3, 3, 0] },
+            itemStyle: { color: token('period-2'), borderRadius: [0, 3, 3, 0] },
             label: {
               show: true,
               position: 'right',

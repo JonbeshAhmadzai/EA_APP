@@ -19,6 +19,7 @@ import { usePrototype, type Preview } from '../prototype/store';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Meter, Notice } from '../ui/Status';
+import { Billets } from './Billets';
 import { Onboarding } from './Onboarding';
 
 const SECTIONS = [
@@ -92,30 +93,33 @@ export function Shell() {
       >
         Skip to the content
       </a>
-      <aside className="sticky top-0 flex h-screen flex-col border-r border-line bg-surface">
-        <p className="px-4 pt-4 pb-5 leading-tight font-semibold [font-stretch:118%]">
-          Comext
-          <br />
-          Aluminium Trade
-        </p>
+      <aside className="sticky top-0 flex h-screen flex-col border-r border-line bg-nav text-on-nav">
+        <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
+          <Billets rows={2} className="h-8 shrink-0" />
+          <p className="leading-tight font-semibold [font-stretch:112%]">
+            Comext
+            <br />
+            Aluminium Trade
+          </p>
+        </div>
         <nav aria-label="Sections" className="flex-1 space-y-0.5 overflow-y-auto px-2">
           {SECTIONS.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
               activeOptions={{ exact: to === '/' }}
-              className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-muted hover:bg-sunken hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+              className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav"
             >
               <Icon className="size-4" aria-hidden />
               {label}
             </Link>
           ))}
         </nav>
-        <footer className="px-4 py-3 text-xs text-muted">
+        <footer className="px-4 py-3 text-xs text-nav-muted">
           Version {__APP_VERSION__}
           <button
             type="button"
-            className="ml-2 underline underline-offset-2 hover:text-ink"
+            className="ml-2 underline underline-offset-2 hover:text-on-nav focus-visible:outline-on-nav"
             onClick={() => {
               setNews(true);
             }}

@@ -678,6 +678,9 @@ All eight findings are fixed:
   explorer and the reports.
 - 7 and 8: the wording and the colour of 2025.
 
+**After Jonbesh's first look:** the app now uses the organisation's colours (`docs/DESIGN.md`). All 22 browser tests and 39 unit
+tests pass again, and the pictures are renewed. The reviewer has not seen this change yet.
+
 ### Known limitations
 - Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.
 - Presets, notes and edited sentences are lost when the page closes. Phase 10 saves them.

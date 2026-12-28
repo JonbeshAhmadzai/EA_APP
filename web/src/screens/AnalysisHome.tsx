@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { reports } from '../prototype/reports';
 import { Page } from './Page';
+import { ReportIcon } from './ReportIcon';
 
 const HAS: Record<string, string> = {
   A: 'Ten product groups, each with its top 10 partners and a chart',
@@ -23,8 +24,11 @@ export function AnalysisHome() {
               params={{ report: report.id }}
               className="flex h-full flex-col rounded-md border border-line bg-surface p-4 hover:border-accent"
             >
-              <span className="text-lg font-semibold">{report.title}</span>
-              <span className="mt-1">{report.question}</span>
+              <span className="flex items-center gap-3">
+                <ReportIcon letter={report.letter} large />
+                <span className="text-lg leading-tight font-semibold">{report.title}</span>
+              </span>
+              <span className="mt-3">{report.question}</span>
               <span className="mt-3 border-t border-line pt-2 text-sm text-muted">
                 {HAS[report.letter]}
               </span>

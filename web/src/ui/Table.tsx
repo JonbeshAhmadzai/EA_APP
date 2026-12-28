@@ -26,7 +26,7 @@ export function Table<T>({ caption, columns, rows, rowKey }: Props<T>) {
       <table className="w-full">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-line text-xs text-muted">
+          <tr className="border-b border-control bg-head text-xs">
             {columns.map((column) => (
               <th
                 key={column.header}

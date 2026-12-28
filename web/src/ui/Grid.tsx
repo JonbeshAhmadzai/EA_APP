@@ -28,7 +28,7 @@ const theme = themeQuartz.withParams({
   backgroundColor: 'var(--surface)',
   foregroundColor: 'var(--ink)',
   borderColor: 'var(--line)',
-  headerBackgroundColor: 'var(--sunken)',
+  headerBackgroundColor: 'var(--head)',
   headerTextColor: 'var(--ink)',
   rowHoverColor: 'var(--page)',
   fontFamily: 'inherit',

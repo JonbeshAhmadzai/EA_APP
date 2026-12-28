@@ -13,18 +13,35 @@ colour of their own. The first visit follows the computer's setting, after that 
 
 | Name | Light | Dark | For |
 |---|---|---|---|
-| `page` | `#f2f5f6` | `#0f1316` | behind everything |
-| `surface` | `#ffffff` | `#171c20` | tables, panels, navigation |
-| `sunken` | `#e6ebed` | `#232a2f` | table headers, hover |
-| `ink`, `muted` | `#141a1e`, `#515d66` | `#e9edef`, `#a3afb7` | text, secondary text |
-| `line`, `control` | `#d3dade`, `#7b8891` | `#2d363c`, `#74828c` | separators, borders of fields |
-| `accent` | `#0b5f6b` | `#6cc8d3` | the main button, links, the chosen option, focus |
-| `good`, `warn`, `danger` | `#1b683a`, `#774b00`, `#ac231b` | `#7bd49b`, `#f3c463`, `#f59a92` | messages, always with an icon and words |
+| `page` | `#f4f5f6` | `#071829` | behind everything |
+| `surface` | `#ffffff` | `#0c2238` | tables, charts, panels |
+| `head` | `#eae8f4` | `#1d2f52` | table headers |
+| `sunken` | `#e7e9e9` | `#1a344f` | hover, neutral badges |
+| `ink`, `muted` | `#00264c`, `#4a5d70` | `#e8edf2`, `#a9b8c7` | text, secondary text |
+| `line`, `control` | `#d0d4d4`, `#7b8686` | `#213c57`, `#6f8499` | separators, borders of fields |
+| `accent` | `#5c529e` | `#b5aeea` | the main button, links, the chosen option, focus |
+| `mark` | `#fff3a0` | `#54490a` | the cells that a finding quotes, like a highlighter |
+| `nav` | `#00264c` | `#001c39` | the navigation, dark in both themes |
+| `good`, `warn`, `danger` | `#1b683a`, `#6b4e00`, `#ac231b` | `#7bd49b`, `#f3c463`, `#f59a92` | messages, always with an icon and words |
+
+### The organisation's colours
+
+Jonbesh gave these on 2026-12-28. They are the `brand-` tokens, exactly as given.
+
+| Colour | Value | Where |
+|---|---|---|
+| Lavender | `#5c529e` | main buttons, links, the current section, the band on Home |
+| Dark grey | `#00264c` | text, navigation. The sheet's sample circle is brownish grey, but its hex and RGB values are this navy |
+| Fuchsia | `#e5008e` | the 12-month average, the third partner in charts |
+| Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | report icons, the logo |
+
+- Blue, yellow and green are too light for text or thin lines on white. There, charts use a deeper shade of the same colour.
+- **Every report has its own icon and colour** (`ReportIcon.tsx`), the same on Home, in Analysis and above the report. They say
+  nothing about the colours of partners in charts.
+- **The stack of circles** (`Billets.tsx`) is billets seen from the end. It is decoration and shows no figures.
 
 - **Spacing:** steps of 4 px. Table rows are 34 px high.
 - **Radius:** 5 px, and 3 px for small parts. **Shadows** only on what floats: dialogs, lists, messages.
-- **Your organisation's branding:** change `accent`, `accent-hover`, `on-accent` and `accent-soft` in both themes, and the name
-  at the top of `Shell.tsx`. The tests then check the contrast.
 
 ## Typography
 
@@ -49,12 +66,13 @@ half a unit. Figures are right-aligned.
 
 ## Charts
 
-- **Periods** are one blue that gets stronger towards today: the full year, a year earlier, now. A period has the same colour in
-  every report.
-- **Partners** have fixed colours, in the order of the table: blue, orange, aqua, yellow, magenta, green, violet. An eighth
+- **Periods** are one lavender that gets stronger towards today: the full year, a year earlier, now. A period has the same colour
+  in every report.
+- **Partners** have fixed colours, in the order of the table: lavender, blue, fuchsia, yellow, purple, green, navy blue. An eighth
   is never added: the rest is grey.
-- Both sets were tested for colour blindness in both themes. Some light colours have little contrast with white, so a table with
-  the same figures is always next to the chart.
+- Both sets were tested for colour blindness (difference in OKLab, target 8). Light: at least 8.8 between any two partners. Dark:
+  9.4 between neighbours, 7.9 between any two of the first five, 5.6 between any two of all seven. Some light colours have little
+  contrast with white. So a table with the same figures is always next to the chart.
 - One axis per chart, thin grid lines, a legend at the top left, and the figures on hover.
 - Reports by month show the chart first, the others the table first.
 
@@ -63,7 +81,7 @@ half a unit. Figures are right-aligned.
 - Navigation on the left. The header always shows the latest month and the space used by the workspace.
 - A report: title and actions, one row of settings, where the figures come from, the blocks, the notes.
 - Each block has its table, its chart, and its key findings next to them, or below them on screens narrower than 1440 px.
-  Selecting a sentence marks its cells.
+  Selecting a sentence marks it and its cells in yellow.
 - Data explorer always says above the results which query they answer, and when the settings have changed since.
 - The settings are in the address, so a report can be shared as a link.
 - Made for screens of 1280 px and wider. Smaller screens scroll wide tables sideways.

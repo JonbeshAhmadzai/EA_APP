@@ -84,7 +84,7 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
                     }}
                     className={cx(
                       'flex-1 rounded-md px-2 py-1.5 text-left leading-snug',
-                      shown === index ? 'bg-accent-soft' : 'hover:bg-sunken',
+                      shown === index ? 'bg-mark' : 'hover:bg-sunken',
                     )}
                   >
                     {own ?? text}
