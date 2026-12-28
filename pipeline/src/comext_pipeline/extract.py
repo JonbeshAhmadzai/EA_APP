@@ -105,10 +105,11 @@ class BatchStore:
     def has_chunk(self, batch_id: str, index: int, rows: int | None) -> bool:
         """Whether the chunk's file is there, readable and as long as recorded."""
         try:
-            found = pl.scan_parquet(self.chunk_path(batch_id, index)).select(pl.len()).collect()
+            # Reads all the data: the row count alone sits at the end of the file.
+            found = pl.read_parquet(self.chunk_path(batch_id, index)).height
         except (OSError, pl.exceptions.PolarsError):
             return False
-        return bool(found.item() == rows)
+        return found == rows
 
     def save_chunk(self, batch_id: str, index: int, frame: pl.DataFrame) -> None:
         path = self.chunk_path(batch_id, index)

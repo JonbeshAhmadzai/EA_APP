@@ -257,6 +257,8 @@ def test_interruption_stops_requests_and_keeps_finished_chunks(
         run_batch(client, Interrupting(tmp_path, method, 3, error), "b")
 
     made = eurostat.calls.total()
+    with pytest.raises(EurostatCancelled):
+        client.fetch_chunk(SMALL)
     batch = store.load("b")
     complete = [c for c in batch.chunks if c.status == Status.COMPLETE]
     assert made < planned
@@ -281,7 +283,7 @@ def test_cancel_ends_a_long_wait(settings: Settings) -> None:
     assert time.monotonic() - started < 10
 
 
-@pytest.mark.parametrize("damage", ["missing", "empty", "short"])
+@pytest.mark.parametrize("damage", ["missing", "empty", "short", "corrupt"])
 def test_damaged_chunks_are_downloaded_again(
     fake_client: FakeClient, store: BatchStore, damage: str
 ) -> None:
@@ -297,6 +299,9 @@ def test_damaged_chunks_are_downloaded_again(
         chunk.unlink()
     elif damage == "empty":
         chunk.write_bytes(b"")
+    elif damage == "corrupt":
+        content = chunk.read_bytes()
+        chunk.write_bytes(content[:4] + bytes(60) + content[64:])
     else:
         pl.read_parquet(chunk).clear().write_parquet(chunk)
 

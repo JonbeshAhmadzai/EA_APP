@@ -93,3 +93,71 @@ The local raw folder is recorded in `docs/DECISIONS.md`.
 
 ## Verdict: CHANGES REQUESTED
 Finding 1 must be fixed. The normal path is sound, and the downloaded data is correct.
+
+---
+
+# Re-review
+
+Commit: `c0dd77f` (`phase-4-extraction`). Date: 2026-12-28. New clone from GitHub, new venv. The review
+above is unchanged and applies to `8eda7d3`.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Three routes tested, asserting the route | **PASS** | As before |
+| 2 | Retries, `partial`, and a resume that doesn't re-fetch completed chunks | **PASS** | See finding 1 below |
+| 3 | Raw row count equals batch row count | **PASS** | Missing rows and repeated rows now each have a test |
+| 4 | Live chunked download within the time limit | **PASS** | `3 seconds`, `complete 2 chunks 212370 rows`. Probably cached by Eurostat again |
+
+Also passing: `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (72 passed, 3 live
+tests deselected; five runs, same result) and gitleaks over the whole history.
+
+**CI is still unverified.** There is no pull request or workflow run for this commit yet.
+
+## The five findings
+
+1. **Fixed (was blocking): interruptions.** Real `SIGINT` to the `extract` command, against a local fake
+   server, during request 10 of 56:
+
+   | Presses | Requests in total | Recorded / files on disk | Exit after | Requests by `resume` |
+   |---|---|---|---|---|
+   | 1 (two runs) | 11 | 11 / 11 | 0.9 s | 45 |
+   | 2 | 11 | 11 / 11 | 0.9 s | 45 |
+   | 3 | 11 | 11 / 11 | 0.9 s | 45 |
+   | 8 | 11 | 8 / 10 | 0.9 s | 48 |
+
+   Every resume completed. Before the fix, one press led to all 56 requests, and the resume made 50.
+   - **Disk full** from the first chunk, or after three: 2 and 5 requests of 12. The original error is
+     raised, finished chunks are recorded, and the resume fetches only the rest.
+   - **Waiting for a queued job** with a 60-second poll: Ctrl-C ended it at once, with no further request.
+   - **Random timing:** 285 runs, each with 1 to 3 Ctrl-C presses at random moments. No deadlock, no request
+     after the stop, no chunk recorded wrongly, and every batch resumed to the right raw file.
+2. **Fixed for the cases reported.** Missing, empty, truncated and zero-filled chunk files are downloaded
+   again, and only those. See finding 6 for a rarer case.
+3. **Fixed.** Every code-breaking change from the first review now makes a test fail, including the ones that
+   passed before.
+4. **Fixed.** A second `resume` on a running batch stops with "already being downloaded". The first one
+   finished, with never more than 2 requests at once. `docs/DECISIONS.md` says that two different batches can
+   still add up to 4, and that the lock doesn't work on Windows.
+5. **Fixed.** The live test now fails above 900 seconds.
+
+## New findings
+
+6. **Not blocking — `pipeline/src/comext_pipeline/extract.py`, `has_chunk`: damage inside a chunk file is
+   missed.** The check reads only the row count, which Parquet keeps at the end of the file. With 200 bytes
+   overwritten near the start, the check passes and `resume` fails every time with a `ComputeError`, as in finding 2.
+   No wrong data is written. This needs disk corruption, so it is unlikely. Reading the whole chunk
+   in the check would cover it.
+7. **Not blocking — `pipeline/tests/test_extract.py`: one part of the fix is untested.** With the
+   `client.cancel()` call removed from `_download`, all tests pass. Ctrl-C would then wait for queued Eurostat
+   jobs, up to 15 minutes. `test_cancel_ends_a_long_wait` tests the client alone.
+
+Several quick Ctrl-C presses can leave a few finished chunks unrecorded (at most 4 in my runs), so they are
+downloaded again. That is harmless.
+
+## Not verified
+- CI.
+- A live interruption against Eurostat on this commit. All interruption tests above used a fake server.
+- The backfill estimate, as before.
+
+## Final verdict: APPROVED
+All five findings are fixed. Findings 6 and 7 can be handled later. CI should be green before merging.

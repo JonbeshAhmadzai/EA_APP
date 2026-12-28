@@ -245,7 +245,7 @@ totals.
 ### Date / commit SHA
 2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.
 
-## Phase 4 — Extraction pipeline   Status: PASS (builder; awaiting re-review)
+## Phase 4 — Extraction pipeline   Status: PASS (builder and reviewer)
 
 **Goal:** download any part of the scope politely, and resume after a failure.
 
@@ -260,7 +260,7 @@ totals.
 
 ```
 $ uv run pytest -q
-72 passed, 3 deselected
+73 passed, 3 deselected
 ```
 In `pipeline/tests/test_extract.py`:
 - **1.** `test_sync_route`, `test_async_route` and `test_chunked_route`. The last one lowers the cell
@@ -273,7 +273,7 @@ In `pipeline/tests/test_extract.py`:
   - `test_interruption_stops_requests_and_keeps_finished_chunks`: Ctrl-C and a full disk both stop
     further requests, and the resume fetches only the unfinished chunks.
   - `test_cancel_ends_a_long_wait`: an interruption also ends the wait for a queued Eurostat job.
-  - `test_damaged_chunks_are_downloaded_again`: missing, empty and too-short chunk files.
+  - `test_damaged_chunks_are_downloaded_again`: missing, empty, too-short and corrupt chunk files.
   - `test_a_batch_cannot_run_twice_at_once`.
 - **3.** Checked in each route test. The pipeline also refuses to write a raw file with repeated rows
   (`test_repeated_rows_are_refused`) or missing rows (`test_raw_file_with_missing_rows_is_refused`).
@@ -319,4 +319,5 @@ estimate from a single timing.
 - One month of raw data is 2.1 MB.
 
 ### Date / commit SHA
-2026-12-28 / first reviewed at `8eda7d3`; the fixes are in the commit that adds this line.
+2026-12-28 / first reviewed at `8eda7d3`; approved at `c0dd77f`.
+Findings 6 and 7 of the re-review were fixed after the approval.
