@@ -1,7 +1,7 @@
 /** Every screen and state: accessible, complete, and with the figures of the queries. */
 import { readFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import { extname, join } from 'node:path';
+import type { Server } from 'node:http';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import {
   expect,
@@ -13,6 +13,7 @@ import {
   open,
   prepare,
   ready,
+  serve,
   shown,
   summary,
   test,
@@ -649,30 +650,12 @@ test('the keyboard keeps its place after dialogs and editing', async ({ page }) 
 });
 
 const GALLERY = here('../gallery/');
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.woff2': 'font/woff2',
-};
-
 test.describe('component gallery', () => {
   // One server for both.
   test.describe.configure({ mode: 'default' });
   let server: Server;
   test.beforeAll(async () => {
-    server = createServer((request, response) => {
-      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-      try {
-        const body = readFileSync(join(GALLERY, pathname === '/' ? 'index.html' : pathname));
-        const type = TYPES[extname(pathname) || '.html'] ?? 'application/octet-stream';
-        response.writeHead(200, { 'content-type': type }).end(body);
-      } catch {
-        response.writeHead(404).end();
-      }
-    });
-    await new Promise<void>((resolve) => server.listen(4176, resolve));
+    server = await serve(GALLERY, 4176);
   });
   test.afterAll(() => {
     server.close();

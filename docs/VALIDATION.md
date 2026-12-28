@@ -739,6 +739,10 @@ $ uv run pytest                 all passed
 | First report, one division: 5 s | 3.9 s | 4.0 s |
 | 50,000 rows scroll smoothly | 51,947 rows: 17 ms per picture, 95% within 27 ms | – |
 
+These figures are from the laptop on mains power. On battery it is about half as fast, and the first load then misses the budget:
+4.6 to 5.0 s from a plain server, and 8.7 s from Vite's preview server, which compresses the database (34 MB) for every first load.
+The build before the review is equally slow there. GitHub's computers run the same test with the same limits.
+
 Home needs 5.6 to 6.5 s for its first figures in an empty browser: it shows all ten product groups. Lighthouse gives 100 for
 performance, accessibility and best practices. Its times (0.2 s) are for the first screen, before the figures.
 

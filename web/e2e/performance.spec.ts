@@ -6,12 +6,21 @@ import { expect, open, prepare, ready, test } from './app';
 test.describe.configure({ mode: 'default' });
 test.use({ viewport: { width: 1440, height: 900 } });
 
-/** From the click to the new figures on the screen, measured in the page. */
-async function timed(page: Page, act: () => Promise<void>) {
-  const start = await page.evaluate(() => performance.now());
-  await act();
+/** From the choice to other figures on the screen, looked at for every picture that the browser draws. */
+async function timed(page: Page, choice: string) {
+  const time = await page.getByRole('radio', { name: choice }).evaluate(async (input) => {
+    const figures = () => document.querySelector('main table')?.textContent;
+    const before = figures();
+    const start = performance.now();
+    (input as HTMLInputElement).click();
+    while (figures() === before || document.querySelector('[aria-busy=true]')) {
+      if (performance.now() - start > 20_000) throw new Error('No other figures');
+      await new Promise(requestAnimationFrame);
+    }
+    return Math.round(performance.now() - start);
+  });
   await ready(page);
-  return (await page.evaluate(() => performance.now())) - start;
+  return time;
 }
 
 test('the app opens and shows figures within the budgets', async ({ page }) => {
@@ -29,9 +38,9 @@ test('the app opens and shows figures within the budgets', async ({ page }) => {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const again = await load();
   await ready(page);
-  const measure = await timed(page, () => page.getByRole('radio', { name: '€ thousand' }).check());
-  const flow = await timed(page, () => page.getByRole('radio', { name: 'Exports' }).check());
-  const back = await timed(page, () => page.getByRole('radio', { name: 'Tonnes' }).check());
+  const measure = await timed(page, '€ thousand');
+  const flow = await timed(page, 'Exports');
+  const back = await timed(page, 'Tonnes');
   console.log(JSON.stringify({ first, again, measure, flow, back }));
   expect(first.figures).toBeLessThan(5_000);
   expect(again.shell).toBeLessThan(2_500);

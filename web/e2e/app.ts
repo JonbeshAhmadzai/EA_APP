@@ -1,7 +1,8 @@
 /** What every browser test of the app needs. The tests use the production build and figures from sql/tests/fixture. */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createServer, type Server } from 'node:http';
+import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import {
@@ -153,3 +154,27 @@ export const python = (script: string, ...values: string[]) =>
 /** Whether the workspace is on disk: the message that the app shows afterwards. */
 export const expectMessage = (page: Page, text: string | RegExp) =>
   expect(page.getByRole('status').filter({ hasText: text })).toBeVisible({ timeout: 15_000 });
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+};
+/** A folder as a website. Nothing is kept: a file that is removed is gone at once. */
+export async function serve(folder: string, port: number): Promise<Server> {
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+    try {
+      const body = readFileSync(join(folder, extname(pathname) ? pathname : 'index.html'));
+      const type = TYPES[extname(pathname) || '.html'] ?? 'application/octet-stream';
+      response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(port, resolve));
+  return server;
+}

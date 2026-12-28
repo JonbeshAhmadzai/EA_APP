@@ -14,6 +14,7 @@ import {
   python,
   ready,
   saved,
+  serve,
   shown,
   test,
 } from './app';
@@ -334,12 +335,7 @@ test('months newer than the shared base come with a warning, also in the files',
 test('a tab that is still open works after a new version', async ({ page, context }, info) => {
   const root = info.outputPath('version');
   cpSync(here('../dist'), join(root, 'dist'), { recursive: true });
-  const server = await preview({
-    root,
-    configFile: false,
-    preview: { port: 4179, strictPort: true },
-    logLevel: 'error',
-  });
+  const server = await serve(join(root, 'dist'), 4179);
   const url = 'http://localhost:4179';
   try {
     await open(page, `${url}/help`);
@@ -351,19 +347,34 @@ test('a tab that is still open works after a new version', async ({ page, contex
     rmSync(join(root, 'dist', old));
     writeFileSync(
       worker,
-      readFileSync(worker, 'utf8').replace(`"${old}",`, '').replace('const CACHE = `app-', '$&2'),
+      readFileSync(worker, 'utf8').replace(`"${old}",`, '').replace('const CACHE = `app-', '$&2:'),
     );
     const second = await context.newPage();
     await second.goto(`${url}/help`);
-    await second.waitForFunction(
-      async () => (await caches.keys()).filter((name) => name.startsWith('app-')).length === 2,
-    );
-    await second.waitForTimeout(500);
+    // Until the new version has taken over, and has cleaned up.
+    await expect
+      .poll(
+        () =>
+          second.evaluate(async () => {
+            const worker = await navigator.serviceWorker.ready;
+            const names = await caches.keys();
+            return (
+              names.some((name) => name.startsWith('app-2:')) &&
+              !worker.installing &&
+              !worker.waiting &&
+              worker.active?.state === 'activated'
+            );
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    expect((await fetch(url + old)).status).toBe(404);
     await second.close();
     await page.getByRole('link', { name: 'Data explorer' }).first().click();
     await expect(page.getByRole('gridcell').first()).toBeVisible({ timeout: 20_000 });
   } finally {
-    await server.close();
+    server.closeAllConnections();
+    server.close();
   }
 });
 
