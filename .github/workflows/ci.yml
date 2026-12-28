@@ -44,6 +44,10 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+      # The browser tests build their data file and check the Excel export with Python.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint

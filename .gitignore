@@ -18,6 +18,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 test-results/
+web/test-data/
+web/public/duckdb-extensions/
 playwright-report/
 coverage/
 

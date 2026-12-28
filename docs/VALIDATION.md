@@ -65,3 +65,85 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 
 ### Date / commit SHA
 2026-12-28 / code `e6166ea`, CI run on `78bebb8`
+
+## Phase 1 — Browser feasibility   Status: criteria 1–5 met; criterion 6 deferred to Phase 12 by Jonbesh
+
+**Goal:** prove the risky browser parts before building on them.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | OPFS data survives a reload and a browser restart | **PASS** |
+| 2 | Parquet over 20 MB read with range requests (R2 replaced by GitHub Pages) | **PASS** on our GitHub Pages site |
+| 3 | Comext from the browser | **PASS: direct OK** |
+| 4 | Proxy rejects other URLs | **Not applicable:** no proxy is needed |
+| 5 | Exported `.xlsx` has its style, formats and image in `openpyxl` | **PASS** |
+| 6 | Deployed preview works in Chrome and Edge; Firefox/Safari documented | **DEFERRED to Phase 12** (`docs/DECISIONS.md`, Phase 1, item 8). Not tested |
+
+### Evidence
+
+```
+$ pnpm -C web build && pnpm -C web test:e2e
+  ✓ every check passes, using only our own origin, the data host and Eurostat
+file 48021344 bytes; 6 range GETs, 1408865 bytes
+  ✓ Parquet is read with range requests, not a full download
+  ✓ workspace data survives a reload and a browser restart
+  ✓ a second tab reports that the workspace is in use and leaves it intact
+{'header': ['Partner', 'Tonnes', 'Change %'], 'header_bold': True, 'header_fill': 'FF1F3A5F',
+ 'tonnes_format': '#,##0', 'percent_format': '0.0%', 'frozen_at': 'B2', 'image_formats': ['png']}
+  ✓ the exported workbook opens in openpyxl with styles, formats and image
+  5 passed
+```
+
+**2.** The stand-in is `web/e2e/range-server.ts`: another origin, with CORS, logging each request.
+It ignores
+ranges on `HEAD`, as GitHub Pages does. The query read 2.9% of the file.
+
+The same settings were also tried in Chromium on a public file on GitHub Pages
+(`vega.github.io/vega-datasets/data/flights-3m.parquet`):
+```
+HEAD 200 13485188
+GET 206 bytes 0-0/13493022
+HEAD 200 13493022
+GET 206 bytes 13484032-13493021/13493022
+{"n":3000000} GET bytes 8991 of 13493022
+```
+Then on our own site, with the production build served locally and
+`VITE_RANGE_TEST_URL=https://jonbeshahmadzai.github.io/EA_APP/range-test.parquet`:
+```
+HEAD 200 30395527
+GET 206 bytes 0-0/48021344
+HEAD 200 48021344
+GET 206 bytes 48005120-48021343/48021344
+GET 206 bytes 0-16383/48021344
+GET 206 bytes 16384-81919/48021344
+GET 206 bytes 81920-344063/48021344
+GET 206 bytes 344064-1392639/48021344
+PASS Read part of a large data file: Read 1,000 matching rows in 2449 ms
+6 GETs, 1408865 bytes of 48021344
+```
+The first `HEAD` reports the compressed size. DuckDB takes the size from the second.
+
+**3.** `LIVE=1 pnpm -C web test:e2e --grep @live` calls Eurostat from Chromium with no proxy. Headers
+on 2026-12-28 for the query in `web/src/feasibility/config.ts`:
+```
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: Content-Type, Accept, X-Requested-With
+Access-Control-Allow-Methods: GET
+Access-Control-Allow-Origin: *
+```
+
+### Known limitations
+- A workspace can be open in one tab only. A second tab shows a raw browser error for now; the app
+  needs a clear message (Phases 9 and 10).
+- In the test browser, persistent storage was not granted, so the browser could in principle evict
+  the workspace. Backups matter.
+- DuckDB is about 34 MB, or 7.8 MB compressed, on the first visit. This counts against the 3 s
+  cold-load budget in Phase 12.
+- Not tested: Edge, Firefox, Safari, and any company network.
+- The CORS result (criterion 3) rests on the `@live` test, which is not in CI.
+
+**Checked by Jonbesh** in Chrome 151 on Linux, 2026-12-28, on a local build using the real data
+host: all four checks passed, an earlier visit was found, and the range read took 678 ms.
+
+### Date / commit SHA
+2026-12-28 / reviewed at `376610f`. CI: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52197761272

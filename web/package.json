@@ -8,8 +8,9 @@
     "node": ">=22.22.2"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "fetch-extensions": "node scripts/fetch-duckdb-extensions.js",
+    "dev": "pnpm fetch-extensions && vite",
+    "build": "pnpm fetch-extensions && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
@@ -19,14 +20,17 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
+    "echarts": "^6.1.0",
+    "exceljs": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.61.1",
-    "@testing-library/react": "^16.3.3",
     "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -19,3 +19,42 @@
    it is public, the brief, the code and commit author emails can be read by anyone, so no secrets,
    workbooks or licensed data may be committed. Actions usage stays lean in case it becomes private
    again.
+
+## Phase 1
+
+1. **DuckDB-Wasm pinned to exactly 1.32.0.** The 1.33.1-dev57.0 build, tagged `latest` on npm,
+   opens `opfs://` files but writes nothing: the file stays at 0 bytes and data is lost on reload.
+   Upgrade only if the restart test passes.
+2. **DuckDB's HTTP settings are explicit.** With 1.32.0, range requests were not used until
+   `forceFullHTTPReads` was set to `false`. GitHub Pages ignores ranges on `HEAD`, so
+   `reliableHeadRequests` is `false` and `allowFullHTTPReads` is `true`, which makes DuckDB probe
+   with a `GET`. A server without range support would now cause a full download instead of an
+   error; the browser test checks that this doesn't happen.
+3. **The Parquet extension is served from our own site.** DuckDB-Wasm otherwise downloads it from
+   `extensions.duckdb.org` in every user's browser. The build fetches it, pinned by SHA-256.
+4. **No CORS proxy.** Comext answers browsers directly (`Access-Control-Allow-Origin: *`), so the
+   optional proxy in section 4 is dropped.
+5. **Excel images are anchored by both corners.** Given a size instead, ExcelJS 4.4 writes an
+   attribute that `openpyxl` rejects.
+6. **Integer sums are cast to `BIGINT` in SQL.** DuckDB's `sum` returns a 128-bit integer, which
+   arrives in JavaScript as text.
+7. **GitHub Pages replaces Cloudflare R2 for the shared base** (2026-12-28). R2 would charge
+   Jonbesh, and the brief allows free tiers only. Pages needs no card and allows cross-origin
+   range reads. Consequences:
+   - The repo must stay public, because free accounts get Pages for public repos only.
+   - The budget falls from 8 GB to 1 GB, the Pages site limit, with 100 GB of traffic a month (a
+     soft limit). Phase 6 must project the size before the backfill.
+   - Pages can't restrict which sites read the data, so the CORS check in Phase 12 no longer
+     applies. The data is public Eurostat data.
+   - The `raw/` audit files need another home. Decide in Phase 4.
+   - GitHub rejects files over 100 MB, and data committed to `gh-pages` stays in the git history, so
+     monthly refreshes would keep growing the repo. Phase 6 must choose a publishing method that
+     avoids this, such as deploying from an Actions artifact.
+   - The `R2_*` secrets are not needed, and there are no storage credentials to protect.
+8. **Render deployment moves to Phase 12** (Jonbesh, 2026-12-28). Until then the app is built and
+   checked locally. Phase 1 criterion 6, and the check on Jonbesh's work laptop, move with it. The
+   risk: if the company network or browser policy blocks saved data or the data host, we find out
+   late.
+9. **Every write to the workspace is followed by `CHECKPOINT`.** The Phase 1 reviewer found that
+   without it, committed rows were lost after a browser restart, with no error. This applies to
+   presets, notes, pulls and settings in Phase 10, and needs a restart test for each.
