@@ -4,6 +4,7 @@ import { Popover } from 'radix-ui';
 import { useId, useState } from 'react';
 import { cx } from './cx';
 import { Label } from './Field';
+import { match } from './match';
 
 export interface PickerOption {
   value: string;
@@ -81,7 +82,7 @@ export function Picker(props: Props) {
             aria-label={label}
             className="z-50 w-96 max-w-[90vw] rounded-md border border-line bg-surface text-ink shadow-lg"
           >
-            <Command label={label}>
+            <Command label={label} filter={match}>
               <Command.Input
                 placeholder="Search by name or code"
                 className="h-9 w-full border-b border-line bg-transparent px-3 outline-none placeholder:text-muted"

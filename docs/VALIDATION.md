@@ -680,7 +680,7 @@ All eight findings are fixed:
 
 **After Jonbesh's first looks:** the app uses the organisation's colours, and looks like a desktop app (`docs/DESIGN.md`): sections
 on the left, a search, a status line, a dashboard as Home, and tables next to their charts. New tests compare the figures on Home
-with the stored rows for both flows and measures, and try the search and the tabs. All 25 browser tests and 39 unit tests pass,
+with the stored rows for both flows and measures, and try the search and the tabs. All 25 browser tests and 40 unit tests pass,
 and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change "and then continue".
 
 ### Known limitations

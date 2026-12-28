@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { reports } from '../prototype/reports';
 import { usePrototype, type Recent } from '../prototype/store';
 import { useReturnFocus } from '../ui/focus';
+import { match } from '../ui/match';
 import { ReportIcon } from './ReportIcon';
 import { SECTIONS } from './sections';
 
@@ -97,17 +98,7 @@ export function Search() {
             className="fixed top-[12vh] left-1/2 z-50 w-[36rem] max-w-[94vw] -translate-x-1/2 overflow-hidden rounded-lg border border-line bg-surface text-ink shadow-xl"
           >
             <Dialog.Title className="sr-only">Search</Dialog.Title>
-            <Command
-              label="Search"
-              filter={(value, words) =>
-                words
-                  .toLowerCase()
-                  .split(/\s+/)
-                  .every((word) => value.toLowerCase().includes(word))
-                  ? 1
-                  : 0
-              }
-            >
+            <Command label="Search" filter={match}>
               <Command.Input
                 placeholder="Search reports, presets and pages"
                 className="h-12 w-full border-b border-line bg-transparent px-4 text-lg outline-none placeholder:text-muted"

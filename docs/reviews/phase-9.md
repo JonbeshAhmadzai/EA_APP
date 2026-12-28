@@ -186,3 +186,22 @@ lists and wrong numbers. Nothing crashed, and none showed figures for another qu
 ## Final verdict: APPROVED
 The three blocking findings are fixed, and the fixes brought no wrong figures. Fix finding 9 and the first gap of finding 13
 in Phase 10 at the latest, when Data explorer gets real queries.
+
+# Review of the new look
+
+Commit: `3682463`, compared with `e76fa36`. Date: 2026-12-28. **CHANGES REQUESTED**, 2 blocking.
+
+Checked again on the rendered pages: Home against the stored rows (2,665 comparisons), reports A to G against the shared base
+(15,055 values), chart figures (2,360) and all 562 sentences. No wrong figure. 25 of 25 browser tests, 39 of 39 unit tests, CI green.
+
+14. **Blocking:** "All figures" on Home didn't open the chosen product group.
+15. **Blocking:** a critical `axe` problem when the search, or a list to choose from, finds nothing.
+16. The keyboard lost its place after the search.
+17. Numbers under the lying bars ran together in 13 of 48 charts, and a month was cut off on Home.
+18. On Home, the focus could be behind the toolbar.
+19. In report C, a marked cell could be behind the header of the table.
+20. The tests missed 7 of 10 deliberate breaks in the new code.
+21. Three texts about the design didn't match the app.
+
+The builder fixed all eight. The seven breaks of finding 20 now each fail a test. Left over from 18: in a low window, a report card
+can be partly behind the toolbar when tabbing backwards.
