@@ -1,0 +1,89 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+      user-agent:
+      - comext-aluminium-app/0.1
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/M.EU27_2020.TR.7604+7606+7607+7608.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-01
+  response:
+    body:
+      string: "DATAFLOW,LAST UPDATE,freq,reporter,partner,product,flow,indicators,TIME_PERIOD,OBS_VALUE\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025-01,78149322\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7606,1,VALUE_IN_EUROS,2025-01,71389027\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7607,1,VALUE_IN_EUROS,2025-01,38727984\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7608,1,VALUE_IN_EUROS,2025-01,4803611\r\n"
+    headers:
+      content-type:
+      - application/vnd.sdmx.data+csv;version=1.0.0
+    http_version: HTTP/1.1
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+      user-agent:
+      - comext-aluminium-app/0.1
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/M.EU27_2020.TR.7604+7606+7607+7608.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-02&endPeriod=2025-02
+  response:
+    body:
+      string: "DATAFLOW,LAST UPDATE,freq,reporter,partner,product,flow,indicators,TIME_PERIOD,OBS_VALUE\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025-02,64276811\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7606,1,VALUE_IN_EUROS,2025-02,63555378\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7607,1,VALUE_IN_EUROS,2025-02,32594455\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7608,1,VALUE_IN_EUROS,2025-02,3310157\r\n"
+    headers:
+      content-type:
+      - application/vnd.sdmx.data+csv;version=1.0.0
+    http_version: HTTP/1.1
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+      user-agent:
+      - comext-aluminium-app/0.1
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/M.EU27_2020.TR.7604+7606+7607+7608.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03
+  response:
+    body:
+      string: "DATAFLOW,LAST UPDATE,freq,reporter,partner,product,flow,indicators,TIME_PERIOD,OBS_VALUE\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025-03,79211644\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7606,1,VALUE_IN_EUROS,2025-03,62851815\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7607,1,VALUE_IN_EUROS,2025-03,33675507\r\nESTAT:DS-045409(1.0),16/12/26
+        11:00:00,M,EU27_2020,TR,7608,1,VALUE_IN_EUROS,2025-03,4325039\r\n"
+    headers:
+      content-type:
+      - application/vnd.sdmx.data+csv;version=1.0.0
+    http_version: HTTP/1.1
+    status:
+      code: 200
+      message: OK
+version: 1

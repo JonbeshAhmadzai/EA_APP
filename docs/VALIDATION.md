@@ -244,3 +244,80 @@ totals.
 
 ### Date / commit SHA
 2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.
+
+## Phase 4 — Extraction pipeline   Status: PASS (builder and reviewer)
+
+**Goal:** download any part of the scope politely, and resume after a failure.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | All three routes tested on recorded responses, asserting the route | **PASS** |
+| 2 | Retries, `partial` status, and a resume that doesn't repeat finished chunks | **PASS** |
+| 3 | Raw row count equals batch row count | **PASS** |
+| 4 | Live chunked download within the time limit | **PASS**, 23 seconds of 900 |
+
+### Evidence
+
+```
+$ uv run pytest -q
+73 passed, 3 deselected
+```
+In `pipeline/tests/test_extract.py`:
+- **1.** `test_sync_route`, `test_async_route` and `test_chunked_route`. The last one lowers the cell
+  limits, so that a small real request has to be split.
+- **2.** `test_partial_batch_resumes_without_refetching` counts calls: after one reporter fails, the
+  resume makes two calls, both for that reporter. `test_stops_asking_when_eurostat_is_down` and
+  `test_rejected_request_stops_the_batch` check that a batch gives up early. Retries are tested in
+  `test_client.py`.
+  After the first review, these were added:
+  - `test_interruption_stops_requests_and_keeps_finished_chunks`: Ctrl-C and a full disk both stop
+    further requests, and the resume fetches only the unfinished chunks.
+  - `test_cancel_ends_a_long_wait`: an interruption also ends the wait for a queued Eurostat job.
+  - `test_damaged_chunks_are_downloaded_again`: missing, empty, too-short and corrupt chunk files.
+  - `test_a_batch_cannot_run_twice_at_once`.
+- **3.** Checked in each route test. The pipeline also refuses to write a raw file with repeated rows
+  (`test_repeated_rows_are_refused`) or missing rows (`test_raw_file_with_missing_rows_is_refused`).
+
+**4.** Heading 7604 at 8-character level, 2024-01 to 2024-12, all 28 reporters, all partners, both
+flows, three indicators:
+```
+$ uv run pytest -q -s -m live -k chunked
+complete 2 chunks 212370 rows
+1 passed, 62 deselected in 22.10s
+```
+The test now also fails if the download exceeds the time limit. Repeated after the review fixes, it
+passed in 3 seconds with the same 212,370 rows. Eurostat probably answered that one from its cache,
+so the first run is the better guide to speed.
+
+**Kill and resume, live** (run on commit `8eda7d3`, before the review fixes). `extract 2025-03 2025-03` (the full scope: 28 reporters, 370 product codes
+from HS2 to CN8) was stopped with `kill -9` after 10 of 56 chunks. A first resume was also stopped,
+at 12. The second resume finished:
+```
+chunk files before resume: 12
+Batch 2025-03_2025-03_20261228T021848: complete, 56/56 chunks
+resume exit 0 in 332s
+finished before: 12; still untouched at the end: 12
+rows 674390 674390 identical: True
+```
+"Untouched" compares each file's inode and modification time. "Identical" compares every row with a
+separate download of the same month, split into 4 chunks instead of 56.
+
+**Time per request.** Eurostat's waiting time depends little on the number of months:
+
+| Request, full product list | Months | Rows | Time |
+|---|---|---|---|
+| Full scope, 4 chunks | 1 | 674,390 | 7 min 39 s |
+| Full scope, 56 chunks | 1 | 674,390 | about 8 min |
+| Germany, imports, 1 chunk | 12 | 206,656 | 38 s |
+
+`extract` therefore uses one query per reporter and flow, over as many months as fit. The backfill
+would be 504 requests of one year. At 38 s each, two at a time, that is about 2.7 hours. This is an
+estimate from a single timing.
+
+### Known limitations
+- The full backfill has not been run. That is Phase 6.
+- One month of raw data is 2.1 MB.
+
+### Date / commit SHA
+2026-12-28 / first reviewed at `8eda7d3`; approved at `c0dd77f`.
+Findings 6 and 7 of the re-review were fixed after the approval.

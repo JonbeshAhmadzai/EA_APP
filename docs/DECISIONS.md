@@ -95,3 +95,19 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    comes from the rule in Phase 2, item 3.
 4. **An unknown total stops the refresh.** If Eurostat adds a total to the partner list, or changes
    the number of partners, the refresh fails until the settings are updated.
+
+## Phase 4
+
+1. **Raw files are written to a local folder,** `data/raw/ds-045409/{yyyy}/{mm}/{batch_id}.parquet`,
+   not to R2 or MinIO, because R2 was dropped. In GitHub Actions that folder disappears after the
+   run, so Phase 6 will attach raw files to a GitHub release: free, and outside the git history.
+2. **A batch stops after three failed chunks,** or at once if Eurostat rejects a request. Unfinished
+   chunks stay pending, and `resume` continues without repeating finished ones.
+3. **HS2, HS4 and HS6 totals are downloaded together with the CN8 codes.** Phase 5 needs them for
+   reconciliation.
+4. **An interruption cancels the client.** After Ctrl-C or an unexpected error such as a full disk, no new
+   request starts, finished chunks are recorded, and the error is raised again.
+5. **`resume` checks the files of finished chunks** and downloads missing or damaged ones again.
+6. **Each batch has a lock file** (`fcntl`), so two processes can't download it together. This works on
+   Linux and macOS, not on Windows. The two-request limit applies per process, so don't run two
+   different batches at the same time.

@@ -2,6 +2,7 @@
 
 from comext_pipeline.eurostat.client import EurostatClient, Route
 from comext_pipeline.eurostat.errors import (
+    EurostatCancelled,
     EurostatError,
     EurostatRequestError,
     EurostatSchemaError,
@@ -10,6 +11,7 @@ from comext_pipeline.eurostat.errors import (
 from comext_pipeline.eurostat.query import Query
 
 __all__ = [
+    "EurostatCancelled",
     "EurostatClient",
     "EurostatError",
     "EurostatRequestError",

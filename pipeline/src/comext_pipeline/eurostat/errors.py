@@ -9,6 +9,10 @@ class EurostatUnavailable(EurostatError):
     """Eurostat could not be reached, or did not finish the request in time. Try again later."""
 
 
+class EurostatCancelled(EurostatError):
+    """The client was told to stop while a request was waiting."""
+
+
 class EurostatRequestError(EurostatError):
     """Eurostat rejected the request. Repeating it unchanged will not help."""
 

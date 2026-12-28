@@ -3,7 +3,6 @@
 import contextlib
 import random
 import threading
-import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
@@ -14,6 +13,7 @@ import httpx
 import polars as pl
 
 from comext_pipeline.eurostat.errors import (
+    EurostatCancelled,
     EurostatRequestError,
     EurostatSchemaError,
     EurostatUnavailable,
@@ -40,10 +40,12 @@ class EurostatClient:
         settings: EurostatSettings,
         *,
         transport: httpx.BaseTransport | None = None,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], object] | None = None,
     ) -> None:
         self._settings = settings
-        self._sleep = sleep
+        self._cancelled = threading.Event()
+        # Waiting on the event, not the clock, lets cancel() end a long wait at once.
+        self._wait = sleep or self._cancelled.wait
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_requests)
         self._http = httpx.Client(
             headers={"User-Agent": settings.user_agent},
@@ -62,6 +64,30 @@ class EurostatClient:
     ) -> None:
         self._http.close()
 
+    def cancel(self) -> None:
+        """Stop for good: waiting calls raise ``EurostatCancelled``, and no new request starts."""
+        self._cancelled.set()
+
+    def _sleep(self, seconds: float) -> None:
+        self._wait(seconds)
+        self._raise_if_cancelled()
+
+    def _raise_if_cancelled(self) -> None:
+        if self._cancelled.is_set():
+            raise EurostatCancelled("The client was stopped")
+
+    @property
+    def dataset(self) -> str:
+        return self._settings.dataset
+
+    @property
+    def max_concurrent_requests(self) -> int:
+        return self._settings.max_concurrent_requests
+
+    def plan(self, query: Query) -> list[Query]:
+        """Split a query into chunks that Eurostat accepts."""
+        return list(query.split(self._settings.async_max_cells, self._settings.partner_count))
+
     def route(self, query: Query) -> Route:
         """The route we expect. Eurostat decides, and may answer an async request from its cache."""
         cells = query.cells(self._settings.partner_count)
@@ -71,9 +97,8 @@ class EurostatClient:
 
     def fetch(self, query: Query) -> pl.DataFrame:
         """Fetch a query of any size, split into chunks when it is over Eurostat's limit."""
-        chunks = list(query.split(self._settings.async_max_cells, self._settings.partner_count))
         with ThreadPoolExecutor(self._settings.max_concurrent_requests) as pool:
-            frames = list(pool.map(self.fetch_chunk, chunks))
+            frames = list(pool.map(self.fetch_chunk, self.plan(query)))
         return pl.concat([OBSERVATION_SCHEMA.to_frame(), *frames])
 
     def fetch_chunk(self, query: Query) -> pl.DataFrame:
@@ -93,6 +118,7 @@ class EurostatClient:
             retry_after = None
             try:
                 with self._slots:
+                    self._raise_if_cancelled()
                     response = self._http.get(self._settings.base_url + path)
             except httpx.TransportError as error:
                 problem = repr(error)

@@ -1,16 +1,30 @@
 """Command-line entry point: ``python -m comext_pipeline``."""
 
 import argparse
+import re
+import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
+import polars as pl
+
 from comext_pipeline import __version__
-from comext_pipeline.eurostat import EurostatClient
+from comext_pipeline.eurostat import EurostatClient, Query
+from comext_pipeline.extract import Batch, BatchStore, Status, create_batch, run_batch
 from comext_pipeline.reference import fetch_reference, write_reference
-from comext_pipeline.settings import load_settings
+from comext_pipeline.settings import Settings, load_settings
+from comext_pipeline.units import INDICATORS
+
+DATA = Path("data")
 
 
-def refresh_reference(folder: Path) -> None:
-    settings = load_settings()
+def month(value: str) -> str:
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a month like 2025-01")
+    return value
+
+
+def refresh_reference(settings: Settings, folder: Path) -> None:
     with EurostatClient(settings.eurostat) as client:
         tables = fetch_reference(client, settings)
     write_reference(tables, folder)
@@ -18,14 +32,69 @@ def refresh_reference(folder: Path) -> None:
         print(f"{folder / name}.parquet: {table.height} rows")
 
 
+def full_scope_queries(settings: Settings, reference: Path, start: str, end: str) -> list[Query]:
+    """Everything in scope: all partners and indicators, HS2 to CN8.
+
+    One query per reporter and flow, so that each request covers as many months as the cell limit
+    allows. Eurostat's waiting time depends little on the number of months (docs/VALIDATION.md).
+    """
+    products = pl.read_parquet(reference / "products.parquet")
+    return [
+        Query(
+            reporters=(reporter,),
+            products=tuple(products["code"]),
+            flows=(flow,),
+            indicators=tuple(i.comext_code for i in INDICATORS.values()),
+            start=start,
+            end=end,
+        )
+        for reporter in settings.scope.reporters
+        for flow in settings.scope.flows.values()
+    ]
+
+
+def report(store: BatchStore, batch: Batch) -> int:
+    """Print the outcome, and return the exit code."""
+    done = sum(chunk.status == Status.COMPLETE for chunk in batch.chunks)
+    print(f"Batch {batch.batch_id}: {batch.status}, {done}/{len(batch.chunks)} chunks")
+    if batch.status == Status.COMPLETE:
+        print(f"{store.raw_path(batch)}: {batch.rows} rows")
+        return 0
+    for error in sorted({chunk.error for chunk in batch.chunks if chunk.error}):
+        print(f"  {error}")
+    print(f"Continue with: python -m comext_pipeline resume {batch.batch_id}")
+    return 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="comext_pipeline")
     parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--data", type=Path, default=DATA, help="working folder")
     commands = parser.add_subparsers(dest="command", required=True)
-    reference = commands.add_parser("reference", help="refresh products, geography and divisions")
-    reference.add_argument("--out", type=Path, default=Path("data/reference"))
+    commands.add_parser("reference", help="refresh products, geography and divisions")
+    extract = commands.add_parser("extract", help="download the full scope for some months")
+    extract.add_argument("start", type=month)
+    extract.add_argument("end", type=month)
+    resume = commands.add_parser("resume", help="continue an unfinished batch")
+    resume.add_argument("batch_id")
     arguments = parser.parse_args()
-    refresh_reference(arguments.out)
+
+    settings = load_settings()
+    store = BatchStore(arguments.data)
+    reference = arguments.data / "reference"
+    if arguments.command == "reference":
+        refresh_reference(settings, reference)
+        return
+    with EurostatClient(settings.eurostat) as client:
+        if arguments.command == "extract":
+            now = datetime.now(UTC)
+            batch_id = f"{arguments.start}_{arguments.end}_{now:%Y%m%dT%H%M%S}"
+            queries = full_scope_queries(settings, reference, arguments.start, arguments.end)
+            create_batch(client, store, queries, batch_id, now)
+        else:
+            batch_id = arguments.batch_id
+        batch = run_batch(client, store, batch_id)
+    sys.exit(report(store, batch))
 
 
 if __name__ == "__main__":
