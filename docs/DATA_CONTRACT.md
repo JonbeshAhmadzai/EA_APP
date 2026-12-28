@@ -86,7 +86,42 @@ Allowed 8-character codes, from the constraint:
 | 2606 | 1 | 2 |
 
 HS2, HS4 and HS6 totals are published as 2-, 4- and 6-character codes. The constraint covers all
-years since 1988, so it includes discontinued codes. Phase 3 finds which are used since 2018.
+years since 1988, so it includes discontinued codes. Of the 269 codes above, 174 had EU27 trade
+between 2018-01 and 2026-10.
+
+**Codes change over time.** These stopped or started since 2018. Eurostat does not link old codes to
+new ones, so a CN8 series can break even when trade does not. HS4 and HS6 totals are unaffected.
+
+| Last month | Stopped | Started the next month, same HS6 |
+|---|---|---|
+| 2021-12 | 76061110 | 76061130, 76061150 |
+| 2021-12 | 76061220 | 76061230, 76061250 |
+| 2021-12 | 76072090 | 76072091, 76072099 |
+| 2022-12 | 76011000 | 76011010, 76011090 |
+| 2022-12 | 76012020 | 76012030, 76012040 |
+
+Also new: 76061211 and 76061219 (2019-01), 87082210 and 87082290 (2022-01).
+
+**Hidden trade was reported differently before 2022.** Apart from `76XXXXXX`, every residual code in
+use first appears in 2022-01 or later. Until 2021, all hidden chapter 76 trade is under `76XXXXXX`.
+Comparisons of a heading across that date can shift
+slightly. EU27 trade, value, Extra-EU plus Intra-EU, as a share of chapter 76:
+
+| Year | Import `76XXXXXX` | Import, other residuals | Export `76XXXXXX` |
+|---|---|---|---|
+| 2018 | 2.76% | none | 1.85% |
+| 2019 | 3.67% | none | 1.91% |
+| 2020 | 2.57% | none | 1.83% |
+| 2021 | 2.60% | none | 1.48% |
+| 2022 | 1.61% | 0.15% | 1.75% |
+| 2023 | 2.19% | 0.19% | 1.85% |
+| 2024 | 2.08% | 0.14% | 1.80% |
+| 2025 | 1.01% | 0.12% | 1.72% |
+| 2026, to September | 1.45% | 0.05% | 1.97% |
+
+EU27 exports in chapter 76 have no other residual codes. Request:
+`M.EU27_2020.EXT_EU27_2020+INT_EU27_2020.{76 and its residual codes in use}.1+2.VALUE_IN_EUROS` for
+2018-01 to 2026-09.
 
 **Residual codes must be kept.** `760120XX` means "Trade of subheading 760120, not elsewhere
 specified": trade published without its exact CN8 code. `7601XXXX` does the same for a heading and

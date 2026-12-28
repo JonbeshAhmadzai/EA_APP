@@ -23,6 +23,7 @@ class EurostatSettings(_Model):
     max_attempts: int = Field(ge=1)
     backoff_seconds: float = Field(ge=0)
     timeout_seconds: float = Field(gt=0)
+    partner_count: int = Field(gt=0)
     sync_max_cells: int = Field(gt=0)
     async_max_cells: int = Field(gt=0)
     async_poll_seconds: float = Field(ge=0)

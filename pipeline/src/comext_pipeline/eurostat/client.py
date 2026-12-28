@@ -38,13 +38,11 @@ class EurostatClient:
     def __init__(
         self,
         settings: EurostatSettings,
-        partner_count: int,
         *,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._settings = settings
-        self._partner_count = partner_count
         self._sleep = sleep
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_requests)
         self._http = httpx.Client(
@@ -66,14 +64,14 @@ class EurostatClient:
 
     def route(self, query: Query) -> Route:
         """The route we expect. Eurostat decides, and may answer an async request from its cache."""
-        cells = query.cells(self._partner_count)
+        cells = query.cells(self._settings.partner_count)
         if cells <= self._settings.sync_max_cells:
             return Route.SYNC
         return Route.ASYNC if cells <= self._settings.async_max_cells else Route.CHUNKED
 
     def fetch(self, query: Query) -> pl.DataFrame:
         """Fetch a query of any size, split into chunks when it is over Eurostat's limit."""
-        chunks = list(query.split(self._settings.async_max_cells, self._partner_count))
+        chunks = list(query.split(self._settings.async_max_cells, self._settings.partner_count))
         with ThreadPoolExecutor(self._settings.max_concurrent_requests) as pool:
             frames = list(pool.map(self.fetch_chunk, chunks))
         return pl.concat([OBSERVATION_SCHEMA.to_frame(), *frames])

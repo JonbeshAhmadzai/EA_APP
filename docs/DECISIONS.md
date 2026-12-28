@@ -83,3 +83,15 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    The client was checked against Eurostat's bulk files instead (`docs/VALIDATION.md`). The file
    `reference/golden_values.csv` stays empty and its live test keeps failing until Jonbesh supplies
    at least 10 values. They are due when he compares the sample reports with his workbooks.
+
+## Phase 3
+
+1. **Divisions follow the brief, plus "Aluminium, not specified"** for `76XXXXXX` (Jonbesh,
+   2026-12-28). Residual codes within a heading go to that heading's division.
+2. **Old CN8 codes stay under their own code.** We do not join them to their successors, because
+   Eurostat publishes no link and all codes are kept as they are. CN8 reports must show that a code
+   started or stopped, using `first_month` and `last_month` in the products table.
+3. **`last_month` may be a partial month.** It describes the code list only. The app's latest month
+   comes from the rule in Phase 2, item 3.
+4. **An unknown total stops the refresh.** If Eurostat adds a total to the partner list, or changes
+   the number of partners, the refresh fails until the settings are updated.

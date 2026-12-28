@@ -197,3 +197,50 @@ Real answers are recorded for a direct request, a rejection, an empty result and
 
 ### Known limitations
 - The chunked route is tested with simulated answers only. Phase 4 adds a recorded one.
+
+## Phase 3 — Reference data and divisions   Status: PASS
+
+**Goal:** complete product, geography and division tables, with every code in one division.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | All CN8 codes in scope present, with counts per group | **PASS** |
+| 2 | Every CN8 code in exactly one division; problem codes are listed | **PASS** |
+| 3 | Parent links are consistent | **PASS** |
+| 4 | A refresh is idempotent | **PASS**, offline and live |
+
+### Evidence
+
+```
+$ uv run pytest -q
+50 passed, 2 deselected
+```
+The tests are in `pipeline/tests/test_reference.py`. They use Eurostat's real structure files,
+trimmed to our scope by `pipeline/scripts/make_structure_fixtures.py`.
+
+**1.** 8-character codes from live data. "Used" means EU27 trade since 2018-01.
+
+| Scope | CN8 | Residual | Used |
+|---|---|---|---|
+| 76 | 113 | 55 | 106 |
+| 8708 | 77 | 19 | 64 |
+| 281820 | 1 | 1 | 2 |
+| 2606 | 1 | 2 | 2 |
+
+**2.** `test_mapping_errors_list_the_codes` checks that unmapped and duplicate codes are named.
+
+**4.** Two live refreshes in a row, SHA-256 (first 12 characters):
+```
+{'divisions.parquet': 'ef8a9a924114', 'geo.parquet': '7859254c4083', 'products.parquet': 'f59b346a73e5'}
+{'divisions.parquet': 'ef8a9a924114', 'geo.parquet': '7859254c4083', 'products.parquet': 'f59b346a73e5'}
+```
+
+Geography: 259 countries and territories (27 of them EU members), 10 "unspecified" codes and 10
+totals.
+
+### Known limitations
+- The partner list includes historic and very small territories. Many have no trade in scope.
+- Some Eurostat descriptions join several versions of a name with years. They are kept as published.
+
+### Date / commit SHA
+2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.

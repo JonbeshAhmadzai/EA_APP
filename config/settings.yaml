@@ -8,6 +8,8 @@ eurostat:
   backoff_seconds: 2
   timeout_seconds: 120
   # Request cost = positions selected in each dimension, multiplied together.
+  # An empty partner list means all partners, which Eurostat counts as this many.
+  partner_count: 278
   sync_max_cells: 500_000
   async_max_cells: 5_000_000
   async_poll_seconds: 5

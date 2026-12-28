@@ -11,7 +11,6 @@ import duckdb
 from comext_pipeline.eurostat import EurostatClient, Query
 from comext_pipeline.settings import load_settings
 
-PARTNER_COUNT = 278
 HEADINGS = (*(f"76{i:02d}" for i in range(1, 17)), "76XX", "8708", "2606")
 PRODUCTS = (*HEADINGS, "281820")
 
@@ -53,7 +52,7 @@ def main() -> None:
     month, bulk_file = sys.argv[1:]
     settings = load_settings()
     reporters = settings.scope.reporters
-    with EurostatClient(settings.eurostat, PARTNER_COUNT) as client:
+    with EurostatClient(settings.eurostat) as client:
         api_frame = client.fetch(
             Query(
                 reporters=reporters,
