@@ -32,17 +32,25 @@ def refresh_reference(settings: Settings, folder: Path) -> None:
         print(f"{folder / name}.parquet: {table.height} rows")
 
 
-def full_scope_query(settings: Settings, reference: Path, start: str, end: str) -> Query:
-    """Everything in scope: all reporters, partners, flows and indicators, HS2 to CN8."""
+def full_scope_queries(settings: Settings, reference: Path, start: str, end: str) -> list[Query]:
+    """Everything in scope: all partners and indicators, HS2 to CN8.
+
+    One query per reporter and flow, so that each request covers as many months as the cell limit
+    allows. Eurostat's waiting time depends little on the number of months (docs/VALIDATION.md).
+    """
     products = pl.read_parquet(reference / "products.parquet")
-    return Query(
-        reporters=settings.scope.reporters,
-        products=tuple(products["code"]),
-        flows=tuple(settings.scope.flows.values()),
-        indicators=tuple(i.comext_code for i in INDICATORS.values()),
-        start=start,
-        end=end,
-    )
+    return [
+        Query(
+            reporters=(reporter,),
+            products=tuple(products["code"]),
+            flows=(flow,),
+            indicators=tuple(i.comext_code for i in INDICATORS.values()),
+            start=start,
+            end=end,
+        )
+        for reporter in settings.scope.reporters
+        for flow in settings.scope.flows.values()
+    ]
 
 
 def report(store: BatchStore, batch: Batch) -> int:
@@ -81,8 +89,8 @@ def main() -> None:
         if arguments.command == "extract":
             now = datetime.now(UTC)
             batch_id = f"{arguments.start}_{arguments.end}_{now:%Y%m%dT%H%M%S}"
-            query = full_scope_query(settings, reference, arguments.start, arguments.end)
-            create_batch(client, store, [query], batch_id, now)
+            queries = full_scope_queries(settings, reference, arguments.start, arguments.end)
+            create_batch(client, store, queries, batch_id, now)
         else:
             batch_id = arguments.batch_id
         batch = run_batch(client, store, batch_id)

@@ -244,3 +244,70 @@ totals.
 
 ### Date / commit SHA
 2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.
+
+## Phase 4 — Extraction pipeline   Status: PASS (builder; awaiting review)
+
+**Goal:** download any part of the scope politely, and resume after a failure.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | All three routes tested on recorded responses, asserting the route | **PASS** |
+| 2 | Retries, `partial` status, and a resume that doesn't repeat finished chunks | **PASS** |
+| 3 | Raw row count equals batch row count | **PASS** |
+| 4 | Live chunked download within the time limit | **PASS**, 23 seconds of 900 |
+
+### Evidence
+
+```
+$ uv run pytest -q
+60 passed, 3 deselected
+```
+In `pipeline/tests/test_extract.py`:
+- **1.** `test_sync_route`, `test_async_route` and `test_chunked_route`. The last one lowers the cell
+  limits, so that a small real request has to be split.
+- **2.** `test_partial_batch_resumes_without_refetching` counts calls: after one reporter fails, the
+  resume makes two calls, both for that reporter. `test_stops_asking_when_eurostat_is_down` and
+  `test_rejected_request_stops_the_batch` check that a batch gives up early. Retries are tested in
+  `test_client.py`.
+- **3.** Checked in each route test. The pipeline also refuses to write a raw file with missing or
+  repeated rows (`test_repeated_rows_are_refused`).
+
+**4.** Heading 7604 at 8-character level, 2024-01 to 2024-12, all 28 reporters, all partners, both
+flows, three indicators:
+```
+$ uv run pytest -q -s -m live -k chunked
+complete 2 chunks 212370 rows
+1 passed, 62 deselected in 22.10s
+```
+
+**Kill and resume, live.** `extract 2025-03 2025-03` (the full scope: 28 reporters, 370 product codes
+from HS2 to CN8) was stopped with `kill -9` after 10 of 56 chunks. A first resume was also stopped,
+at 12. The second resume finished:
+```
+chunk files before resume: 12
+Batch 2025-03_2025-03_20261228T021848: complete, 56/56 chunks
+resume exit 0 in 332s
+finished before: 12; still untouched at the end: 12
+rows 674390 674390 identical: True
+```
+"Untouched" compares each file's inode and modification time. "Identical" compares every row with a
+separate download of the same month, split into 4 chunks instead of 56.
+
+**Time per request.** Eurostat's waiting time depends little on the number of months:
+
+| Request, full product list | Months | Rows | Time |
+|---|---|---|---|
+| Full scope, 4 chunks | 1 | 674,390 | 7 min 39 s |
+| Full scope, 56 chunks | 1 | 674,390 | about 8 min |
+| Germany, imports, 1 chunk | 12 | 206,656 | 38 s |
+
+`extract` therefore uses one query per reporter and flow, over as many months as fit. The backfill
+would be 504 requests of one year. At 38 s each, two at a time, that is about 2.7 hours. This is an
+estimate from a single timing.
+
+### Known limitations
+- The full backfill has not been run. That is Phase 6.
+- One month of raw data is 2.1 MB.
+
+### Date / commit SHA
+2026-12-28 / see the branch `phase-4-extraction`.
