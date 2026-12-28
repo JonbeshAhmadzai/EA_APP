@@ -1,5 +1,6 @@
 /** What the person did in the prototype. It is lost when the page closes. */
 import { create } from 'zustand';
+import type { QuerySearch } from './query';
 import type { Choice } from './reports';
 
 export interface Preset {
@@ -8,8 +9,12 @@ export interface Preset {
   /** The id of a report, or undefined for a Data explorer query. */
   report?: string;
   choice?: Choice;
+  query?: QuerySearch;
   text: string;
 }
+
+/** A report or a query that was open before. */
+export type Recent = Pick<Preset, 'report' | 'choice' | 'query' | 'text'>;
 
 export interface Pull {
   id: number;
@@ -33,6 +38,8 @@ interface State {
   savePreset: (preset: Omit<Preset, 'id'>) => void;
   renamePreset: (id: number, name: string) => void;
   deletePreset: (id: number) => void;
+  recent: Recent[];
+  visit: (recent: Recent) => void;
   pulls: Pull[];
   deletePull: (id: number) => void;
   note: string;
@@ -80,7 +87,8 @@ export const usePrototype = create<State>()((set) => ({
     {
       id: 3,
       name: 'Example: two sheet codes, four suppliers',
-      text: '76061193 and 76061292, 2024-01 to 2026-09',
+      query: {},
+      text: 'EU27 imports of 76061193 and 76061292, 2024-01 to 2026-09',
     },
   ],
   savePreset: (preset) => {
@@ -93,6 +101,12 @@ export const usePrototype = create<State>()((set) => ({
   },
   deletePreset: (id) => {
     set(({ presets }) => ({ presets: presets.filter((preset) => preset.id !== id) }));
+  },
+  recent: [],
+  visit: (visited) => {
+    set(({ recent }) => ({
+      recent: [visited, ...recent.filter(({ text }) => text !== visited.text)].slice(0, 5),
+    }));
   },
   pulls: [
     {

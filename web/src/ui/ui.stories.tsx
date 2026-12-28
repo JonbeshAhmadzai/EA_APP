@@ -1,6 +1,7 @@
 import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './Button';
+import BaseGrid from './Grid';
 import { Confirm, Dialog as Base } from './Dialog';
 import { Segmented, Select, TextField } from './Field';
 import { Picker } from './Picker';
@@ -159,6 +160,18 @@ export const Table = () => (
         { header: 'Products', cell: (row) => row.name },
         { header: 'Files', align: 'right', cell: (row) => row.files },
       ]}
+    />
+  </>
+);
+
+export const ResultsGrid = () => (
+  <>
+    <h1 className="text-lg">Results grid</h1>
+    <BaseGrid
+      rows={[
+        { partner: 'Country A', value_eur: 5_000_000, qty_tonnes: 1200, flags: null },
+        { partner: 'Country B', value_eur: 900, qty_tonnes: 0.2, flags: 'hidden_product' },
+      ].map((row) => ({ period: '2026-09', product: '76061292', ...row }))}
     />
   </>
 );

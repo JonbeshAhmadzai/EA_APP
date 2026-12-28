@@ -13,7 +13,10 @@ const WORDS: [string, ReactNode][] = [
     'XX codes',
     'Trade that a country keeps confidential. Eurostat counts it without the exact product.',
   ],
-  ['Flags', 'Eurostat’s remarks on a figure, such as confidential or provisional.'],
+  [
+    'Flags',
+    'Marks that this app adds to confidential trade: a hidden product or a hidden partner.',
+  ],
 ];
 
 export function Help() {

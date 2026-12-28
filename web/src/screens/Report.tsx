@@ -19,9 +19,11 @@ import {
   example,
   hasFigures,
   reports,
+  TOP,
   type Choice,
   type ReportDefinition,
 } from '../prototype/reports';
+import { queryOf, toSearch } from '../prototype/query';
 import { usePrototype } from '../prototype/store';
 import {
   destinationsBlock,
@@ -68,6 +70,27 @@ const partnerOptions = partners.map(({ code, name }) => ({ value: code, label: n
 
 function productName(product: string) {
   return divisionName(product) || `Product ${product}`;
+}
+
+/** The settings in words: "EU27 imports, Extra-EU, Extrusions, tonnes". */
+function settingsText({ letter, inputs }: ReportDefinition, choice: Choice): string {
+  const areas = { extra_eu: 'Extra-EU', intra_eu: 'Intra-EU', all: 'all partners' };
+  const who =
+    letter === 'E'
+      ? 'Member states'
+      : choice.reporter === 'EU27_2020'
+        ? 'EU27'
+        : partnerName(choice.reporter);
+  return [
+    `${who} ${choice.flow}s`,
+    inputs.includes('partners') && areas[choice.partners],
+    inputs.includes('partner') && partnerName(choice.partner),
+    inputs.includes('product') && productName(choice.product),
+    inputs.includes('heading') && choice.heading,
+    choice.measure === 'value_eur' ? '€ thousand' : 'tonnes',
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 function blocksOf(
@@ -232,6 +255,17 @@ function Filters({
           }}
         />
       )}
+      {uses('top') && (
+        <Select
+          label="Partners shown"
+          className="w-28"
+          value={choice.top}
+          options={TOP.map((value) => ({ value, label: `Top ${value}` }))}
+          onChange={(value) => {
+            onChange({ top: TOP.find((one) => one === value) });
+          }}
+        />
+      )}
       <Segmented
         label="Measure"
         value={choice.measure}
@@ -273,7 +307,7 @@ function Block({
           </span>
         )}
       </h2>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid gap-6 min-[1440px]:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-5">
           {block.chartFirst && chart}
           {block.tables.map((table) => (
@@ -333,8 +367,9 @@ function Footer({ report, choice }: { report: ReportDefinition; choice: Choice }
         <li>– means that no trade was recorded. 0 means less than half a unit.</li>
         {ranked && (
           <li>
-            The rest is every partner without its own row
-            {letter === 'E' ? '.' : ', including partners that Eurostat doesn’t name.'}
+            {letter === 'E'
+              ? 'The rest is every member state without its own row.'
+              : 'The rest is every partner without its own row, including partners that Eurostat doesn’t name.'}
           </li>
         )}
         {letter === 'D' && (
@@ -374,23 +409,20 @@ function SavePreset({
       onClose={onClose}
       title="Save as preset"
       description="A preset remembers this report and its settings. It always opens with the latest figures."
+      onSubmit={() => {
+        savePreset({
+          name: name.trim(),
+          report: report.id,
+          choice,
+          text: settingsText(report, choice),
+        });
+        say('Preset saved.');
+        onClose();
+      }}
       actions={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button
-            look="primary"
-            disabled={!name.trim()}
-            onClick={() => {
-              savePreset({
-                name: name.trim(),
-                report: report.id,
-                choice,
-                text: `${choice.flow === 'import' ? 'Imports' : 'Exports'}, ${choice.measure === 'value_eur' ? '€ thousand' : 'tonnes'}`,
-              });
-              say('Preset saved.');
-              onClose();
-            }}
-          >
+          <Button look="primary" type="submit" disabled={!name.trim()}>
             Save preset
           </Button>
         </>
@@ -431,11 +463,12 @@ export default function Report({ id, settings }: { id: string; settings: Partial
 
 function ReportView({ report, choice }: { report: ReportDefinition; choice: Choice }) {
   const navigate = useNavigate();
-  const { preview, setPreview, say } = usePrototype();
+  const { preview, setPreview, visit, say } = usePrototype();
   const [loaded, setLoaded] = useState<{ key: string; rows: ReportRows }>();
   const [price, setPrice] = useState(false);
   const [saving, setSaving] = useState(false);
   const { flow, measure } = choice;
+  const { letter } = report;
   const key = `${flow}-${measure}`;
 
   useEffect(() => {
@@ -447,6 +480,13 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
       current = false;
     };
   }, [flow, measure, key]);
+
+  const text = `${report.title}: ${settingsText(report, choice)}`;
+  useEffect(() => {
+    visit({ report: report.id, choice, text });
+    // The text has every setting, and the choice is a new object on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
 
   const rows = loaded?.key === key ? loaded.rows : undefined;
   const blocks = useMemo(
@@ -574,7 +614,14 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           </Button>
           <Button
             onClick={() => {
-              void navigate({ to: '/explorer' });
+              const blocks =
+                letter === 'G' ? divisions.map(({ id }) => id) : Object.keys(rows?.A ?? {});
+              void navigate({
+                to: '/explorer',
+                search: toSearch(queryOf(report, choice, blocks)),
+              });
+              if (report.inputs.includes('partners') && choice.partners !== 'all')
+                say('Data explorer shows all partners, inside and outside the EU.');
             }}
           >
             <Table2 aria-hidden /> Open in Data explorer

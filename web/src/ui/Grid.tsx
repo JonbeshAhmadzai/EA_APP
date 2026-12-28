@@ -40,6 +40,13 @@ const theme = themeQuartz.withParams({
   borderRadius: 3,
 });
 
+/** Set by us, for confidential trade. Eurostat publishes no flags for this dataset. */
+const FLAGS: Record<string, string> = {
+  hidden_product: 'Product hidden',
+  hidden_partner: 'Partner hidden',
+  'hidden_product,hidden_partner': 'Both hidden',
+};
+
 const columns: ColDef<ExplorerRow>[] = [
   {
     field: 'period',
@@ -58,11 +65,17 @@ const columns: ColDef<ExplorerRow>[] = [
   {
     field: 'value_eur',
     headerName: '€ thousand',
+    minWidth: 150,
     type: 'rightAligned',
     filter: 'agNumberColumnFilter',
     valueFormatter: ({ value }) => formatAmount(value as number | null, 'value_eur'),
   },
-  { field: 'flags', headerName: 'Flags', valueFormatter: ({ value }) => String(value ?? '') },
+  {
+    field: 'flags',
+    headerName: 'Flags',
+    minWidth: 125,
+    valueFormatter: ({ value }) => FLAGS[String(value)] ?? '',
+  },
 ];
 
 /** Long results: only the visible rows are drawn. */
@@ -73,7 +86,7 @@ export default function Grid({ rows }: { rows: ExplorerRow[] }) {
         theme={theme}
         rowData={rows}
         columnDefs={columns}
-        defaultColDef={{ flex: 1, minWidth: 110 }}
+        defaultColDef={{ flex: 1, minWidth: 105 }}
       />
     </div>
   );

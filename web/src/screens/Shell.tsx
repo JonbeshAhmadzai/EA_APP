@@ -161,7 +161,7 @@ export function Shell() {
             </Notice>
           </div>
         )}
-        <main id="main" className="min-w-0 flex-1">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <Outlet />
         </main>
       </div>

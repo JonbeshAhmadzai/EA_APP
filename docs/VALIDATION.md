@@ -634,7 +634,7 @@ All five findings are fixed:
 
 | # | Criterion | Result |
 |---|---|---|
-| 1 | A gallery page for every core component, in light and dark | **PASS**, 14 pages |
+| 1 | A gallery page for every core component, in light and dark | **PASS**, 15 pages |
 | 2 | Pictures of every screen in both themes, in `docs/handover/phase-9/` | **PASS**, 46 pictures: 15 screens and 8 states |
 | 3 | No serious or critical `axe` violations on any screen | **PASS**, also for every state and gallery page |
 
@@ -652,7 +652,11 @@ $ pnpm test:e2e
   ✓  extracting asks first, and says where the figures come from
   ✓  component gallery › every component is accessible, light
   ✓  component gallery › every component is accessible, dark
-  18 passed
+  ✓  results always say which query they answer, and presets keep theirs
+  ✓  every report shows the figures of its flow and measure, with its notes
+  ✓  no report cuts off a column on a computer screen
+  ✓  the keyboard keeps its place after dialogs and editing
+  22 passed
 ```
 The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renews the pictures.
 
@@ -662,6 +666,17 @@ The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renew
 
 **From the Phase 8 re-check:** findings 6 and 8 are fixed. Each of the three code changes that finding 8 describes now fails a
 test. Finding 7 is decided in `docs/DECISIONS.md`.
+
+**After the review** (`docs/reviews/phase-9.md`). The review recalculated 15,055 table values on the rendered pages: 0 different.
+All eight findings are fixed:
+- 1: Data explorer says which query its results answer, and presets keep their query.
+- 2: below 1440 px, the findings move below the table. A test checks every report at 1280 and 1440 px.
+- 3: the results grid has a gallery page.
+- 4: the focus returns to the button that opened a dialog or an edit.
+- 5: `build.test.ts` and `query.test.ts` check every report with invented rows. Nine deliberate breaks each fail a test.
+- 6: Home shows what was opened recently, report B can show 3 to 10 partners, and the settings move along between Data
+  explorer and the reports.
+- 7 and 8: the wording and the colour of 2025.
 
 ### Known limitations
 - Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.

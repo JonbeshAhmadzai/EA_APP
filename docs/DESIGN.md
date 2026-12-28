@@ -49,7 +49,8 @@ half a unit. Figures are right-aligned.
 
 ## Charts
 
-- **Periods** are one blue that gets stronger towards today: the full year, a year earlier, now.
+- **Periods** are one blue that gets stronger towards today: the full year, a year earlier, now. A period has the same colour in
+  every report.
 - **Partners** have fixed colours, in the order of the table: blue, orange, aqua, yellow, magenta, green, violet. An eighth
   is never added: the rest is grey.
 - Both sets were tested for colour blindness in both themes. Some light colours have little contrast with white, so a table with
@@ -61,7 +62,9 @@ half a unit. Figures are right-aligned.
 
 - Navigation on the left. The header always shows the latest month and the space used by the workspace.
 - A report: title and actions, one row of settings, where the figures come from, the blocks, the notes.
-- Each block has its table, its chart, and its key findings next to them. Selecting a sentence marks its cells.
+- Each block has its table, its chart, and its key findings next to them, or below them on screens narrower than 1440 px.
+  Selecting a sentence marks its cells.
+- Data explorer always says above the results which query they answer, and when the settings have changed since.
 - The settings are in the address, so a report can be shared as a link.
 - Made for screens of 1280 px and wider. Smaller screens scroll wide tables sideways.
 

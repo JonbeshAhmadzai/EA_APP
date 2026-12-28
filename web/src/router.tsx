@@ -6,7 +6,8 @@ import {
   Link,
 } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
-import type { Choice } from './prototype/reports';
+import { readSearch } from './prototype/query';
+import { TOP, type Choice } from './prototype/reports';
 import { AnalysisHome } from './screens/AnalysisHome';
 import { Codes } from './screens/Codes';
 import { DataStatus } from './screens/DataStatus';
@@ -52,6 +53,7 @@ export function readChoice(search: Record<string, unknown>): Partial<Choice> {
     product: code(search.product),
     partner: code(search.partner),
     heading: code(search.heading),
+    top: oneOf(code(search.top), TOP),
   };
   return Object.fromEntries(Object.entries(choice).filter(([, value]) => value !== undefined));
 }
@@ -59,7 +61,26 @@ export function readChoice(search: Record<string, unknown>): Partial<Choice> {
 const screen = <Path extends string>(path: Path, component: () => ReactNode) =>
   createRoute({ getParentRoute: () => root, path, component });
 
+// Loaded when needed: they bring the charts and the grid.
 const Report = lazy(() => import('./screens/Report'));
+const Explorer = lazy(() => import('./screens/Explorer'));
+
+const explorerRoute = createRoute({
+  getParentRoute: () => root,
+  path: '/explorer',
+  validateSearch: readSearch,
+  component: ExplorerScreen,
+});
+
+function ExplorerScreen() {
+  const search: unknown = explorerRoute.useSearch();
+  const query = readSearch(search as Record<string, unknown>);
+  return (
+    <Suspense>
+      <Explorer key={JSON.stringify(query)} search={query} />
+    </Suspense>
+  );
+}
 
 const reportRoute = createRoute({
   getParentRoute: () => root,
@@ -84,12 +105,7 @@ function ReportScreen() {
 
 const routes = root.addChildren([
   screen('/', Home),
-  // Loaded when needed: they bring the charts and the grid.
-  createRoute({
-    getParentRoute: () => root,
-    path: '/explorer',
-    component: lazyRouteComponent(() => import('./screens/Explorer'), 'Explorer'),
-  }),
+  explorerRoute,
   screen('/analysis', AnalysisHome),
   reportRoute,
   screen('/workspace', Workspace),

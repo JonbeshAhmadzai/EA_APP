@@ -2,10 +2,10 @@ import { Link } from '@tanstack/react-router';
 import { monthLabel } from '../analysis/labels';
 import { EXTRACTED, LATEST } from '../prototype/data';
 import { reports } from '../prototype/reports';
-import { usePrototype, type Preset } from '../prototype/store';
+import { usePrototype, type Recent } from '../prototype/store';
 
 export function Home() {
-  const { presets } = usePrototype();
+  const { presets, recent } = usePrototype();
   return (
     <div className="px-6 py-8">
       <h1 className="max-w-3xl text-2xl leading-tight">
@@ -51,7 +51,7 @@ export function Home() {
             <ul className="space-y-3">
               {presets.slice(0, 5).map((preset) => (
                 <li key={preset.id}>
-                  <PresetLink preset={preset} />
+                  <PresetLink preset={preset}>{preset.name}</PresetLink>
                   <p className="text-sm text-muted">{preset.text}</p>
                 </li>
               ))}
@@ -59,13 +59,26 @@ export function Home() {
           ) : (
             <p className="text-muted">Save a report or a query as a preset to find it here.</p>
           )}
+          {recent.length > 0 && (
+            <>
+              <h2 className="mt-7 mb-2 text-lg">Opened recently</h2>
+              <ul className="space-y-2">
+                {recent.map((one) => (
+                  <li key={one.text}>
+                    <PresetLink preset={one}>{one.text}</PresetLink>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-export function PresetLink({ preset }: { preset: Preset }) {
+/** Opens a report or a query with its own settings. */
+export function PresetLink({ preset, children }: { preset: Recent; children: string }) {
   const look = 'font-medium text-accent underline underline-offset-2 hover:text-accent-hover';
   return preset.report ? (
     <Link
@@ -74,11 +87,11 @@ export function PresetLink({ preset }: { preset: Preset }) {
       search={preset.choice ?? {}}
       className={look}
     >
-      {preset.name}
+      {children}
     </Link>
   ) : (
-    <Link to="/explorer" className={look}>
-      {preset.name}
+    <Link to="/explorer" search={preset.query ?? {}} className={look}>
+      {children}
     </Link>
   );
 }

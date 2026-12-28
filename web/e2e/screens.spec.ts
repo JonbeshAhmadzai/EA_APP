@@ -131,7 +131,7 @@ for (const theme of THEMES) {
 test('the prototype can be clicked through', async ({ page }) => {
   await start(page, 'light');
   await page.goto('/');
-  await page.getByRole('link', { name: /Who are the main partners/ }).click();
+  await page.getByRole('link', { name: /for each product group/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Division summary');
 
   // Another measure: other figures, and the address keeps it.
@@ -226,6 +226,112 @@ test('extracting asks first, and says where the figures come from', async ({ pag
   await expect(page.getByRole('button', { name: 'Extract from Eurostat' })).toBeEnabled();
 });
 
+test('results always say which query they answer, and presets keep theirs', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/explorer');
+  const results = page.getByRole('region', { name: 'Results' });
+  await expect(results.getByRole('heading')).toHaveText(
+    'EU27 imports from China, Türkiye, Switzerland, Norway: 76061193, 76061292, Jan 2024 to Sep 2026',
+  );
+  await page.getByLabel('Reporter').selectOption('DE');
+  await page.getByRole('radio', { name: 'Exports' }).check();
+  await expect(results.getByText('You changed the settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Show data' }).click();
+  await expect(results.getByRole('heading')).toContainText('Germany exports to');
+  await expect(results.getByRole('gridcell')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Save as preset' }).click();
+  await page.getByRole('link', { name: 'Presets' }).click();
+  await page.getByRole('link', { name: 'Query of 76061193, 76061292', exact: true }).click();
+  await expect(page.getByLabel('Reporter')).toHaveValue('DE');
+  await expect(page.getByRole('radio', { name: 'Exports' })).toBeChecked();
+
+  await page.getByRole('button', { name: 'Open as report' }).click();
+  await expect(page).toHaveURL(/cn8_breakdown\?.*reporter=DE/);
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(page.getByRole('link', { name: /^Germany exports to/ }).first()).toBeVisible();
+});
+
+test('every report shows the figures of its flow and measure, with its notes', async ({ page }) => {
+  await start(page, 'light');
+  for (const flow of ['import', 'export'])
+    for (const measure of ['qty_tonnes', 'value_eur']) {
+      const file = new URL(`../src/prototype/data/${flow}-${measure}.json`, import.meta.url);
+      const data = JSON.parse(readFileSync(file, 'utf8')) as { E: Record<string, number>[] };
+      const y = Number(data.E.at(-1)?.y) / (measure === 'value_eur' ? 1000 : 1);
+      await page.goto(`/analysis/supplier_destinations?flow=${flow}&measure=${measure}`);
+      await expect(page.getByRole('row', { name: /^EU27 total/ })).toContainText(
+        Math.round(y).toLocaleString('en-GB'),
+      );
+      await expect(page.locator('main footer')).toContainText('Eurostat Comext DS-045409');
+      await expect(page.getByText('Türkiye doesn’t report to Comext')).toBeVisible();
+    }
+});
+
+test('no report cuts off a column on a computer screen', async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, 'light');
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/explorer');
+    await expect(page.getByRole('gridcell').first()).toBeVisible();
+    const headers = await page
+      .locator('.ag-header-cell-text')
+      .evaluateAll((texts) =>
+        texts.filter((text) => text.scrollWidth > text.clientWidth).map((text) => text.textContent),
+      );
+    expect(headers, `explorer at ${String(width)} px`).toEqual([]);
+    for (const [name, path] of Object.entries(SCREENS)) {
+      if (!name.startsWith('report-')) continue;
+      for (const query of [
+        '',
+        '?measure=value_eur',
+        '?flow=export',
+        '?flow=export&measure=value_eur',
+      ]) {
+        await page.goto(path + query);
+        await ready(page);
+        await expect(page.getByRole('table').first()).toBeVisible();
+        const cut = await page.getByRole('table').evaluateAll((tables) =>
+          tables
+            .map((table) => table.parentElement)
+            .filter((box) => box && box.scrollWidth > box.clientWidth)
+            .map((box) => box?.getAttribute('aria-label')),
+        );
+        expect(cut, `${name}${query} at ${String(width)} px`).toEqual([]);
+      }
+    }
+  }
+});
+
+test('the keyboard keeps its place after dialogs and editing', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/analysis/country_focus');
+  const save = page.getByRole('button', { name: 'Save as preset' });
+  await save.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(save).toBeFocused();
+  const pencil = page.getByRole('button', { name: 'Edit sentence 2' });
+  await pencil.click();
+  await page.keyboard.press('Escape');
+  await expect(pencil).toBeFocused();
+  await pencil.click();
+  await page.getByLabel('Sentence', { exact: true }).fill('Mine.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(pencil).toBeFocused();
+  // Enter renames. After deleting, the button is gone.
+  await page.goto('/presets');
+  await page.getByRole('button', { name: /^Rename Example: extrusions/ }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('New name');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: 'New name' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete New name' }).click();
+  await page.getByRole('button', { name: 'Delete preset' }).click();
+  await expect(page.getByRole('link', { name: 'New name' })).toHaveCount(0);
+  await expect(page.locator('main')).toBeFocused();
+});
+
 const GALLERY = fileURLToPath(new URL('../gallery/', import.meta.url));
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -261,7 +367,7 @@ test.describe('component gallery', () => {
         stories: Record<string, unknown>;
       };
       const stories = Object.keys(meta.stories);
-      expect(stories.length).toBeGreaterThanOrEqual(14);
+      expect(stories.length).toBeGreaterThanOrEqual(15);
       for (const story of stories) {
         await page.goto(`http://localhost:4176/?story=${story}&theme=${theme}&mode=preview`);
         await expect(page.locator('h1, [role=dialog]').first()).toBeVisible();

@@ -119,7 +119,7 @@ they apply, it also shows notes on:
 - **SQL:** `partner_product_detail.sql`.
 
 ### D. CN8 breakdown with market share
-- **Question:** who supplies each detailed product, and with what share?
+- **Question:** who are the main partners for each detailed product, and what is their share?
 - **Inputs:** one heading (HS4), such as 7606 or 7607.
 - **Filters:** reporter, flow, partners, heading, `y` to `ytd_current`.
 - **Rows:** one block per CN8 code with trade in these periods, in the order of the codes. All `XX` codes of the

@@ -8,10 +8,22 @@ import {
   EXTRACTED,
   LATEST,
   loadExplorer,
+  partnerName,
   partners,
   products,
   type ExplorerRow,
 } from '../prototype/data';
+import {
+  breakdownOf,
+  describe,
+  EXAMPLE,
+  isValid,
+  sameQuery,
+  toQuery,
+  toSearch,
+  type Query,
+  type QuerySearch,
+} from '../prototype/query';
 import { usePrototype } from '../prototype/store';
 import { Chart } from '../report/Chart';
 import type { ChartSpec } from '../report/charts';
@@ -24,27 +36,7 @@ import { Page } from './Page';
 
 const Grid = lazy(() => import('../ui/Grid'));
 
-interface Query {
-  products: string[];
-  partners: string[];
-  reporter: string;
-  flow: 'import' | 'export';
-  from: string;
-  to: string;
-}
-const EXAMPLE: Query = {
-  products: ['76061193', '76061292'],
-  partners: ['CN', 'TR', 'CH', 'NO'],
-  reporter: 'EU27_2020',
-  flow: 'import',
-  from: '2024-01',
-  to: LATEST,
-};
 const FIRST = '2018-01';
-
-const same = (a: Query, b: Query) =>
-  JSON.stringify({ ...a, products: a.products.toSorted(), partners: a.partners.toSorted() }) ===
-  JSON.stringify({ ...b, products: b.products.toSorted(), partners: b.partners.toSorted() });
 
 const productOptions = products
   .filter(({ level }) => level === 'HS4' || level === 'CN8')
@@ -81,11 +73,12 @@ function lines(rows: ExplorerRow[], product: string, measure: Measure): ChartSpe
   };
 }
 
-export function Explorer(): ReactNode {
+/** `search` is the query in the address. */
+export default function Explorer({ search }: { search: QuerySearch }): ReactNode {
   const navigate = useNavigate();
-  const { preview, setPreview, savePreset, say } = usePrototype();
-  const [query, setQuery] = useState(EXAMPLE);
-  const [ran, setRan] = useState(EXAMPLE);
+  const { preview, setPreview, savePreset, visit, say } = usePrototype();
+  const [query, setQuery] = useState(() => toQuery(search));
+  const [ran, setRan] = useState(query);
   const [rows, setRows] = useState<ExplorerRow[]>();
   const [view, setView] = useState<'grid' | 'chart'>('grid');
   const [product, setProduct] = useState('76061292');
@@ -96,17 +89,16 @@ export function Explorer(): ReactNode {
   useEffect(() => {
     void loadExplorer().then(setRows);
   }, []);
+  useEffect(() => {
+    visit({ text: describe(ran), query: toSearch(ran) });
+  }, [ran, visit]);
   const spec = useMemo(() => lines(rows ?? [], product, measure), [rows, product, measure]);
 
   const change = (next: Partial<Query>) => {
     setQuery((old) => ({ ...old, ...next }));
   };
-  const valid =
-    query.products.length > 0 &&
-    query.partners.length > 0 &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(query.from) &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(query.to) &&
-    query.from <= query.to;
+  const valid = isValid(query);
+  const breakdown = breakdownOf(query);
   const outside = valid && query.from < FIRST;
 
   const results = () => {
@@ -138,7 +130,7 @@ export function Explorer(): ReactNode {
           more partners.
         </Empty>
       );
-    if (!same(ran, EXAMPLE))
+    if (!sameQuery(ran, EXAMPLE))
       return (
         <Empty
           title="The prototype has no figures for this query"
@@ -227,7 +219,8 @@ export function Explorer(): ReactNode {
             onClick={() => {
               savePreset({
                 name: `Query of ${query.products.join(', ')}`,
-                text: `${query.from} to ${query.to}`,
+                query: toSearch(query),
+                text: describe(query),
               });
               say('Query saved in Presets.');
             }}
@@ -236,8 +229,17 @@ export function Explorer(): ReactNode {
           </Button>
           <Button
             onClick={() => {
-              void navigate({ to: '/analysis/$report', params: { report: 'cn8_breakdown' } });
+              if (!breakdown) return;
+              void navigate({
+                to: '/analysis/$report',
+                params: { report: 'cn8_breakdown' },
+                search: breakdown,
+              });
+              if (query.partners.length)
+                say('The report shows the 10 largest partners, not only the ones you chose.');
             }}
+            disabled={!breakdown}
+            title={breakdown ? undefined : 'A report needs products of one heading, such as 7606'}
           >
             <FileChartColumn aria-hidden /> Open as report
           </Button>
@@ -270,6 +272,7 @@ export function Explorer(): ReactNode {
           />
           <Picker
             label="Partners"
+            placeholder="All partners"
             options={partnerOptions}
             selected={query.partners}
             onChange={(selected) => {
@@ -315,7 +318,7 @@ export function Explorer(): ReactNode {
           </div>
           {!valid && (
             <p className="text-sm text-danger" role="alert">
-              Choose at least one product and one partner, and write months like 2024-01.
+              Choose at least one product, and write months like 2024-01.
             </p>
           )}
           {outside && (
@@ -342,6 +345,14 @@ export function Explorer(): ReactNode {
           </div>
         </form>
         <section aria-label="Results" className="min-w-0">
+          <h2 className="mb-3 text-base">{describe(ran)}</h2>
+          {!sameQuery(query, ran) && (
+            <div className="mb-3">
+              <Notice tone="warn" title="You changed the settings">
+                These results are still for the query above. Select “Show data” to update them.
+              </Notice>
+            </div>
+          )}
           {results()}
         </section>
       </div>
@@ -379,7 +390,11 @@ export function Explorer(): ReactNode {
           <dt className="text-muted">Products</dt>
           <dd>{query.products.join(', ')}</dd>
           <dt className="text-muted">Partners</dt>
-          <dd>{query.partners.join(', ')}</dd>
+          <dd>{query.partners.map(partnerName).join(', ') || 'All partners'}</dd>
+          <dt className="text-muted">Reporter</dt>
+          <dd>{query.reporter === 'EU27_2020' ? 'EU27' : partnerName(query.reporter)}</dd>
+          <dt className="text-muted">Flow</dt>
+          <dd>{query.flow === 'import' ? 'Imports' : 'Exports'}</dd>
           <dt className="text-muted">Months</dt>
           <dd>
             {query.from} to {query.to}

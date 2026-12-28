@@ -6,7 +6,7 @@ export interface ReportDefinition {
   id: string;
   title: string;
   question: string;
-  inputs: ('partners' | 'product' | 'partner' | 'heading')[];
+  inputs: ('partners' | 'product' | 'partner' | 'heading' | 'top')[];
 }
 
 export const reports: ReportDefinition[] = [
@@ -22,7 +22,7 @@ export const reports: ReportDefinition[] = [
     id: 'monthly_trend',
     title: 'Monthly trend by partner',
     question: 'How did trade with the main partners develop from month to month?',
-    inputs: ['partners', 'product'],
+    inputs: ['partners', 'product', 'top'],
   },
   {
     letter: 'C',
@@ -35,7 +35,7 @@ export const reports: ReportDefinition[] = [
     letter: 'D',
     id: 'cn8_breakdown',
     title: 'CN8 breakdown with market share',
-    question: 'Who supplies each detailed product, and with what share?',
+    question: 'Who are the main partners for each detailed product, and what is their share?',
     inputs: ['partners', 'heading'],
   },
   {
@@ -69,7 +69,11 @@ export interface Choice {
   product: string;
   partner: string;
   heading: string;
+  /** How many partners report B shows. */
+  top: (typeof TOP)[number];
 }
+
+export const TOP = ['3', '4', '5', '6', '7', '8', '9', '10'] as const;
 
 /** The selection that the prototype has figures for. Flow and measure can both be changed. */
 export function example(letter: Letter): Choice {
@@ -81,13 +85,14 @@ export function example(letter: Letter): Choice {
     product: letter === 'C' ? '76042910' : 'extrusions',
     partner: letter === 'E' ? 'TR' : letter === 'G' ? 'NO' : 'CN',
     heading: '7606',
+    top: '5',
   };
 }
 
 /** Whether the prototype has figures for a choice. */
 export function hasFigures({ letter, inputs }: ReportDefinition, choice: Choice): boolean {
   const known = example(letter);
-  const used = (['partners', 'product', 'partner', 'heading'] as const).filter((key) =>
+  const used = (['partners', 'product', 'partner', 'heading', 'top'] as const).filter((key) =>
     inputs.includes(key),
   );
   return (

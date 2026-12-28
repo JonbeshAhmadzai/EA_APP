@@ -1,5 +1,5 @@
 import { Pencil, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Cell, Finding } from '../analysis/findings';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -16,6 +16,18 @@ interface Props {
 
 export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
   const [editing, setEditing] = useState<number>();
+  // After editing, the keyboard goes back to the pencil of that sentence.
+  const pencils = useRef<(HTMLButtonElement | null)[]>([]);
+  const back = useRef<number>(undefined);
+  useEffect(() => {
+    if (editing !== undefined || back.current === undefined) return;
+    pencils.current[back.current]?.focus();
+    back.current = undefined;
+  });
+  const stop = (index: number) => {
+    back.current = index;
+    setEditing(undefined);
+  };
   if (!findings.length) return null;
   return (
     <section aria-label="Key findings">
@@ -29,12 +41,15 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
               {editing === index ? (
                 <form
                   className="flex-1"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') stop(index);
+                  }}
                   onSubmit={(event) => {
                     event.preventDefault();
                     const value = new FormData(event.currentTarget).get('sentence');
                     const sentence = typeof value === 'string' ? value.trim() : '';
                     onEdit(index, sentence && sentence !== text ? sentence : undefined);
-                    setEditing(undefined);
+                    stop(index);
                   }}
                 >
                   <textarea
@@ -51,7 +66,7 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
                     </Button>
                     <Button
                       onClick={() => {
-                        setEditing(undefined);
+                        stop(index);
                       }}
                     >
                       Cancel
@@ -79,6 +94,9 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
                     <Button
                       look="quiet"
                       square
+                      ref={(element) => {
+                        pencils.current[index] = element;
+                      }}
                       aria-label={`Edit sentence ${String(index + 1)}`}
                       onClick={() => {
                         setEditing(index);
@@ -93,6 +111,7 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
                         aria-label={`Restore sentence ${String(index + 1)}`}
                         onClick={() => {
                           onEdit(index, undefined);
+                          pencils.current[index]?.focus();
                         }}
                       >
                         <RotateCcw aria-hidden className="size-3.5! text-muted" />

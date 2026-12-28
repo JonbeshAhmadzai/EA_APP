@@ -25,7 +25,7 @@ export function Presets() {
           columns={[
             {
               header: 'Name',
-              cell: (preset) => <PresetLink preset={preset} />,
+              cell: (preset) => <PresetLink preset={preset}>{preset.name}</PresetLink>,
             },
             {
               header: 'Opens',
@@ -99,6 +99,10 @@ export function Presets() {
         }}
         title="Rename preset"
         description="The settings stay the same."
+        onSubmit={() => {
+          if (renaming) renamePreset(renaming.id, renaming.name.trim());
+          setRenaming(undefined);
+        }}
         actions={
           <>
             <Button
@@ -108,14 +112,7 @@ export function Presets() {
             >
               Cancel
             </Button>
-            <Button
-              look="primary"
-              disabled={!renaming?.name.trim()}
-              onClick={() => {
-                if (renaming) renamePreset(renaming.id, renaming.name.trim());
-                setRenaming(undefined);
-              }}
-            >
+            <Button look="primary" type="submit" disabled={!renaming?.name.trim()}>
               Rename
             </Button>
           </>
