@@ -781,7 +781,7 @@ its own SQL: 0 different. All ten findings are handled:
 
 ### Known limitations
 - Some figures of the browser tests are invented (`docs/DECISIONS.md`). The queries are compared with real figures only.
-- An extract may no longer count as complete when Eurostat adds a product code (finding 13). Phase 11 looks at this.
+- An extract may no longer count as complete when Eurostat adds a product code (finding 13). Fixed in Phase 11.
 - Two tabs with the app use a lot of memory. On a computer with 8 GB, keep it open in one.
 - Only Chromium on Linux was tried. Edge, Windows and the work laptop come in Phase 12.
 - Nobody has tried a screen reader.

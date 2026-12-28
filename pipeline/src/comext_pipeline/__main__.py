@@ -138,6 +138,7 @@ def refresh(
     store: BatchStore,
     start: str | None,
     golden: Sequence[GoldenValue],
+    end: str | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Manifest:
     """Download the newest months again, check them and add them to the local base."""
@@ -150,9 +151,13 @@ def refresh(
     newest = latest_complete_month(client, settings.scope, since, now.date())
     months = settings.refresh.months
     first = start or first_month(settings.scope, old.data_as_of if old else None, newest, months)
-    print(f"Newest complete month: {newest}. Downloading from {first}", flush=True)
+    last = min(end or newest, newest)
+    print(f"Newest complete month: {newest}. Downloading {first} to {last}", flush=True)
+    if old and first > last:
+        print("There is nothing to download yet")
+        return old
     batch_ids = []
-    for begin, end in batches(first, newest, months):
+    for begin, end in batches(first, last, months):
         now = datetime.now(UTC)
         batch_id = f"{begin}_{end}_{now:%Y%m%dT%H%M%S%f}"
         queries = full_scope_queries(settings, reference, begin, end)
@@ -215,6 +220,7 @@ def main() -> None:
         "refresh", help="download the newest months again, and publish them"
     )
     again.add_argument("--start", type=month, help="first month, by default 13 months back")
+    again.add_argument("--end", type=month, help="last month, by default the newest complete one")
     arguments = parser.parse_args()
 
     settings = load_settings()
@@ -226,7 +232,9 @@ def main() -> None:
     if arguments.command == "refresh":
         try:
             with EurostatClient(settings.eurostat) as client:
-                manifest = refresh(client, settings, store, arguments.start, load_golden())
+                manifest = refresh(
+                    client, settings, store, arguments.start, load_golden(), arguments.end
+                )
         except (*FAILURES, RefreshError, ReferenceDataError, EurostatError) as error:
             sys.exit(str(error))
         print(manifest.summary())

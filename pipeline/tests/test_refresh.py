@@ -104,9 +104,9 @@ class Runner:
         self.pauses: list[float] = []
         self.golden: list[GoldenValue] = []
 
-    def __call__(self, start: str | None = None) -> Manifest:
+    def __call__(self, start: str | None = None, end: str | None = None) -> Manifest:
         return cli.refresh(
-            self.client, self.settings, self.store, start, self.golden, self.pauses.append
+            self.client, self.settings, self.store, start, self.golden, end, self.pauses.append
         )
 
     def euros(self, month: str) -> int:
@@ -254,6 +254,22 @@ def test_two_refreshes_in_the_same_second(run: Runner, monkeypatch: pytest.Monke
     monkeypatch.setattr(cli, "datetime", Clock)
     run("2025-11")
     assert run().files == run().files
+
+
+def test_a_backfill_goes_year_by_year(run: Runner, world: World) -> None:
+    before = run("2025-11")
+    world.corrected[("2025-11", "TR", "76042910")] = 1500
+    world.asked.clear()
+    after = run("2025-11", "2025-12")
+    assert set(world.asked) == {("2025-11", "2025-12")}
+    assert after.data_as_of == "2026-02"
+    assert [r.month for r in after.history[-1].revised] == ["2025-11"]
+    assert run.euros("2025-11") == TOTAL + 2 * 500
+    # The end of this year is not published yet, and next year hasn't begun.
+    assert run("2026-01", "2026-12").history[-1].last == "2026-02"
+    unchanged = verify(str(run.base))
+    assert run("2027-01", "2027-12") == unchanged
+    assert before.data_from == unchanged.data_from
 
 
 def test_history_has_a_limit(run: Runner) -> None:

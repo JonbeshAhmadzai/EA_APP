@@ -229,8 +229,10 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    the next one. After a missed refresh, it starts earlier, so that no month is left out.
 3. **The workflows also start with a tag** (`refresh-...`, `backfill-...`). The button on GitHub needs a login there, and only exists after a
    workflow is on `main`. A tag needs the same right to write to the repository.
-4. **`backfill.yml` calls `refresh.yml` with an earlier start,** so there is one way to download, check and publish. Never two at the
-   same time.
+4. **`backfill.yml` calls `refresh.yml` once for each year,** so there is one way to download, check and publish. Never two run at the
+   same time. All years in one job could take longer than GitHub's limit of 6 hours: Eurostat needed 53 minutes for 13 months on
+   2026-12-28, and 14 minutes for 12 months a few hours earlier. Each year is published when it is ready. If a division
+   changes, this doesn't work, because all years must change together. Then publish from a computer, as `docs/DATA_CONTRACT.md` says.
 5. **Raw files are kept in the GitHub release `raw-data`,** also when a check fails. Nothing is deleted there: a refresh adds about 25 MB, and
    releases have no limit for the total. This replaces the `raw/` folder of the brief.
 6. **The manifest remembers the last 36 refreshes** (`history`): which months were downloaded, and for each month how many rows

@@ -29,7 +29,8 @@ To start it by hand, use "Run workflow" on GitHub under Actions, or push a tag:
 ```bash
 git tag refresh-2027-01-20 && git push origin refresh-2027-01-20
 ```
-`backfill.yml` (tag `backfill-...`) downloads everything since 2018. Run it once a year, for older corrections. If a refresh fails, the
+`backfill.yml` (tag `backfill-2018-...`) downloads everything since 2018, one year after the other, in several hours. Run it once a year,
+for older corrections. If a refresh fails, the
 old figures stay online, and GitHub sends an email. "Re-run failed jobs" tries again.
 
 ## Development

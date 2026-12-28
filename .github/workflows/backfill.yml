@@ -1,22 +1,51 @@
 name: Backfill
 
-# Downloads every month again. Only by hand: it takes about two and a half hours.
+# Downloads every month again, for corrections that are older than 13 months. Only by hand. Each year is a
+# job of its own, one after the other, because all of them together can take longer than the 6 hours of one job.
+# If a year fails, "Re-run failed jobs" continues with it.
 on:
   workflow_dispatch:
     inputs:
-      start:
-        description: First month
-        default: 2018-01
+      first_year:
+        description: First year
+        default: '2018'
         required: true
+  # The tag starts with the first year: git tag backfill-2018-a && git push origin backfill-2018-a
   push:
-    tags: ['backfill-*']
+    tags: ['backfill-20[0-9][0-9]*']
 
 permissions: {}
 
 jobs:
+  years:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.years.outputs.list }}
+    steps:
+      - id: years
+        env:
+          FIRST: ${{ inputs.first_year || github.ref_name }}
+        run: |
+          first=${FIRST#backfill-}
+          first=${first:0:4}
+          last=$(date +%Y)
+          if [[ ! $first =~ ^20[0-9]{2}$ ]] || ((first < 2018 || first > last)); then
+            echo "::error::$FIRST has no year from 2018 to $last"
+            exit 1
+          fi
+          echo "list=[$(seq -s, "$first" "$last")]" >>"$GITHUB_OUTPUT"
+
   backfill:
+    needs: years
+    strategy:
+      matrix:
+        year: ${{ fromJSON(needs.years.outputs.list) }}
+      max-parallel: 1
+      fail-fast: false
     permissions:
       contents: write
     uses: ./.github/workflows/refresh.yml
     with:
-      start: ${{ inputs.start || '2018-01' }}
+      start: ${{ matrix.year }}-01
+      end: ${{ matrix.year }}-12

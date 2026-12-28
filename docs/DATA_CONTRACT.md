@@ -267,7 +267,7 @@ dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
   and last month (`data_from`, `data_as_of`). File names change with their content, so never guess them.
 - **A publish replaces whole months.** A month missing between the first and the last is refused.
 - **An older batch can't replace newer figures.** `months_extracted_at` says when each month was extracted.
-  To go back on purpose, remove `data/site` and publish every batch again.
+  Before publishing from a computer, get the live base first, as `refresh.yml` does. To go back on purpose, remove `data/site` and publish every batch again.
 - **The manifest is replaced last.** The deploy script keeps the files of the version that was live, for one
   more deploy: pages may still be open, and browsers may cache the manifest for 10 minutes.
 - **After changing a division, run `transform` for every batch, then publish all batches in one command.** The
