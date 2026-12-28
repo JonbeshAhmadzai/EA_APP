@@ -1,0 +1,176 @@
+# Data contract: Comext DS-045409
+
+What Eurostat really returns, checked on 2026-12-28. `{API}` is
+`https://ec.europa.eu/eurostat/api/comext/dissemination`. Settings live in `config/settings.yaml`.
+
+## 1. Structure
+
+Source: `{API}/sdmx/2.1/datastructure/ESTAT/DS-045409?references=none` (DSD version 7.0)
+
+| Position | Dimension | Code list | Values we use |
+|---|---|---|---|
+| 1 | `freq` | CXT_FREQ | `M` |
+| 2 | `reporter` | CXT_FREE_ISO | `EU27_2020` and the 27 member states. Greece is `GR` |
+| 3 | `partner` | CXT_FREE_ISO | All |
+| 4 | `product` | CXT_NC | Prefixes 76, 8708, 281820, 2606 |
+| 5 | `flow` | CXT_EU_FLUX | `1` import, `2` export |
+| 6 | `indicators` | CXT_INDICATORS | See section 5 |
+| 7 | `TIME_PERIOD` | | `YYYY-MM` |
+
+The only measure is `OBS_VALUE`. **There are no attributes, so there are no flags** (section 6).
+
+Code lists: `{API}/sdmx/2.1/codelist/ESTAT/{code list}`. A code list also holds codes this dataset
+rejects. The codes really allowed are in the constraint:
+`{API}/sdmx/2.1/contentconstraint/ESTAT/DS-045409`.
+
+## 2. Request and answer
+
+`{API}/sdmx/2.1/data/DS-045409/M.EU27_2020.TR.7604.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-03`
+
+```
+DATAFLOW,LAST UPDATE,freq,reporter,partner,product,flow,indicators,TIME_PERIOD,OBS_VALUE
+ESTAT:DS-045409(1.0),16/12/26 11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025-01,78149322
+```
+
+- Several codes in one dimension are joined with `+`. An empty dimension means all codes.
+- A valid request without data returns the header only, with HTTP 200.
+- An unknown code, or a period outside the constraint, returns HTTP 400 and
+  `INVALID_QUERY_DIMENSION_VALUE`, naming the code.
+
+## 3. Partners
+
+- **Extra-EU is `EXT_EU27_2020` and Intra-EU is `INT_EU27_2020`.** `EU27_2020_EXTRA` and
+  `EU27_2020_INTRA` are in the code list, but the dataset rejects them.
+- **Nine partner codes are totals, not partners:** `WORLD`, `EXT_EU27_2020`, `INT_EU27_2020`,
+  `EXT_EU`, `INT_EU`, `EXT_EA`, `INT_EA`, `EXT_EA21` and `INT_EA21`. An all-partner request returns
+  them next to the countries, so leave all nine out of any sum. They are listed in
+  `config/settings.yaml` as `aggregate_partners`.
+- A member state returns each total it has trade for, up to all nine. `EU27_2020` returns only `EXT_EU27_2020` and `INT_EU27_2020`, so its
+  world total is the sum of those two.
+- Intra-EU also contains `QR`, `QV` and `QY` (trade with no named EU partner). `QP`, `QS`, `QW` and
+  `QZ` are among the Extra-EU equivalents.
+
+Example: `{API}/sdmx/2.1/data/DS-045409/M.DE+EU27_2020..7604.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`.
+Germany's individual partners sum to 234,142,161, equal to its `WORLD`. Adding all rows, totals
+included, would give 1,404,852,966.
+
+Check: EU27 imports of chapter 76 at CN8 level, 2024, value. Request:
+`M.EU27_2020..{all 8-character codes starting 76}.1.` for 2024-01 to 2024-12.
+
+| | Sum of partners | Eurostat aggregate |
+|---|---|---|
+| Intra-EU (27 members, QR, QV, QY) | 57,098,475,812 | 57,098,475,812 |
+| Extra-EU (all others) | 29,615,831,809 | 29,615,831,809 |
+
+**Individual countries.** All 27 member states are separate reporters, and each partner country is a
+separate row. Check: 7604, 2025-03, value, the 27 reporters against `EU27_2020`, from
+`{API}/sdmx/2.1/data/DS-045409/M.{the 28 reporters}..7604.1+2.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`
+(reporters joined with `+`, as in `config/settings.yaml`):
+
+| Flow | Partner | Sum of 27 countries | EU27_2020 |
+|---|---|---|---|
+| Import | Extra-EU | 174,312,775 | 174,312,775 |
+| Import | Intra-EU | 687,197,723 | 687,197,723 |
+| Export | Extra-EU | 182,448,708 | 182,448,708 |
+| Export | Intra-EU | 784,502,113 | 784,502,113 |
+
+## 4. Products
+
+Allowed 8-character codes, from the constraint:
+
+| Scope | CN8 | Residual (`XX`) |
+|---|---|---|
+| 76 | 113 | 55 |
+| 8708 | 77 | 19 |
+| 281820 | 1 | 1 |
+| 2606 | 1 | 2 |
+
+HS2, HS4 and HS6 totals are published as 2-, 4- and 6-character codes. The constraint covers all
+years since 1988, so it includes discontinued codes. Phase 3 finds which are used since 2018.
+
+**Residual codes must be kept.** `760120XX` means "Trade of subheading 760120, not elsewhere
+specified": trade published without its exact CN8 code. `7601XXXX` does the same for a heading and
+`76XXXXXX` for the chapter.
+
+- They were 1,918,388,101 of 86,714,307,621 EUR, or 2.2%, of the 2024 imports in section 3. Of
+  that, `76XXXXXX` was 1,799,992,743 EUR, which belongs to no HS4 heading.
+- Germany, imports, 2025-03, value: the CN8 codes of 7601 sum to 503,555,756. Adding `760120XX`
+  (4,992,926) gives 508,548,682, exactly the published 7601. 7604 and 7606 match without residuals.
+- For the same month, the 16 headings plus `76XX` sum to 1,784,902,729, exactly the published 76.
+
+Requests for the two Germany checks, both ending in
+`?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`:
+`{API}/sdmx/2.1/data/DS-045409/M.DE..{7601, 7604, 7606 and their 8-character codes}.1.` and
+`{API}/sdmx/2.1/data/DS-045409/M.DE..76+7601+7602+7603+7604+7605+7606+7607+7608+7609+7610+7611+7612+7613+7614+7615+7616+76XX.1.`
+
+## 5. Indicators and units
+
+| App column | Comext code | Conversion |
+|---|---|---|
+| `value_eur` | `VALUE_IN_EUROS` | None |
+| `qty_tonnes` | `QUANTITY_IN_100KG` | Divide by 10 |
+| `supp_qty` | `SUPPLEMENTARY_QUANTITY` | None. Unit depends on the CN8 code |
+
+These are the only three allowed. Supplementary quantity exists for some CN8 codes only, and was
+absent at HS4 level for 7601, 7604 and 7606.
+
+## 6. Flags and confidentiality
+
+**DS-045409 publishes no flags.** Confidential, provisional or missing data is never marked, so the
+"c" marker in section 6.4 of the brief can't be shown. What we can see instead:
+
+- **Hidden product:** the trade is under a residual `XX` code.
+- **Hidden partner:** the trade is under `QX`, `QY` or `QZ`, "countries and territories not
+  specified for commercial or military reasons".
+- **No row** means no published trade. It must stay empty, not become 0. Eurostat does publish real
+  zeros: 1,493 of the 87,225 rows in the section 3 request.
+
+## 7. Latest month
+
+Member states report trade with non-EU countries earlier than trade with each other. For
+`M.EU27_2020..7604.1.VALUE_IN_EUROS` from 2026-07, last updated 2026-12-16:
+
+| Month | `EXT_EU27_2020` | `INT_EU27_2020` |
+|---|---|---|
+| 2026-08 | 173,814,300 | 540,615,745 |
+| 2026-09 | 191,306,305 | 752,374,081 |
+| 2026-10 | 177,792,467 | none |
+
+The latest **complete** month is therefore 2026-09. The app uses it everywhere, and ignores the
+partial 2026-10. **It is judged on `EU27_2020` only.** Some member states report earlier: CZ, EE, ES,
+GR, IE, LT, LV and PT already have Intra-EU data for 2026-10, so a rule per country would give
+different months.
+The constraint lists periods up to 2026-12, so it can't be used to find the latest month.
+
+## 8. Limits and queued jobs
+
+Source: Eurostat's
+[asynchronous API guide](https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-detailed-guidelines/asynchronous-api),
+confirmed with real requests. Cost in cells = positions selected per dimension, multiplied. All
+partners count as 278.
+
+| Cost | Answer |
+|---|---|
+| Up to 500,000 | The data, directly |
+| Up to 5,000,000 | HTTP 200 with an XML job number, or the data if Eurostat has it cached |
+| More | HTTP 413, `EXTRACTION_TOO_BIG` |
+
+Example of a refusal:
+`{API}/sdmx/2.1/data/DS-045409/M.EU27_2020....VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-12`
+(estimated 247,544,544 rows). A refusal isn't guaranteed: the Phase 2 reviewer had a 94 million cell
+request queued, and it was still not ready after 900 seconds. The client always splits first.
+
+A queued job is followed at `{API}/1.0/async/status/{id}` (we saw `SUBMITTED`, then
+`AVAILABLE`; the client also accepts `PROCESSING`) and downloaded from `{API}/1.0/async/data/{id}`.
+
+Time limit for a queued request: 900 seconds. The section 3 request (1.7 million cells, 87,225 rows,
+8.5 MB) was ready after about 30 seconds.
+
+One reporter, flow and year at 8-character level, all partners and indicators, costs about 2.7
+million cells: one queued job. The full backfill is 28 reporters x 2 flows x 9 years, or 504 jobs.
+
+## 9. Bulk files
+
+Used only to check the client: `https://ec.europa.eu/eurostat/api/dissemination/files?file=comext/COMEXT_DATA/PRODUCTS/full_v2_{YYYYMM}.7z`
+(about 47 MB, 420 MB unpacked). Values have decimals and quantities are in kg (`QUANTITY_KG`).
+Summed by reporter, partner, flow and heading, they match the API.

@@ -1,0 +1,27 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+      user-agent:
+      - comext-aluminium-app/0.1
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/M.MT.AQ.2606.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-01
+  response:
+    body:
+      string: "DATAFLOW,LAST UPDATE,freq,reporter,partner,product,flow,indicators,TIME_PERIOD,OBS_VALUE\r\n"
+    headers:
+      content-type:
+      - application/vnd.sdmx.data+csv;version=1.0.0
+    http_version: HTTP/1.1
+    status:
+      code: 200
+      message: OK
+version: 1

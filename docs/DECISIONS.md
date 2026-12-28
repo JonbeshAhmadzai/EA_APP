@@ -58,3 +58,28 @@
 9. **Every write to the workspace is followed by `CHECKPOINT`.** The Phase 1 reviewer found that
    without it, committed rows were lost after a browser restart, with no error. This applies to
    presets, notes, pulls and settings in Phase 10, and needs a restart test for each.
+
+## Phase 2
+
+Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
+
+1. **All codes are kept exactly as Eurostat publishes them** (Jonbesh, 2026-12-28). Nothing is
+   renamed, merged or dropped, including the residual `XX` product codes, which held 2.2% of EU27
+   aluminium import value in 2024, and the `Q` partner codes. They appear with Eurostat's own names.
+   Divisions are an extra column next to the code. The chapter-level code
+   `76XXXXXX` gets its own division, "Aluminium, not specified" (Jonbesh,
+   2026-12-28, for Phase 3).
+2. **No confidentiality marker.** This dataset has no flags, so the "c" of section 6.4 can't be
+   shown. Following item 1, residual products and partners appear under Eurostat's own "not
+   specified" names, with a footer note.
+3. **One latest month for the whole app** (Jonbesh, 2026-12-28). Extra-EU data arrives a month
+   before Intra-EU data. Every report, country and flow uses the same latest month: the newest one
+   with both Extra-EU and Intra-EU data for `EU27_2020`, 2026-09 at the time of writing. There is no switch to the
+   newer Extra-EU month. Phase 6 writes this month to the manifest, and newer partial months are not
+   published.
+4. **Aggregates are `EXT_EU27_2020` and `INT_EU27_2020`.**
+5. **The API is enough for the backfill,** at about 504 queued jobs. Bulk files are not needed.
+6. **Golden values are postponed to Phase 7** (2026-12-28). Asked for them, Jonbesh said to continue.
+   The client was checked against Eurostat's bulk files instead (`docs/VALIDATION.md`). The file
+   `reference/golden_values.csv` stays empty and its live test keeps failing until Jonbesh supplies
+   at least 10 values. They are due when he compares the sample reports with his workbooks.

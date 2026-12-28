@@ -3,7 +3,12 @@ name = "comext-pipeline"
 version = "0.1.0"
 description = "Eurostat Comext aluminium trade pipeline"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "polars>=2.2.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+]
 
 [dependency-groups]
 dev = [
@@ -11,8 +16,11 @@ dev = [
     "mypy>=1.18",
     "openpyxl>=3.1.5",
     "pillow>=13.0.0",
+    "pyarrow>=27.0.0",
     "pytest>=8.4",
+    "pytest-recording>=0.15.0",
     "ruff>=0.14",
+    "types-pyyaml>=6.0.12.20261226",
 ]
 
 [build-system]
