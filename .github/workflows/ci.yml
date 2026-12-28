@@ -30,7 +30,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # installing the browser sometimes takes 10 minutes
     defaults:
       run:
         working-directory: web
