@@ -18,6 +18,9 @@ export { expect };
 export const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const REPO = here('../..');
 export const SITE = here('../test-data/site');
+/** The app: the build on this computer, or the real site with APP_URL=https://… */
+export const APP = process.env.APP_URL ?? 'http://localhost:4173';
+const HOST = new URL(APP).host;
 const BASE = 'https://jonbeshahmadzai.github.io/EA_APP/base/v1/';
 export const EUROSTAT = 'https://ec.europa.eu/**';
 export const THEMES = ['light', 'dark'] as const;
@@ -30,6 +33,8 @@ export interface Outside {
   down: boolean;
   /** Files of the shared base that were asked for. */
   files: string[];
+  /** What the security rules of render.yaml refused. */
+  refused: string[];
 }
 
 /** Answers for the shared base from the test figures. No test reaches another server, except `@live` ones. */
@@ -37,14 +42,17 @@ export async function prepare(
   context: BrowserContext,
   { onboarded = true, live = false } = {},
 ): Promise<Outside> {
-  const outside: Outside = { hosts: new Set(), down: false, files: [] };
+  const outside: Outside = { hosts: new Set(), down: false, files: [], refused: [] };
+  context.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) outside.refused.push(message.text());
+  });
   context.on('request', (request) => {
     const { host, protocol } = new URL(request.url());
-    if (protocol.startsWith('http') && !host.startsWith('localhost')) outside.hosts.add(host);
+    if (protocol.startsWith('http') && host !== HOST) outside.hosts.add(host);
   });
   if (!live)
     await context.route(
-      ({ hostname }) => hostname !== 'localhost',
+      ({ host, hostname }) => host !== HOST && hostname !== 'localhost',
       (route) => route.abort(),
     );
   await context.route(`${BASE}**`, (route) => {
@@ -68,7 +76,9 @@ export const test = base.extend<{ outside: Outside; onboarded: boolean; live: bo
   live: [false, { option: true }],
   outside: [
     async ({ context, onboarded, live }, use) => {
-      await use(await prepare(context, { onboarded, live }));
+      const outside = await prepare(context, { onboarded, live });
+      await use(outside);
+      expect(outside.refused).toEqual([]);
     },
     { auto: true },
   ],

@@ -247,3 +247,18 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 10. **`geo` has the first and last month in which a partner had trade.** Countries without any come last in the lists of the app.
 11. **An extract stays complete when Eurostat adds a product code later.** The app leaves out codes whose first trade is after
     the date of the extract.
+
+## Phase 12
+
+1. **The security headers are in `render.yaml` only.** The preview server reads them from there, so the browser tests run under the same
+   rules as the real site. They fail when the rules refuse something on a page. In the database worker and the service worker, a
+   refusal gives no message: there, the tests notice that figures or the offline mode are missing.
+2. **`'unsafe-inline'` is allowed for styles, not for scripts.** The table and chart libraries write styles into the page.
+   `'wasm-unsafe-eval'` is needed for DuckDB.
+3. **The check of R2's CORS policy doesn't apply.** The figures are on GitHub Pages, which lets every site read them. They are public
+   figures from Eurostat (Phase 1, decision 7). Instead, the app's own rules say which addresses it may talk to.
+4. **No proxy.** Eurostat answers the browser directly (Phase 1).
+5. **No access gate.** Render's free static sites have none. Whoever has the address can open the app, but nobody can see another person's
+   presets, notes or extracts, because they never leave the browser.
+6. **Render publishes `main` only after GitHub's checks have passed** (`autoDeployTrigger`).
+7. **The browser tests can run against the real site** with `APP_URL`. The figures still come from the test files, so that they can be compared.

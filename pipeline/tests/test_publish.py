@@ -597,6 +597,39 @@ def test_deploy_repairs_a_damaged_live_base(site: Site, remote: Remote, damage: 
     assert remote.files() == online(manifest)
 
 
+def test_deploy_never_replaces_newer_figures(
+    site: Site, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site.batch("b1", [NOVEMBER, DECEMBER])
+    site.publish("b1")
+    old = site.base.parents[2] / "old"
+    shutil.copytree(site.base, old)
+    site.batch("b2", [DECEMBER, JANUARY], value=7)
+    live = site.publish("b2")
+    assert remote.deploy().returncode == 0
+
+    # Somebody publishes from a computer that has neither the new month nor the corrections.
+    shutil.rmtree(site.base)
+    shutil.copytree(old, site.base)
+    result = remote.deploy()
+    assert result.returncode != 0
+    assert "newer figures for 2 months, such as 2024-12" in result.stderr
+    shown = remote.git("-C", str(remote.folder), "show", f"gh-pages:{BASE}/manifest.json")
+    assert Manifest.model_validate_json(shown) == live
+    # Also when a file of the live base is damaged, and only with exactly this option.
+    work = remote.site.store.root / "first"
+    remote.git(
+        "-C", str(work), "pull", "-q", "--rebase", "-X", "theirs", str(remote.folder), "gh-pages"
+    )
+    (work / BASE / live.facts[0].path).unlink()
+    remote.git("-C", str(work), "commit", "-qam", "damaged")
+    remote.git("-C", str(work), "push", "-qf", str(remote.folder), "gh-pages")
+    monkeypatch.setenv("ALLOW_OLDER", "0")
+    assert "newer figures for 2 months" in remote.deploy().stderr
+    monkeypatch.setenv("ALLOW_OLDER", "1")
+    assert remote.deploy().returncode == 0
+
+
 def test_deploy_refuses_a_site_over_the_limit(
     site: Site, remote: Remote, monkeypatch: pytest.MonkeyPatch
 ) -> None:

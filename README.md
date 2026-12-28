@@ -22,6 +22,8 @@ pnpm -C web build && pnpm -C web build:gallery
 pnpm -C web test:e2e   # tests what the two builds made; needs about 2 GB of free memory
 ```
 
+`docs/RUNBOOK.md` says what to do when something fails, and how to release.
+
 ## Data
 
 `.github/workflows/refresh.yml` downloads the newest 13 months again on the 20th of each month, checks them, and publishes the shared base.

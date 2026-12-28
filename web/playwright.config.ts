@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://localhost:4173';
+import { APP as url } from './e2e/app';
 
-// Tests run against the production build, so run `pnpm build` first.
+// Tests run against the production build, so run `pnpm build` first. APP_URL=https://… tests the real site instead.
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/setup.ts',
@@ -25,9 +25,11 @@ export default defineConfig({
       use: devices['Desktop Chrome'],
     },
   ],
-  webServer: {
-    command: 'pnpm preview --port 4173 --strictPort',
-    url,
-    reuseExistingServer: false,
-  },
+  webServer: process.env.APP_URL
+    ? undefined
+    : {
+        command: 'pnpm preview --port 4173 --strictPort',
+        url,
+        reuseExistingServer: false,
+      },
 });
