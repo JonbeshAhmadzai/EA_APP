@@ -11,7 +11,14 @@ import polars as pl
 
 from comext_pipeline import __version__
 from comext_pipeline.eurostat import EurostatClient, Query
-from comext_pipeline.extract import Batch, BatchStore, Status, create_batch, run_batch
+from comext_pipeline.extract import (
+    Batch,
+    BatchStore,
+    ExtractError,
+    Status,
+    create_batch,
+    run_batch,
+)
 from comext_pipeline.publish import BASE, PublishError, publish, verify
 from comext_pipeline.quality import (
     FACT_TABLE,
@@ -166,7 +173,7 @@ def main() -> None:
                 print(publish(settings.storage, store, reference, arguments.batch_ids).summary())
             else:
                 print(verify(arguments.base or str(store.root / "site" / BASE)).summary())
-        except (QualityError, TransformError, PublishError) as error:
+        except (ExtractError, QualityError, TransformError, PublishError) as error:
             sys.exit(str(error))
         return
     with EurostatClient(settings.eurostat) as client:

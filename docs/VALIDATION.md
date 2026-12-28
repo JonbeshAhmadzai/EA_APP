@@ -480,6 +480,10 @@ $ uv run python -m comext_pipeline verify https://jonbeshahmadzai.github.io/EA_A
 ```
 A range request from another origin returns `206` with `access-control-allow-origin: *`.
 
+**After the review:** all seven findings are fixed (`docs/reviews/phase-6.md`). The base was published again
+because the manifest has a new field. All 39 data files are the same as before. 202 tests pass, and 19
+deliberate breaks from the review's list each fail a test.
+
 ### Known limitations
 - `golden_check` is `not run` until Phase 7.
 - The raw files exist only on Jonbesh's computer until Phase 11 (`docs/DECISIONS.md`, Phase 6).

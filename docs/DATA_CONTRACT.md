@@ -265,10 +265,16 @@ dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
 - **Always start from `manifest.json`.** It lists every file with its rows, bytes and SHA-256, and the first
   and last month (`data_from`, `data_as_of`). File names change with their content, so never guess them.
 - **A publish replaces whole months.** A month missing between the first and the last is refused.
-- **The manifest is replaced last.** Files of the previous version are kept for one more publish, for
-  pages that are still open.
+- **An older batch can't replace newer figures.** `months_extracted_at` says when each month was extracted.
+  To go back on purpose, remove `data/site` and publish every batch again.
+- **The manifest is replaced last.** The deploy script keeps the files of the version that was live, for one
+  more deploy: pages may still be open, and browsers may cache the manifest for 10 minutes.
+- **Changing a division means running `transform` and `publish` again for every batch.** The division is in
+  the facts and in `products`, and a base where they differ is refused.
+- **Filter on `year` as well as `period`.** Only `hs2` and `year` decide which files are read.
 - `golden_check` is `not run` until Phase 7 connects the golden values.
 - Files are sorted by reporter, code, partner, month and flow.
 - `hs2` and `year` come from the folder names, and DuckDB reads both as numbers. Pass
   `hive_types = {'hs2': VARCHAR}` to get `hs2` as text, like the other codes.
-- `verify [FOLDER or URL]` compares every file with the manifest.
+- `verify [FOLDER or URL]` compares every file with the manifest: checksum, size, rows, `hs2`, year, months and
+  divisions. It can't tell whether the dates of extraction or `golden_check` are right.

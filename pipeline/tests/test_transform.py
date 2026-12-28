@@ -373,20 +373,24 @@ class SmallBatch:
         return self.root / "facts/b.parquet"
 
     def write(self, end: str = "2025-03", status: Status = Status.COMPLETE) -> None:
-        query = Query(
-            reporters=("DE",),
-            products=("76",),
-            flows=("1",),
-            indicators=(VALUE,),
-            start="2025-03",
-            end=end,
-        )
+        """Only the last chunk goes up to ``end``."""
+        queries = [
+            Query(
+                reporters=("DE",),
+                products=("76",),
+                flows=("1",),
+                indicators=(VALUE,),
+                start="2025-03",
+                end=last,
+            )
+            for last in ("2025-03", end)
+        ]
         batch = Batch(
             batch_id="b",
             dataset="DS-045409",
             created_at=datetime(2026, 12, 28, tzinfo=UTC),
             status=status,
-            chunks=[Chunk(query=query, route=Route.SYNC, status=status)],
+            chunks=[Chunk(query=q, route=Route.SYNC, status=status) for q in queries],
         )
         self.store.save(batch)
         path = self.store.raw_path(batch)
