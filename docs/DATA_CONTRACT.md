@@ -121,7 +121,8 @@ Member states report trade with non-EU countries earlier than trade with each ot
 | 2026-09 | 191,306,305 | 752,374,081 |
 | 2026-10 | 177,792,467 | none |
 
-The latest **complete** month is therefore 2026-09, and the latest **Extra-EU** month is 2026-10.
+The latest **complete** month is therefore 2026-09. The app uses it everywhere, and ignores the
+partial 2026-10.
 The constraint lists periods up to 2026-12, so it can't be used to find the latest month.
 
 ## 8. Limits and queued jobs

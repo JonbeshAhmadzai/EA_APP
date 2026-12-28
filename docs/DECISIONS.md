@@ -61,8 +61,7 @@
 
 ## Phase 2
 
-Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`). Items 2 and 3 need
-Jonbesh's approval at the Phase 2 checkpoint.
+Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 
 1. **All codes are kept exactly as Eurostat publishes them** (Jonbesh, 2026-12-28). Nothing is
    renamed, merged or dropped, including the residual `XX` product codes, which held 2.2% of EU27
@@ -70,9 +69,12 @@ Jonbesh's approval at the Phase 2 checkpoint.
    Divisions are an extra column next to the code. Still open, for Phase 3: which division the
    chapter-level code `76XXXXXX` is counted in.
 2. **No confidentiality marker.** This dataset has no flags, so the "c" of section 6.4 can't be
-   shown. Proposal: show the residual product and partner codes as "not specified", with a footer
-   note.
-3. **Two "latest months".** Extra-EU data arrives a month before Intra-EU data. Proposal: use the
-   latest complete month everywhere by default, and let Extra-EU reports switch to the newer one.
+   shown. Following item 1, residual products and partners appear under Eurostat's own "not
+   specified" names, with a footer note.
+3. **One latest month for the whole app** (Jonbesh, 2026-12-28). Extra-EU data arrives a month
+   before Intra-EU data. Every report, country and flow uses the same latest month: the newest one
+   with both Extra-EU and Intra-EU data, 2026-09 at the time of writing. There is no switch to the
+   newer Extra-EU month. Phase 6 writes this month to the manifest, and newer partial months are not
+   published.
 4. **Aggregates are `EXT_EU27_2020` and `INT_EU27_2020`.**
 5. **The API is enough for the backfill,** at about 504 queued jobs. Bulk files are not needed.
