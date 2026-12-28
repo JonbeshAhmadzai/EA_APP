@@ -626,7 +626,7 @@ All five findings are fixed:
 
 ---
 
-## Phase 9 — Design system and clickable prototype   Status: AWAITING REVIEW AND JONBESH'S APPROVAL
+## Phase 9 — Design system and clickable prototype   Status: REVIEW APPROVED, AWAITING JONBESH'S APPROVAL OF THE DESIGN
 
 **Goal:** show how the whole app will look and work, before it is connected to the data.
 
@@ -685,4 +685,4 @@ All eight findings are fixed:
 - Designed for computers, not phones.
 
 ### Date / commit SHA
-2026-12-28 / the commit that adds this section
+2026-12-28 / the reviewer approved `e76fa36`. The re-check's findings 9 to 13 are handled at the start of Phase 10.

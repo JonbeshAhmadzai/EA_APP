@@ -111,3 +111,78 @@ licences (MIT, ISC, Apache, OFL for the typeface). The reports and Data explorer
 The figures, charts and sentences are right everywhere I looked, and the design suits its users. Findings 1 to 3 must be fixed:
 an analyst could copy EU27 imports as German exports, a main column is out of sight at a supported width, and one gate
 criterion isn't met. All three are small. Findings 4 to 8 can be fixed at the same time.
+
+---
+
+# Re-check
+
+Commit: `e76fa36` (`phase-9-design-prototype`), changes since `514f54f`. Date: 2026-12-28. New clone, new
+`node_modules`, new venv. The review above is unchanged and applies to `514f54f`.
+
+`uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (290 passed, 3 live tests deselected), `format:check`,
+`lint`, `test` (39), `build`, `build:gallery`, `test:e2e` (22) and gitleaks pass. **CI is green** for this commit: `python`, `web`
+and `secret-scan`.
+
+| # | Gate criterion | Result |
+|---|---|---|
+| 1 | A gallery page for every core component | **PASS**, 15 pages, now with the results grid |
+| 2 | Pictures of every screen in both themes | **PASS**, 46 pictures |
+| 3 | No serious or critical `axe` violations | **PASS**, also on my own checks of the changed parts: the notice in Data explorer, "Opened recently", and three screens at 1280 px |
+
+## The eight findings
+
+1. **Fixed.** A heading above the results names the query they answer. After a change in the form, a notice says that the results
+   are still for that query. Presets keep and show their query. The address is only partly done (finding 9).
+2. **Fixed.** I measured six reports, all but C, in tonnes and euros, every 10 px from 1280 to 1430 px and every pixel from 1430 to
+   1444 px. No table is cut off. The grid's headers fit too. The new place of the findings has a drawback (finding 10).
+3. **Fixed.** The results grid has a gallery page.
+4. **Fixed.** I opened all seven dialogs that I tried with the keyboard. The focus returns to the opener, or to the page if the opener is
+   gone. Enter confirms in the dialogs with a field, but not with an empty name. Saving, restoring and Escape return to the pencil.
+5. **Fixed.** The nine changes that passed last time now each fail a test.
+6. **Fixed.** Recent analyses, 3 to 10 partners in report B, and settings that move along both ways. Details are in findings 11 and 12.
+7. **Fixed.** All four texts.
+8. **Fixed.** 2025 has the same blue in reports A and E.
+
+**Figures again.** The same comparison as before on the 28 report pages: 15,055 table and share values and 2,360 chart figures,
+0 different. All 562 sentences still mark the right cells. No requests to other hosts.
+
+**Odd addresses.** I tried 17 for Data explorer and 7 for the reports, with unknown codes, wrong or reversed months, empty
+lists and wrong numbers. Nothing crashed, and none showed figures for another query than the heading or the settings said.
+
+**Do the tests notice broken code?** 19 changes, of which 15 are noticed. The other four are in finding 13.
+
+## New findings
+
+9. **Not blocking — `web/src/screens/Explorer.tsx:142,261,379`: "Show data" doesn't change the address.** Choose Germany, select "Show
+   data", and reload: the EU27 example is back. After opening a link for France and selecting "Back to the example", the address still says
+   France. Someone who copies the address then shares another query than the one on the screen. The reports do update theirs.
+10. **Not blocking — `web/src/screens/Report.tsx:330-332`: under 1440 px, selecting a sentence makes the page jump.** The findings are
+    below the chart, so the page scrolls up to the table and the sentence often leaves the screen. At 1280 × 720 px this
+    happened with 6 of 12 sentences in report A and 8 of 12 in report D. The table's header can be out of sight too. All marked cells
+    are visible. Findings between the table and the chart would be closer to the figures.
+11. **Not blocking — `web/src/screens/Report.tsx:76,487`: the text of the settings leaves out the number of partners.** The comment says
+    that the text has every setting. In report B, choose Top 8: "Opened recently" still opens Top 5, and a preset's text doesn't
+    mention it. The preset itself does keep it.
+12. **Not blocking — `web/src/prototype/query.ts:119`, `web/src/screens/Explorer.tsx:239`: "Open as report" widens the query without
+    saying everything.** Two CN8 codes become the whole heading, 15 blocks for the example, but the message only mentions partners. A
+    query for all partners opens as Extra-EU, without a message. The report's own settings are shown correctly.
+    Smaller: an unknown reporter in the address (`?reporter=ZZ`) shows "ZZ" in the heading and EU27 in the list, and a
+    query with a wrong month can be saved as a preset.
+13. **Not blocking — four gaps in the tests.** The code is right today. These changes pass the unit tests and the seven click-through
+    tests that I ran:
+    - the heading above the results describes the form instead of the results, which is finding 1 again
+    - "Open in Data explorer" sends no settings
+    - "Opened recently" forgets a report's settings
+    - choosing another number of partners in report B does nothing
+
+    The first one matters most for Phase 10.
+
+## Not verified
+- The live site, a screen reader, and browsers other than Chromium.
+- The colour blindness test.
+- All new pictures by eye. I looked at one of them, and at five of my own of the changed screens.
+- The owner's approval of the design, which is separate.
+
+## Final verdict: APPROVED
+The three blocking findings are fixed, and the fixes brought no wrong figures. Fix finding 9 and the first gap of finding 13
+in Phase 10 at the latest, when Data explorer gets real queries.
