@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from comext_pipeline.eurostat import EurostatClient, Query
@@ -43,6 +44,32 @@ class GoldenResult:
 def load_golden(path: Path = GOLDEN_PATH) -> list[GoldenValue]:
     with path.open(encoding="utf-8", newline="") as file:
         return [GoldenValue.model_validate(row) for row in csv.DictReader(file)]
+
+
+def check_golden_facts(
+    facts: pl.DataFrame, geo: pl.DataFrame, scope: ScopeSettings, golden: GoldenValue
+) -> GoldenResult:
+    """Look the value up in the fact table, after the transform. HS2 to HS6 codes are added up."""
+    if not golden.product.startswith(scope.product_prefixes):
+        raise ValueError(f"{golden.product} is not fully in scope, so it can't be added up")
+    areas = {code: area for area, code in scope.partner_aggregates.items()}
+    if golden.partner in areas:
+        members = geo.filter(pl.col("trade_area") == areas[golden.partner])["code"].to_list()
+        partner = pl.col("partner").is_in(members)
+    elif golden.partner == "WORLD":
+        partner = pl.lit(True)
+    elif golden.partner in scope.aggregate_partners:
+        raise ValueError(f"The fact table can't add up {golden.partner}")
+    else:
+        partner = pl.col("partner") == golden.partner
+    values = facts.filter(
+        partner,
+        pl.col("product_cn8").str.starts_with(golden.product),
+        pl.col("reporter") == golden.reporter,
+        pl.col("flow") == scope.flows[golden.flow],
+        pl.col("period").dt.to_string("%Y-%m") == golden.period,
+    )[golden.indicator].drop_nulls()
+    return GoldenResult(golden, float(values.sum()) if len(values) else None)
 
 
 def check_golden(client: EurostatClient, scope: ScopeSettings, golden: GoldenValue) -> GoldenResult:

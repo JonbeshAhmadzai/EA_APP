@@ -3,7 +3,7 @@
 import argparse
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -11,8 +11,20 @@ import polars as pl
 from comext_pipeline import __version__
 from comext_pipeline.eurostat import EurostatClient, Query
 from comext_pipeline.extract import Batch, BatchStore, Status, create_batch, run_batch
+from comext_pipeline.quality import (
+    FACT_TABLE,
+    RAW_TABLE,
+    QualityError,
+    check_members,
+    check_partners,
+    check_products,
+    require_complete,
+    require_match,
+    validate,
+)
 from comext_pipeline.reference import fetch_reference, write_reference
 from comext_pipeline.settings import Settings, load_settings
+from comext_pipeline.transform import TransformError, to_facts
 from comext_pipeline.units import INDICATORS
 
 DATA = Path("data")
@@ -53,6 +65,38 @@ def full_scope_queries(settings: Settings, reference: Path, start: str, end: str
     ]
 
 
+def build_facts(settings: Settings, store: BatchStore, reference: Path, batch_id: str) -> Path:
+    """Transform a complete batch, and write its facts only if every check passes."""
+    batch = store.load(batch_id)
+    if batch.status != Status.COMPLETE:
+        raise TransformError(f"Batch {batch_id} is {batch.status}. Finish it with: resume")
+    raw = pl.read_parquet(store.raw_path(batch))
+    products = pl.read_parquet(reference / "products.parquet")
+    geo = pl.read_parquet(reference / "geo.parquet")
+    validate(RAW_TABLE, raw, "raw")
+    facts = to_facts(raw, products, geo)
+    validate(FACT_TABLE, facts, "fact")
+    first = date.fromisoformat(min(chunk.query.start for chunk in batch.chunks) + "-01")
+    last = date.fromisoformat(max(chunk.query.end for chunk in batch.chunks) + "-01")
+    months = pl.date_range(first, last, "1mo", eager=True).to_list()
+    require_complete(facts, geo, months, settings.scope.product_prefixes)
+    checks = [
+        check_products(raw, facts, products),
+        check_partners(raw, facts, geo, settings.scope.partner_aggregates),
+        check_members(facts),
+    ]
+    require_match(checks)
+    for check in checks:
+        print(f"{check['check'][0]}: {check.height} totals match")
+    path = store.root / "facts" / f"{batch_id}.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    facts.write_parquet(temporary)
+    temporary.replace(path)
+    print(f"{path}: {facts.height} rows")
+    return path
+
+
 def report(store: BatchStore, batch: Batch) -> int:
     """Print the outcome, and return the exit code."""
     done = sum(chunk.status == Status.COMPLETE for chunk in batch.chunks)
@@ -77,6 +121,8 @@ def main() -> None:
     extract.add_argument("end", type=month)
     resume = commands.add_parser("resume", help="continue an unfinished batch")
     resume.add_argument("batch_id")
+    transform = commands.add_parser("transform", help="turn a complete batch into checked facts")
+    transform.add_argument("batch_id")
     arguments = parser.parse_args()
 
     settings = load_settings()
@@ -84,6 +130,12 @@ def main() -> None:
     reference = arguments.data / "reference"
     if arguments.command == "reference":
         refresh_reference(settings, reference)
+        return
+    if arguments.command == "transform":
+        try:
+            build_facts(settings, store, reference, arguments.batch_id)
+        except (QualityError, TransformError) as error:
+            sys.exit(str(error))
         return
     with EurostatClient(settings.eurostat) as client:
         if arguments.command == "extract":

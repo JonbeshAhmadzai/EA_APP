@@ -209,3 +209,42 @@ million cells: one queued job. The full backfill is 28 reporters x 2 flows x 9 y
 Used only to check the client: `https://ec.europa.eu/eurostat/api/dissemination/files?file=comext/COMEXT_DATA/PRODUCTS/full_v2_{YYYYMM}.7z`
 (about 47 MB, 420 MB unpacked). Values have decimals and quantities are in kg (`QUANTITY_KG`).
 Summed by reporter, partner, flow and heading, they match the API.
+
+## 10. Fact table
+
+`python -m comext_pipeline transform BATCH_ID` turns a complete batch into
+`data/facts/{batch_id}.parquet`. One row per month, reporter, partner, 8-character code and flow.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `period` | DATE | First day of the month |
+| `reporter`, `partner`, `product_cn8`, `flow` | VARCHAR | Eurostat's codes, unchanged. Flow `1` is import, `2` export |
+| `hs6`, `hs4`, `hs2` | VARCHAR | First 6, 4 and 2 characters of `product_cn8` |
+| `division` | VARCHAR | From `config/product_groups.yaml` |
+| `value_eur` | BIGINT | EUR |
+| `qty_tonnes` | DOUBLE | Tonnes |
+| `supp_qty` | DOUBLE | Supplementary unit of the code |
+| `flags` | VARCHAR | **Set by us, not by Eurostat:** `hidden_product` for `XX` codes, `hidden_partner` for `QX`, `QY` and `QZ`, both separated by a comma, or NULL |
+
+- **NULL means not published.** It is never replaced by 0. A 0 is a real, published 0.
+- **Partner totals and HS2 to HS6 totals are left out,** so that no sum can count them twice. Get them
+  by adding up rows: Extra-EU and Intra-EU through `trade_area` in the geography table.
+- **`EU27_2020` and the member states are both in `reporter`.** Always pick one or the other.
+
+### Reconciliation
+Facts are written only if nothing is missing and they match the totals Eurostat publishes, for each month, partner and measure:
+
+1. **Products:** 8-character codes add up to every HS2, HS4 and HS6 total. This leaves out 26, 28, 2818
+   and 87, which are only partly in scope.
+2. **Partners:** partners add up to `EXT_EU27_2020` and `INT_EU27_2020`.
+3. **Members:** the 27 member states add up to `EU27_2020`.
+
+**Completeness:** the EU27 must have every month of the batch, with both flows, both trade areas, and EUR and
+tonnes for each of 76, 8708, 281820 and 2606. A slice missing everywhere, totals included, would otherwise
+leave nothing to compare. The partial latest month (section 7) therefore fails: end the batch at the
+latest complete month.
+
+**Tolerance: none in practice.** Eurostat's own figures match to the last unit, so the limits only absorb
+floating-point noise: 0.5 EUR, 0.001 tonnes, 0.5 supplementary units. A total missing on either side
+is a failure, even if the other side is 0. Residual codes must be included for the products to match.
+Supplementary quantity has no HS totals, so only checks 2 and 3 cover it.

@@ -111,3 +111,16 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 6. **Each batch has a lock file** (`fcntl`), so two processes can't download it together. This works on
    Linux and macOS, not on Windows. The two-request limit applies per process, so don't run two
    different batches at the same time.
+
+## Phase 5
+
+1. **The fact table leaves out Eurostat's nine partner totals and the HS2 to HS6 totals.** Leaving
+   them out makes double counting impossible. `WORLD`, `EXT_EU27_2020`, `INT_EU27_2020` and the HS totals of
+   products fully in scope can be added up from the rows that are kept. The euro-area totals, `EXT_EU` and
+   `INT_EU` can't, because the geography table has no such groups. All of them stay in the raw files. All country and 8-character codes are kept as published.
+2. **`flags` holds our own markers,** because this dataset has no flags. They only say what the code itself
+   shows: `hidden_product` and `hidden_partner`.
+3. **Reconciliation covers more than the brief asks:** all headings instead of three, plus partners and
+   member states. The tolerance is exact, because Eurostat's figures are.
+4. **Golden values after the transform:** the check exists and is tested with totals published by Eurostat.
+   The real golden values are still postponed to Phase 7.

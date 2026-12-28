@@ -321,3 +321,87 @@ estimate from a single timing.
 ### Date / commit SHA
 2026-12-28 / first reviewed at `8eda7d3`; approved at `c0dd77f`.
 Findings 6 and 7 of the re-review were fixed after the approval.
+
+---
+
+## Phase 5 — Transform, quality and reconciliation   Status: criteria 1–4 met (builder and reviewer); criterion 5 postponed to Phase 7
+
+**Goal:** turn raw data into the fact table, and prove that nothing was lost, doubled or invented.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Table checks pass on every cassette, and a corrupted table fails readably | **PASS** |
+| 2 | CN8 adds up to the published HS4 for 7604, 7606 and 8708, hidden lines explaining any gap | **PASS**, exactly |
+| 3 | Unit conversion tested with known values | **PASS** |
+| 4 | Missing values stay NULL, never 0 | **PASS**. Flags are our own: Eurostat publishes none |
+| 5 | Golden values match after the transform | **POSTPONED** to Phase 7, no values yet. The check itself is tested |
+
+### Evidence
+
+```
+$ uv run pytest -q
+131 passed, 3 deselected
+```
+All in `pipeline/tests/test_transform.py`.
+
+**1.** `test_every_recorded_answer_is_valid` finds every recorded answer by itself. The HS4-only
+recordings give an empty fact table, so for them it mainly tests the raw table. Example of a failure message:
+```
+The fact table is not valid:
+  value_eur: greater_than_or_equal_to(0). 1 found, such as ['-7']
+```
+
+**2.** `test_cn8_codes_add_up_to_the_published_headings` uses a recorded answer: Bulgaria, imports,
+2025-03, all partners. The residual codes are the whole gap:
+
+| Heading | Gap without residual codes, EUR | With them |
+|---|---|---|
+| 7604 | 190 | 0 |
+| 7606 | 409 | 0 |
+| 8708 | 56,014 | 0 |
+
+**3 and 4.** `test_units_are_converted` and `test_missing_stays_null_and_zero_stays_zero`.
+
+**The full scope of 2025-03** (28 reporters, all partners and codes, 674,390 raw rows), in 2 seconds:
+```
+$ uv run python -m comext_pipeline transform 2025-03_2025-03_20261228T020559
+products: 223732 totals match
+partners: 22622 totals match
+members: 35753 totals match
+data/facts/2025-03_2025-03_20261228T020559.parquet: 127008 rows
+```
+
+**The full scope of 2019-06,** when all hidden chapter 76 trade was under `76XXXXXX`:
+```
+products: 202188 totals match
+partners: 20501 totals match
+members: 32839 totals match
+data/facts/2019-06_2019-06_20261228T030526.parquet: 112335 rows
+```
+
+**Against Eurostat's bulk file,** a separate download channel, at CN8 x partner x reporter level:
+```
+$ uv run python pipeline/scripts/compare_facts_with_bulk.py FACTS full_202503.dat
+lines: 109562
+only_in_facts: 3
+only_in_bulk: 0
+largest_eur: 0.5
+largest_tonnes: 1.4551915228366852e-11
+```
+The bulk file has cents, so half a euro is rounding. The three extra lines are figures of 0.
+
+**Do the tests notice broken code?** Each of these changes, made in a scratch copy, fails at least one
+test: turning NULL into 0, keeping partner totals, skipping the tonnes conversion, dropping residual codes,
+allowing duplicates, never raising, accepting an empty check, skipping the member check, and accepting a
+missing total of 0.
+
+### Known limitations
+- Reconciliation needs the full scope. A batch without all member states fails check 3.
+- Criterion 5 won't run by itself once `golden_values.csv` is filled: Phase 7 must connect
+  `check_golden_facts` to the published data.
+- Memory use was only tried on one month at a time. Phase 6 must process the backfill in parts.
+- A batch that includes the partial latest month is refused (`docs/DATA_CONTRACT.md`, section 7).
+
+### Date / commit SHA
+2026-12-28 / approved at `0045dee`. The completeness check and more tests were added after the approval,
+for the review's findings.
