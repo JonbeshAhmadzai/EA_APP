@@ -19,6 +19,7 @@ from comext_pipeline.extract import (
     create_batch,
     run_batch,
 )
+from comext_pipeline.golden import load_golden
 from comext_pipeline.publish import BASE, PublishError, publish, verify
 from comext_pipeline.quality import (
     FACT_TABLE,
@@ -170,7 +171,8 @@ def main() -> None:
             if arguments.command == "transform":
                 build_facts(settings, store, reference, arguments.batch_id)
             elif arguments.command == "publish":
-                print(publish(settings.storage, store, reference, arguments.batch_ids).summary())
+                manifest = publish(settings, store, reference, arguments.batch_ids, load_golden())
+                print(manifest.summary())
             else:
                 print(verify(arguments.base or str(store.root / "site" / BASE)).summary())
         except (ExtractError, QualityError, TransformError, PublishError) as error:

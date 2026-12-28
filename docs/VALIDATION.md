@@ -148,7 +148,7 @@ host: all four checks passed, an earlier visit was found, and the range read too
 ### Date / commit SHA
 2026-12-28 / reviewed at `376610f`. CI: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52197761272
 
-## Phase 2 — Data contract and Eurostat client   Status: criteria 1, 2 and 4 met; criterion 3 postponed to Phase 7
+## Phase 2 — Data contract and Eurostat client   Status: criteria 1, 2 and 4 met; criterion 3 met in Phase 7
 
 **Goal:** record how Comext really behaves, and a client that handles it politely.
 
@@ -156,7 +156,7 @@ host: all four checks passed, an earlier visit was found, and the range read too
 |---|---|---|
 | 1 | Every contract item is backed by real responses, with URLs | **PASS**, `docs/DATA_CONTRACT.md` |
 | 2 | A live tiny query returns rows with the documented columns | **PASS** |
-| 3 | Every golden value matches within 0.5% | **POSTPONED, not passed:** Jonbesh has not provided values. Bulk-file comparison below instead |
+| 3 | Every golden value matches within 0.5% | **PASS in Phase 7,** with values chosen by Claude from Eurostat's bulk files. Not a comparison with Jonbesh's workbooks |
 | 4 | Retry and concurrency unit tests | **PASS** |
 
 ### Evidence
@@ -324,7 +324,7 @@ Findings 6 and 7 of the re-review were fixed after the approval.
 
 ---
 
-## Phase 5 — Transform, quality and reconciliation   Status: criteria 1–4 met (builder and reviewer); criterion 5 postponed to Phase 7
+## Phase 5 — Transform, quality and reconciliation   Status: criteria 1–4 met (builder and reviewer); criterion 5 met in Phase 7
 
 **Goal:** turn raw data into the fact table, and prove that nothing was lost, doubled or invented.
 
@@ -334,7 +334,7 @@ Findings 6 and 7 of the re-review were fixed after the approval.
 | 2 | CN8 adds up to the published HS4 for 7604, 7606 and 8708, hidden lines explaining any gap | **PASS**, exactly |
 | 3 | Unit conversion tested with known values | **PASS** |
 | 4 | Missing values stay NULL, never 0 | **PASS**. Flags are our own: Eurostat publishes none |
-| 5 | Golden values match after the transform | **POSTPONED** to Phase 7, no values yet. The check itself is tested |
+| 5 | Golden values match after the transform | **PASS in Phase 7,** where every publish runs this check |
 
 ### Evidence
 
@@ -491,3 +491,67 @@ deliberate breaks from the review's list each fail a test.
 
 ### Date / commit SHA
 2026-12-28 / approved at `ca46f79`. The re-check's findings 8 to 11 are handled in Phase 7.
+
+---
+
+## Phase 7 — Analysis spec with real outputs   Status: criteria 1–3 met (builder and reviewer); comparison with Jonbesh's workbooks not done
+
+**Goal:** fix exactly what every report shows, and prove it with real samples.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Every report A to G is completely specified | **PASS** |
+| 2 | The sample pack exists, and every number comes from SQL on the shared base | **PASS** |
+| 3 | No report has a measure that section 6 doesn't list | **PASS** |
+| 4 | Jonbesh compares the pack with their workbooks and answers the **[confirm]** list | **DELEGATED** to Claude on 2026-12-28. Nobody has compared the pack with the workbooks |
+
+### Evidence
+
+**Specification.** `test_every_report_is_fully_specified` checks for each report that all nine parts are there:
+question, inputs, filters, rows, columns, sort and top N, number format, chart, SQL. It also checks that
+`config/views.yaml`, the specification and the columns named in section 6.3 of the brief are the same.
+`test_settings_are_those_of_the_specification` does this for the defaults, units, watch list and charts.
+
+**Sample pack,** built from the live base:
+```
+$ uv run python pipeline/scripts/sample_pack.py
+Summary_Extrusions_EU27_Imports_2026-09: 1 blocks, 12198 data rows
+CN8_7606_EU27_Imports_2026-09: 15 blocks, 5507 data rows
+Destinations_Extrusions_TR_EU27_Imports_2026-09: 1 blocks, 6140 data rows
+```
+The `metadata` sheet of each file holds the SQL and the parameters.
+
+**Checked without our SQL.** A separate script calculated every number in the three Excel files again, from
+the raw downloads instead of the published base. It took the totals from Eurostat's own Extra-EU and EU27 figures,
+and also compared the order of the partners:
+```
+1375 numbers compared 0 different
+```
+
+**Golden values.** 18 values from Eurostat's bulk files, covering 7601, 7602, 7604 to 7608, 7610, 8708, 281820 and
+2606. All 18 match the shared base (`golden_check: "pass"` in the live manifest), and the live Eurostat API:
+```
+$ uv run pytest -m live pipeline/tests/test_golden.py
+1 passed, 8 deselected
+```
+
+**Do the tests notice broken SQL?** 35 deliberate breaks, such as a reversed sort, a wrong period or another
+default, each fail a test. They include most of the ones that the review found to pass. The re-check names a few that
+still pass (finding 9 in `docs/reviews/phase-7.md`).
+
+**After the review,** all seven findings are fixed. The pack was built again: two charts of report D now name
+Bahrain and Oman, and the footers of reports A and D are complete. Report E still lacks the note on confidential
+trade, which concerns 0.3 t in 2025. The displayed numbers are the same.
+
+**From the Phase 6 re-check:** findings 8 to 11 are fixed and tested.
+
+### Known limitations
+- The pack has not been compared with Jonbesh's workbooks. If their numbers differ, the cause may be a
+  definition, or a later revision by Eurostat.
+- Reports B, C and G are specified but not built. That is Phase 8.
+- The golden values cover two months, 2024-06 and 2025-03.
+
+### Date / commit SHA
+2026-12-28 / approved at `26a6fa1`. The re-check's findings 8 and 9 are handled in Phase 8.

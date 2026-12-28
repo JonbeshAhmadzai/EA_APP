@@ -58,8 +58,16 @@ def test_golden_file_errors_are_reported(tmp_path: Path) -> None:
 @pytest.mark.live
 def test_live_golden_values(client: EurostatClient, settings: Settings) -> None:
     golden = load_golden()
-    assert len(golden) >= 10, "reference/golden_values.csv needs at least 10 values from Jonbesh"
+    assert len(golden) >= 10
     results = [check_golden(client, settings.scope, g) for g in golden]
     for r in results:
         print("PASS" if r.matches else "FAIL", r.golden, "actual:", r.actual)
     assert all(r.matches for r in results)
+
+
+def test_golden_values_cover_the_scope_and_name_their_source() -> None:
+    golden = load_golden()
+    assert len(golden) >= 10
+    for code in ("7601", "7604", "7606", "7607", "7608", "8708", "281820", "2606"):
+        assert any(g.product.startswith(code) for g in golden), code
+    assert all("Eurostat" in g.source_note and "Chosen by Claude" in g.source_note for g in golden)
