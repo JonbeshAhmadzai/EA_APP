@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
 import { divisionName, LATEST } from '../data/codes';
-import { useLoadAll } from '../data/useLoad';
+import { useLast, useLoadAll } from '../data/useLoad';
 import { useWorkspace } from '../data/workspace';
 import { blocksOf } from '../reports/blocks';
 import { run, stepsOf } from '../reports/load';
@@ -65,13 +65,12 @@ function Tile({ look, total, measure, chosen, onChoose }: TileProps) {
   const now = amount(total, 'ytd_current');
   const before = amount(total, 'ytd_prior');
   const longest = Math.max(now ?? 0, before ?? 0, 1);
+  // eslint-disable-next-line app/no-figures -- the length of a bar, next to its figure
+  const length = (value: number | null) => `${String(((value ?? 0) / longest) * 100)}%`;
   const line = (label: string, value: number | null, fill: string) => (
     <span className="grid grid-cols-[2.25rem_1fr] items-center gap-2 text-xs text-muted">
       {label}
-      <span
-        className={cx('h-2 rounded-r-sm', fill)}
-        style={{ width: `${String(((value ?? 0) / longest) * 100)}%` }}
-      />
+      <span className={cx('h-2 rounded-r-sm', fill)} style={{ width: length(value) }} />
     </span>
   );
   return (
@@ -202,31 +201,25 @@ export default function Home() {
   const { data, problem, retry } = useLoadAll(
     steps.map((step) => ({ key: JSON.stringify([step, []]), load: () => run(step) })),
   );
-  // While other figures load, the page keeps the old ones with their own unit.
-  const [before, setBefore] = useState<{ data: typeof data } & typeof want>();
   const complete = data.every((rows) => rows !== undefined);
   const now = { data, ...want };
-  useEffect(() => {
-    if (complete) setBefore(now);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow, measure, complete]);
+  // While other figures load, the page keeps the old ones with their own unit.
+  const before = useLast(`${flow} ${measure}`, now, complete);
   const loaded = (complete ? undefined : before) ?? now;
   const summaries = Object.fromEntries(SUMMARY_BLOCKS.map((id, index) => [id, loaded.data[index]]));
   const rows = summaries[chosen];
   const trendRows = loaded.data[SUMMARY_BLOCKS.length];
   const { flow: shownFlow, measure: shownMeasure } = loaded;
 
-  const group = useMemo(() => {
-    const choice = { ...defaultsOf('A'), flow: shownFlow, measure: shownMeasure };
-    return rows && blocksOf(SUMMARY, chosen, rows, choice, false)[0];
-  }, [rows, chosen, shownFlow, shownMeasure]);
-  const trend = useMemo(() => {
-    const choice = { ...defaultsOf('B'), flow: shownFlow, measure: shownMeasure };
-    return trendRows && blocksOf(TREND, 'trend', trendRows, choice, false)[0];
-  }, [trendRows, shownFlow, shownMeasure]);
+  const settings = { flow: shownFlow, measure: shownMeasure };
+  const [group] =
+    (rows && blocksOf(SUMMARY, chosen, rows, { ...defaultsOf('A'), ...settings }, false)) ?? [];
+  const [trend] =
+    (trendRows &&
+      blocksOf(TREND, 'trend', trendRows, { ...defaultsOf('B'), ...settings }, false)) ??
+    [];
 
   const link = 'text-sm font-medium text-accent underline underline-offset-2';
-  const settings = { flow: shownFlow, measure: shownMeasure };
   return (
     <>
       <div className={cx(WIDTH, 'flex flex-wrap items-end justify-between gap-4 pt-6')}>

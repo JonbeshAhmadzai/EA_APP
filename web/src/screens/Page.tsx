@@ -26,6 +26,7 @@ export function Page({ title, icon, intro, actions, settings, tabs, children }: 
   useEffect(() => {
     const root = document.documentElement;
     const measure = () => {
+      // eslint-disable-next-line app/no-figures -- pixels
       root.style.scrollPaddingTop = `${String(TOOLBAR + (bar.current?.offsetHeight ?? 0) + 16)}px`;
     };
     measure();

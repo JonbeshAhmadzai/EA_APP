@@ -114,7 +114,7 @@ export function Shell() {
             Data as of <strong className="font-semibold text-ink">{monthLabel(LATEST)}</strong>
           </span>
           <span className="flex-1 truncate">Eurostat Comext DS-045409, extracted {EXTRACTED}</span>
-          <Meter compact label="Workspace" share={used / quota} text={sizeLabel(used)} />
+          <Meter compact label="Workspace" used={used} of={quota} text={sizeLabel(used)} />
           <button
             type="button"
             className="underline underline-offset-2 hover:text-ink"

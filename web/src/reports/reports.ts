@@ -95,6 +95,7 @@ export interface Choice {
 }
 
 const range = (first: number, last: number) =>
+  // eslint-disable-next-line app/no-figures -- a list of years
   Array.from({ length: last - first + 1 }, (_, index) => String(first + index));
 const { min = 3, max = 10, default: top = 5 } = definitions.B.top_n ?? {};
 export const TOP = range(min, max);

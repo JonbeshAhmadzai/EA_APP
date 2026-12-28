@@ -14,7 +14,7 @@ export interface TableColumn {
 
 export interface TableRow {
   id: string;
-  name: ReactNode;
+  name: string;
   /** The division that the row is about. */
   link?: string;
   kind?: 'rest' | 'total' | 'heading';

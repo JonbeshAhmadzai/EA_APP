@@ -79,3 +79,10 @@ export function useLoad<T>(item: Item<T> | undefined) {
   const { data, problem, retry } = useLoadAll(item ? [item] : []);
   return { data: data[0], problem, retry };
 }
+
+/** The newest value that was complete. It stays on the screen while the next one loads. */
+export function useLast<T>(key: string, value: T, complete: boolean): T | undefined {
+  const [last, setLast] = useState<{ key: string; value: T }>();
+  if (complete && last?.key !== key) setLast({ key, value });
+  return last?.value;
+}

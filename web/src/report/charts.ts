@@ -137,6 +137,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
         xAxis: {
           type: 'value',
           max: 1,
+          // eslint-disable-next-line app/no-figures -- a label along the axis
           axisLabel: { ...text, formatter: (value: number) => `${String(value * 100)}%` },
           splitLine: { show: false },
         },

@@ -138,9 +138,9 @@ export const Meter = () => (
   <>
     <h1 className="text-lg">Meter</h1>
     <div className="max-w-80 space-y-4">
-      <BaseMeter label="Used in this browser" share={0.3} text="180 MB of 600 MB" />
-      <BaseMeter label="Almost full" share={0.92} text="552 MB of 600 MB" />
-      <BaseMeter compact label="Workspace" share={0.3} text="180 MB" />
+      <BaseMeter label="Used in this browser" used={0.3} of={1} text="180 MB of 600 MB" />
+      <BaseMeter label="Almost full" used={0.92} of={1} text="552 MB of 600 MB" />
+      <BaseMeter compact label="Workspace" used={0.3} of={1} text="180 MB" />
     </div>
   </>
 );

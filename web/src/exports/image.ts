@@ -1,3 +1,4 @@
+/* eslint-disable app/no-figures -- sizes of pictures */
 /** Charts as pictures, for files. */
 import { init, use as register, type EChartsCoreOption } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';

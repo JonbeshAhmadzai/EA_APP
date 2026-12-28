@@ -13,6 +13,7 @@ export function Tabs({ tabs }: Props) {
     const follow = () => {
       const under = (list.current?.getBoundingClientRect().bottom ?? 0) + 40;
       const { scrollHeight } = document.documentElement;
+      // eslint-disable-next-line app/no-figures -- pixels
       const end = window.scrollY > 0 && window.scrollY + window.innerHeight >= scrollHeight - 2;
       const passed = tabs.filter(({ id }) => {
         const block = document.getElementById(id);
@@ -30,6 +31,7 @@ export function Tabs({ tabs }: Props) {
   useEffect(() => {
     const row = list.current;
     const tab = row?.querySelector<HTMLElement>('[aria-current]');
+    // eslint-disable-next-line app/no-figures -- pixels
     if (row && tab) row.scrollLeft = tab.offsetLeft - row.clientWidth / 2;
   }, [current]);
 

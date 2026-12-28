@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { BookmarkPlus, ClipboardCopy, FileDown, ImageDown, Table2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Cell } from '../analysis/findings';
 import { monthLabel } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
@@ -18,7 +18,7 @@ import {
   reporterOptions,
 } from '../data/codes';
 import { attempt, say } from '../data/messages';
-import { useLoadAll } from '../data/useLoad';
+import { useLast, useLoadAll } from '../data/useLoad';
 import { savePreset, saveSentence, useWorkspace, visit, type Pull } from '../data/workspace';
 import { copyText } from '../exports/copy';
 import type { ReportBlock } from '../report/build';
@@ -465,21 +465,17 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           load: () => run(step),
         })),
   );
-  const complete = data.length > 0 && data.every((rows) => rows !== undefined);
-  const started = data.some((rows) => rows !== undefined);
+  const answers = data.filter((rows) => rows !== undefined);
+  const complete = answers.length > 0 && answers.length === steps.length;
+  const started = answers.length > 0;
 
-  // While new figures load, the old ones stay, with the settings that they belong to.
-  const [before, setBefore] = useState<Shown>();
-  const key = JSON.stringify([usedChoice(report, choice), used.map(({ id }) => id)]);
   const now: Shown = {
     choice,
     answers: steps.map(({ id }, index) => ({ id, rows: data[index] })),
   };
-  useEffect(() => {
-    if (complete) setBefore(now);
-    // The key and `complete` describe the figures.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, complete]);
+  const key = JSON.stringify([usedChoice(report, choice), used.map(({ id }) => id)]);
+  // While new figures load, the old ones stay, with the settings that they belong to.
+  const before = useLast(key, now, complete);
   const waiting = !started && !problem && !missing.length && before !== undefined;
   const shown = waiting ? before : now;
 
@@ -491,17 +487,10 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, mode === undefined]);
 
-  const answered = shown.answers.map(({ rows }) => rows);
-  const blocks = useMemo(
-    () =>
-      shown.answers.map(({ id, rows }) => ({
-        id,
-        blocks: rows && blocksOf(report, id, rows, shown.choice, price),
-      })),
-    // The answers are new objects on every render, but their rows are not.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [...Array.from({ length: 10 }, (_, index) => answered[index]), report, price],
-  );
+  const blocks = shown.answers.map(({ id, rows }) => ({
+    id,
+    blocks: rows && blocksOf(report, id, rows, shown.choice, price),
+  }));
   const ready = blocks.flatMap((one) => one.blocks ?? []);
   const storeKey = (block: ReportBlock) =>
     [report.id, JSON.stringify(usedChoice(report, shown.choice)), LATEST, block.id].join('|');
@@ -525,7 +514,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     });
   };
 
-  const empty = complete && !data.some((rows) => rows && hasTrade(rows));
+  const empty = complete && !answers.some(hasTrade);
   const tabs = !empty && !problem && !missing.length && ready.length > 2 ? ready : undefined;
 
   const content = () => {

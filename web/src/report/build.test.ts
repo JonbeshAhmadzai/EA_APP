@@ -180,10 +180,10 @@ test('report D', () => {
     watched,
   });
   const rows = [
-    row('partner', 'A', 7, { block: '7606 1', ...share(0.6, 0.3) }),
-    row('watch', 'Oman', 5, { block: '7606 1', ...share(0.1, 0.2, true) }),
+    row('partner', 'A', 7, { block: '7606 1', charted: true, ...share(0.6, 0.3) }),
+    row('watch', 'Oman', 5, { block: '7606 1', charted: true, ...share(0.1, 0.2, true) }),
     row('rest', 'Rest', 3, { block: '7606 1', ...share(0.3, 0.5) }),
-    row('total', 'Total', 1, { block: '7606 1', ...share(1, 1) }),
+    row('total', 'Total', 1, { block: '7606 1', others_y: 0.3, others_ytd: 0.5, ...share(1, 1) }),
     row('total', 'Total', 9, { block: '7606 2', ...share(1, 1) }),
   ];
   const blocks = shareBlocks(rows, settings, (code) => `about ${code}`, 'extra_eu');
@@ -210,9 +210,7 @@ test('report D', () => {
       { name: 'Oman', values: [0.1, 0.2] },
     ],
   });
-  const rest = spec?.type === 'shares' ? spec.rest.values : [];
-  expect(rest[0]).toBeCloseTo(0.3);
-  expect(rest[1]).toBeCloseTo(0.5);
+  expect(spec?.type === 'shares' ? spec.rest.values : []).toEqual([0.3, 0.5]);
 });
 
 test('report E draws the full year, in the chosen measure', () => {

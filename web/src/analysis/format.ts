@@ -10,6 +10,7 @@ const percent = new Intl.NumberFormat('en-GB', {
 
 /** The number that people see: tonnes, or € thousand. */
 export const shownAmount = (value: number, measure: Measure) =>
+  // eslint-disable-next-line app/no-figures -- a unit, not a calculation
   measure === 'value_eur' ? value / 1000 : value;
 
 /** Tonnes, or € thousand. A dash means that no trade was recorded. */

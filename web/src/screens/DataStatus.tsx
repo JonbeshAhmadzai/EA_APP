@@ -14,6 +14,7 @@ const CHAPTERS: Record<string, string> = {
 
 const files = [...manifest.facts, ...Object.values(manifest.dimensions)];
 const total = (list: { rows: number; bytes: number }[], key: 'rows' | 'bytes') =>
+  // eslint-disable-next-line app/no-figures -- rows and bytes of files
   list.reduce((sum, file) => sum + file[key], 0);
 const chapters = [...Map.groupBy(manifest.facts, ({ hs2 }) => hs2)].map(([hs2, list]) => ({
   hs2,

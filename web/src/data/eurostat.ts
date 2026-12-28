@@ -1,3 +1,4 @@
+/* eslint-disable app/no-figures -- counts cells and requests; sql/app/pull_to_facts.sql converts the figures */
 /** Extracts figures directly from Eurostat, and saves them as a pull (docs/DATA_CONTRACT.md, sections 2, 5 and 8). */
 import toFacts from '../../../sql/app/pull_to_facts.sql?raw';
 import { FLOWS, monthsOf } from '../reports/load';

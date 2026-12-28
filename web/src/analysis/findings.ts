@@ -37,6 +37,9 @@ const valueOf = (row: Row | undefined, column: string): number | null => {
   return typeof value === 'number' ? value : null;
 };
 
+const isBeyond = (value: number, other: number, direction: 1 | -1) =>
+  direction === 1 ? value > other : value < other;
+
 class Quoter {
   private readonly findings: Finding[] = [];
   private cells: Cell[] = [];
@@ -86,7 +89,7 @@ class Quoter {
       const value = valueOf(row, column);
       if (value === null || !allowed(row)) continue;
       if (best >= 0 && this.shown(index, column) === this.shown(best, column)) tied = true;
-      else if (best < 0 || (value - (valueOf(this.rows[best], column) ?? 0)) * direction > 0) {
+      else if (best < 0 || isBeyond(value, valueOf(this.rows[best], column) ?? 0, direction)) {
         best = index;
         tied = false;
       }

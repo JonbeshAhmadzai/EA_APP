@@ -5,6 +5,8 @@ import { Badge, Empty } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
 
+/** Deeper codes stand further to the right. */
+const INDENT: Record<string, string> = { HS4: '0.5rem', HS6: '1rem', CN8: '1.5rem' };
 const AREAS: Record<string, string> = { extra_eu: 'Extra-EU', intra_eu: 'Intra-EU' };
 
 export function Codes() {
@@ -61,9 +63,7 @@ export function Codes() {
               cell: ({ code, level }) => (
                 <span
                   className="font-medium whitespace-nowrap"
-                  style={{
-                    paddingLeft: `${String(Math.max(0, level.length ? Number(level.slice(2)) - 2 : 0) / 4)}rem`,
-                  }}
+                  style={{ paddingLeft: INDENT[level] }}
                 >
                   {code}
                 </span>

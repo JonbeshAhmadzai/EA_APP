@@ -51,8 +51,26 @@ export function usedChoice({ letter, inputs }: ReportDefinition, choice: Choice)
   };
 }
 
+/** So that the same figures give the same objects, and charts are not drawn again. */
+const made = new WeakMap<Row[], Map<string, ReportBlock[]>>();
+
 /** The blocks of one answer. `id` is that of its query. */
 export function blocksOf(
+  report: ReportDefinition,
+  id: string,
+  rows: Row[],
+  choice: Choice,
+  price: boolean,
+): ReportBlock[] {
+  const known = made.get(rows) ?? new Map<string, ReportBlock[]>();
+  made.set(rows, known);
+  const key = JSON.stringify([report.id, id, choice, price]);
+  const blocks = known.get(key) ?? makeBlocks(report, id, rows, choice, price);
+  known.set(key, blocks);
+  return blocks;
+}
+
+function makeBlocks(
   { letter }: ReportDefinition,
   id: string,
   rows: Row[],

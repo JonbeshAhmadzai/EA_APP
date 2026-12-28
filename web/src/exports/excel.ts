@@ -46,8 +46,9 @@ function writeTable(
   sheet.getRow(start).values = [nameHeader, ...columns.map(({ header }) => header)];
   styleHeader(sheet, start, columns.length + 1);
   rows.forEach(({ name, kind, watched, cells }, index) => {
+    // eslint-disable-next-line app/no-figures -- a row number
     const row = sheet.getRow(start + 1 + index);
-    row.getCell(1).value = `${name}${watched ? ' ★' : ''}`;
+    row.getCell(1).value = watched ? `${name} ★` : name;
     cells.forEach(({ from }, column) => {
       const value = figures[from.row]?.[from.column];
       if (typeof value !== 'number') return;
@@ -62,6 +63,7 @@ function writeTable(
       if (kind === 'total') row.getCell(column).fill = fill(TOTAL);
     }
   });
+  // eslint-disable-next-line app/no-figures -- a row number
   return start + 1 + rows.length;
 }
 
@@ -100,6 +102,7 @@ async function writeBlock(
     sheet.getCell(next, 1).value = 'Key findings';
     sheet.getCell(next, 1).font = { bold: true };
     sentences.forEach((text, index) => {
+      // eslint-disable-next-line app/no-figures -- a row number
       sheet.getCell(next + 1 + index, 1).value = text;
     });
   }
@@ -111,6 +114,7 @@ async function writeBlock(
     const left = width + 1;
     sheet.addImage(image, {
       tl: { col: left, row: 1 },
+      // eslint-disable-next-line app/no-figures -- places the picture
       br: { col: left + WIDTH / CELL.width, row: 1 + heightOf(spec) / CELL.height },
       editAs: 'oneCell',
     } as never);

@@ -38,13 +38,16 @@ export const dateLabel = (iso: string) => dates.format(new Date(iso));
 export const EXTRACTED = dateLabel(manifest.eurostat_extracted_at);
 
 const megabytes = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
+// eslint-disable-next-line app/no-figures -- the size of files
 export const sizeLabel = (bytes: number) => `${megabytes.format(bytes / 1e6)} MB`;
 export const countLabel = (count: number) => count.toLocaleString('en-GB');
 
 // Codes without trade come last, and say so.
-const listed = products
+const listed = [
+  ...products.filter(({ has_trade }) => has_trade),
+  ...products.filter(({ has_trade }) => !has_trade),
+]
   .filter(({ level }) => level === 'HS4' || level === 'CN8')
-  .toSorted((a, b) => Number(b.has_trade) - Number(a.has_trade))
   .map(({ code, level, description, has_trade }) => ({
     value: code,
     label: has_trade ? description : `(no trade since ${FIRST.slice(0, 4)}) ${description}`,

@@ -155,7 +155,8 @@ export function Workspace() {
               </h2>
               <Meter
                 label="Used in this browser"
-                share={used / quota}
+                used={used}
+                of={quota}
                 text={`${sizeLabel(used)} of ${sizeLabel(quota)}`}
               />
               <p className="mt-2 text-sm text-muted">
