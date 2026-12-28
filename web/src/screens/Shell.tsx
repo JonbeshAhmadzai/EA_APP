@@ -1,36 +1,26 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import {
-  Activity,
-  Bookmark,
-  CircleQuestionMark,
-  Database,
-  FileChartColumn,
-  House,
-  ListTree,
-  Moon,
-  Sun,
-  Table2,
-} from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { monthLabel } from '../analysis/labels';
 import { useSettings } from '../design/theme';
 import { LATEST } from '../prototype/data';
 import { usePrototype, type Preview } from '../prototype/store';
 import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
-import { Meter, Notice } from '../ui/Status';
-import { Billets } from './Billets';
+import { Notice } from '../ui/Status';
 import { Onboarding } from './Onboarding';
+import { WIDTH } from './Page';
 
 const SECTIONS = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/explorer', label: 'Data explorer', icon: Table2 },
-  { to: '/analysis', label: 'Analysis', icon: FileChartColumn },
-  { to: '/workspace', label: 'Workspace', icon: Database },
-  { to: '/presets', label: 'Presets', icon: Bookmark },
-  { to: '/codes', label: 'Code browser', icon: ListTree },
-  { to: '/status', label: 'Data status', icon: Activity },
-  { to: '/help', label: 'Help', icon: CircleQuestionMark },
+  { to: '/', label: 'Home' },
+  { to: '/explorer', label: 'Data explorer' },
+  { to: '/analysis', label: 'Analysis' },
+  { to: '/workspace', label: 'Workspace' },
+  { to: '/presets', label: 'Presets' },
+  { to: '/codes', label: 'Code browser' },
+  { to: '/status', label: 'Data status' },
+  { to: '/help', label: 'Help' },
 ] as const;
 
 const PREVIEWS: { value: Preview; label: string }[] = [
@@ -86,89 +76,82 @@ export function Shell() {
   const dark = theme === 'dark';
 
   return (
-    <div className="grid min-h-screen grid-cols-[13.5rem_minmax(0,1fr)]">
+    <div className="flex min-h-screen flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:p-2"
       >
         Skip to the content
       </a>
-      <aside className="sticky top-0 flex h-screen flex-col border-r border-line bg-nav text-on-nav">
-        <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
-          <Billets rows={2} className="h-8 shrink-0" />
-          <p className="leading-tight font-semibold [font-stretch:112%]">
-            Comext
-            <br />
-            Aluminium Trade
+      <PreviewBar />
+      <header className="bg-nav text-on-nav">
+        <div className={cx(WIDTH, 'flex min-h-14 flex-wrap items-stretch gap-x-6')}>
+          <p className="flex items-center py-2 leading-none font-semibold whitespace-nowrap [font-stretch:112%]">
+            Comext <span className="mx-2 h-4 w-px bg-nav-muted" aria-hidden /> Aluminium Trade
           </p>
-        </div>
-        <nav aria-label="Sections" className="flex-1 space-y-0.5 overflow-y-auto px-2">
-          {SECTIONS.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              activeOptions={{ exact: to === '/' }}
-              className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav"
-            >
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <footer className="px-4 py-3 text-xs text-nav-muted">
-          Version {__APP_VERSION__}
-          <button
-            type="button"
-            className="ml-2 underline underline-offset-2 hover:text-on-nav focus-visible:outline-on-nav"
-            onClick={() => {
-              setNews(true);
-            }}
-          >
-            What’s new
-          </button>
-        </footer>
-      </aside>
-
-      <div className="flex min-w-0 flex-col">
-        <PreviewBar />
-        <header className="flex h-12 items-center justify-between gap-4 border-b border-line bg-surface px-6">
-          <p>
-            <span className="text-muted">Data as of</span>{' '}
-            <strong className="font-semibold">{monthLabel(LATEST)}</strong>
-          </p>
-          <div className="flex items-center gap-4">
-            <Meter compact label="Workspace" share={0.02} text="12 MB" />
-            <Button
-              look="quiet"
-              square
+          <nav aria-label="Sections" className="flex flex-1 flex-wrap items-stretch">
+            {SECTIONS.map(({ to, label }) => (
+              <Link
+                key={to}
+                to={to}
+                activeOptions={{ exact: to === '/' }}
+                className="flex min-h-10 items-center border-y-3 border-transparent px-2.5 whitespace-nowrap text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:-outline-offset-2 focus-visible:outline-on-nav aria-[current=page]:border-b-brand-blue aria-[current=page]:font-semibold aria-[current=page]:text-on-nav"
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-3 text-xs text-nav-muted">
+            <p className="leading-snug">
+              Data as of <strong className="font-semibold text-on-nav">{monthLabel(LATEST)}</strong>
+              <br />
+              Workspace <strong className="font-semibold text-on-nav">12 MB</strong>
+            </p>
+            <button
+              type="button"
+              className="grid size-8 place-items-center rounded-md text-on-nav hover:bg-nav-hover focus-visible:outline-on-nav [&_svg]:size-4"
               aria-label={dark ? 'Use the light theme' : 'Use the dark theme'}
               onClick={() => {
                 setTheme(dark ? 'light' : 'dark');
               }}
             >
               {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
-            </Button>
+            </button>
           </div>
-        </header>
-        {preview === 'offline' && (
-          <div className="px-6 pt-4">
-            <Notice tone="warn" title="Offline: cached data">
-              You can open everything you viewed before. New figures need a connection.
-            </Notice>
-          </div>
-        )}
-        {preview === 'browser' && (
-          <div className="px-6 pt-4">
-            <Notice tone="warn" title="Use Chrome or Edge to save your workspace">
-              In this browser, everything works until you close the tab. Presets, notes and
-              extracted data are then lost. Back up your workspace first if you want to keep them.
-            </Notice>
-          </div>
-        )}
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      </header>
+      {preview === 'offline' && (
+        <div className={cx(WIDTH, 'py-3')}>
+          <Notice tone="warn" title="Offline: cached data">
+            You can open everything you viewed before. New figures need a connection.
+          </Notice>
+        </div>
+      )}
+      {preview === 'browser' && (
+        <div className={cx(WIDTH, 'py-3')}>
+          <Notice tone="warn" title="Use Chrome or Edge to save your workspace">
+            In this browser, everything works until you close the tab. Presets, notes and extracted
+            data are then lost. Back up your workspace first if you want to keep them.
+          </Notice>
+        </div>
+      )}
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <Outlet />
+      </main>
+      <footer className="border-t border-line text-xs text-muted">
+        <p className={cx(WIDTH, 'py-3')}>
+          Source: Eurostat Comext DS-045409. Version {__APP_VERSION__}
+          <button
+            type="button"
+            className="ml-3 underline underline-offset-2 hover:text-ink"
+            onClick={() => {
+              setNews(true);
+            }}
+          >
+            What’s new
+          </button>
+        </p>
+      </footer>
 
       <div role="status" className="fixed right-6 bottom-6 z-50">
         {message && (

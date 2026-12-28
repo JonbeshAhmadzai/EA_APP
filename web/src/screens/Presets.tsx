@@ -7,8 +7,8 @@ import { Confirm, Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/Field';
 import { Empty } from '../ui/Status';
 import { Table } from '../ui/Table';
-import { PresetLink } from './Home';
 import { Page } from './Page';
+import { PresetLink } from './PresetLink';
 
 export function Presets() {
   const { preview, presets, savePreset, renamePreset, deletePreset, say } = usePrototype();

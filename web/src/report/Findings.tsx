@@ -5,6 +5,8 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 
 interface Props {
+  /** In two columns, when there is room. */
+  wide?: boolean;
   findings: Finding[];
   /** The person's own versions, by the number of the sentence. */
   edited: Record<number, string>;
@@ -14,7 +16,7 @@ interface Props {
   onShow: (index: number | undefined, cells: Cell[]) => void;
 }
 
-export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
+export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Props) {
   const [editing, setEditing] = useState<number>();
   // After editing, the keyboard goes back to the pencil of that sentence.
   const pencils = useRef<(HTMLButtonElement | null)[]>([]);
@@ -33,7 +35,7 @@ export function Findings({ findings, edited, onEdit, shown, onShow }: Props) {
     <section aria-label="Key findings">
       <h3 className="mb-1 text-sm">Key findings</h3>
       <p className="mb-2 text-xs text-muted">Select a sentence to see its figures in the table.</p>
-      <ul className="space-y-1">
+      <ul className={cx('grid gap-x-6 gap-y-1', wide && 'lg:grid-cols-2')}>
         {findings.map(({ text, cells }, index) => {
           const own = edited[index];
           return (

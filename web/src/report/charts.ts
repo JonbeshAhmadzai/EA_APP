@@ -84,14 +84,12 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
 
   switch (spec.type) {
     case 'columns':
+      // Lying bars, so that the names of the partners stay readable in a narrow place.
       return {
         ...common,
-        grid,
-        xAxis: {
-          ...names(spec.categories),
-          axisLabel: { ...text, interval: 0, width: 74, overflow: 'break' },
-        },
-        yAxis: amounts(spec.measure),
+        grid: { ...grid, top: 34, right: 24 },
+        xAxis: { ...amounts(spec.measure), name: undefined, splitNumber: 3 },
+        yAxis: { ...names(spec.categories), inverse: true },
         series: spec.series.map(({ name, values: data }, index) => ({
           type: 'bar',
           name,
@@ -100,7 +98,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
           barCategoryGap: '28%',
           itemStyle: {
             color: token(`period-${String(index + 1)}`),
-            borderRadius: [3, 3, 0, 0],
+            borderRadius: [0, 2, 2, 0],
           },
         })),
       };

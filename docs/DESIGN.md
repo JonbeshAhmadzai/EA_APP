@@ -30,15 +30,15 @@ Jonbesh gave these on 2026-12-28. They are the `brand-` tokens, exactly as given
 
 | Colour | Value | Where |
 |---|---|---|
-| Lavender | `#5c529e` | main buttons, links, the current section, the band on Home |
+| Lavender | `#5c529e` | main buttons, links, the line above most pages |
 | Dark grey | `#00264c` | text, navigation. The sheet's sample circle is brownish grey, but its hex and RGB values are this navy |
-| Fuchsia | `#e5008e` | the 12-month average, the third partner in charts |
-| Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | report icons, the logo |
+| Fuchsia | `#e5008e` | the 12-month average, the third partner in charts, reports and tiles |
+| Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | reports, tiles on Home, the current section (blue) |
 
 - Blue, yellow and green are too light for text or thin lines on white. There, charts use a deeper shade of the same colour.
-- **Every report has its own icon and colour** (`ReportIcon.tsx`), the same on Home, in Analysis and above the report. They say
-  nothing about the colours of partners in charts.
-- **The stack of circles** (`Billets.tsx`) is billets seen from the end. It is decoration and shows no figures.
+- **Every report has its own icon and colour** (`ReportIcon.tsx`): on its card, and in the line above the report. They say nothing
+  about the colours of partners in charts.
+- Colour always belongs to something: a report, a product group, a series, a choice. There are no decorative shapes.
 
 - **Spacing:** steps of 4 px. Table rows are 34 px high.
 - **Radius:** 5 px, and 3 px for small parts. **Shadows** only on what floats: dialogs, lists, messages.
@@ -49,7 +49,7 @@ One typeface, **Archivo** (open licence, served by the app itself). Headings use
 
 | Use | Size |
 |---|---|
-| Home title | 30 px |
+| Home title, figures in tiles | 30 px |
 | Page title | 22 px |
 | Block title | 17 px |
 | Text and tables | 14 px |
@@ -74,14 +74,18 @@ half a unit. Figures are right-aligned.
   9.4 between neighbours, 7.9 between any two of the first five, 5.6 between any two of all seven. Some light colours have little
   contrast with white. So a table with the same figures is always next to the chart.
 - One axis per chart, thin grid lines, a legend at the top left, and the figures on hover.
-- Reports by month show the chart first, the others the table first.
 
 ## Layout
 
-- Navigation on the left. The header always shows the latest month and the space used by the workspace.
-- A report: title and actions, one row of settings, where the figures come from, the blocks, the notes.
-- Each block has its table, its chart, and its key findings next to them, or below them on screens narrower than 1440 px.
-  Selecting a sentence marks it and its cells in yellow.
+- **Navigation** in a navy bar at the top, so tables and charts have the full width. It always shows the latest month and the
+  space used by the workspace.
+- **Home** is a dashboard: four product groups as tiles, all ten in a table, and the largest partners of the chosen one. Then the
+  reports, a trend and your presets. Its figures are those of the reports "Division summary" and "Monthly trend".
+- **Every other page** starts with a white band: title, actions, and the settings of a report.
+- **A report** has one panel per block. The table and its chart are side by side, with the key findings below them. On screens
+  narrower than 1440 px, the chart comes last. Selecting a sentence marks it and its cells in yellow.
+- Reports by month show the chart first, with the findings next to it.
+- Bars lie down, so that the names of countries stay readable.
 - Data explorer always says above the results which query they answer, and when the settings have changed since.
 - The settings are in the address, so a report can be shared as a link.
 - Made for screens of 1280 px and wider. Smaller screens scroll wide tables sideways.

@@ -39,12 +39,13 @@ import { Chart } from '../report/Chart';
 import { Findings } from '../report/Findings';
 import { ReportTable } from '../report/ReportTable';
 import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Segmented, Select, TextField } from '../ui/Field';
 import { Picker } from '../ui/Picker';
 import { Empty, Loading, Notice, SourceBadge } from '../ui/Status';
 import { Page } from './Page';
-import { ReportIcon } from './ReportIcon';
+import { ReportIcon, reportEdge } from './ReportIcon';
 
 /** Partners that people may expect as reporters. */
 const MIRROR = ['GB', 'CH', 'NO', 'IS', 'LI', 'TR'];
@@ -176,10 +177,7 @@ function Filters({
 }) {
   const uses = (input: ReportDefinition['inputs'][number]) => report.inputs.includes(input);
   return (
-    <section
-      aria-label="Settings"
-      className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-3 rounded-md border border-line bg-surface px-4 py-3"
-    >
+    <section aria-label="Settings" className="flex flex-wrap items-end gap-x-4 gap-y-3">
       {uses('partner') && (
         <Picker
           single
@@ -294,13 +292,53 @@ function Block({
   const { sentences, editSentence } = usePrototype();
   const [shown, setShown] = useState<{ index: number; cells: Cell[] }>();
   const chart = block.chart && <Chart title={block.chart.title} spec={block.chart.spec} />;
+  const tables = block.tables.map((table) => (
+    <ReportTable
+      key={table.caption}
+      {...table}
+      marked={shown?.cells}
+      linkTo={(product, name) => (
+        <Link
+          to="/analysis/$report"
+          params={{ report: 'partner_product_detail' }}
+          search={{ ...choice, product }}
+          className="underline decoration-control underline-offset-2 hover:text-accent"
+        >
+          {name}
+        </Link>
+      )}
+    />
+  ));
+  const findings = (
+    <Findings
+      wide={!block.chartFirst && chart !== undefined}
+      findings={block.findings}
+      edited={sentences[storeKey] ?? {}}
+      onEdit={(index, text) => {
+        editSentence(storeKey, index, text);
+      }}
+      shown={shown?.index}
+      onShow={(index, cells) => {
+        setShown(index === undefined ? undefined : { index, cells });
+        const [cell] = cells;
+        if (cell) {
+          document
+            .querySelector(`[id="${block.id}"] [data-cell="${String(cell.row)}:${cell.column}"]`)
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }}
+    />
+  );
   return (
     <section
       id={block.id}
       aria-labelledby={`${block.id}-title`}
-      className="scroll-mt-4 border-t border-line pt-4 pb-8 first:border-0 first:pt-0"
+      className="scroll-mt-4 rounded-md border border-line bg-surface"
     >
-      <h2 id={`${block.id}-title`} className="mb-3 flex flex-wrap items-baseline gap-x-2 text-lg">
+      <h2
+        id={`${block.id}-title`}
+        className="flex flex-wrap items-baseline gap-x-2 border-b border-line px-5 py-3 text-lg"
+      >
         {block.title}
         {block.codes && (
           <span className="text-base font-normal text-muted [font-stretch:100%]">
@@ -308,48 +346,30 @@ function Block({
           </span>
         )}
       </h2>
-      <div className="grid gap-6 min-[1440px]:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-5">
-          {block.chartFirst && chart}
-          {block.tables.map((table) => (
-            <ReportTable
-              key={table.caption}
-              {...table}
-              marked={shown?.cells}
-              linkTo={(product, name) => (
-                <Link
-                  to="/analysis/$report"
-                  params={{ report: 'partner_product_detail' }}
-                  search={{ ...choice, product }}
-                  className="underline decoration-control underline-offset-2 hover:text-accent"
-                >
-                  {name}
-                </Link>
-              )}
-            />
-          ))}
-          {!block.chartFirst && chart}
+      {block.chartFirst ? (
+        <div className="grid gap-x-6 gap-y-5 p-5 min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]">
+          {chart}
+          <div className="min-[1440px]:col-start-2 min-[1440px]:row-span-2 min-[1440px]:row-start-1">
+            {findings}
+          </div>
+          <div className="min-w-0 space-y-5">{tables}</div>
         </div>
-        <Findings
-          findings={block.findings}
-          edited={sentences[storeKey] ?? {}}
-          onEdit={(index, text) => {
-            editSentence(storeKey, index, text);
-          }}
-          shown={shown?.index}
-          onShow={(index, cells) => {
-            setShown(index === undefined ? undefined : { index, cells });
-            const [cell] = cells;
-            if (cell) {
-              document
-                .querySelector(
-                  `[id="${block.id}"] [data-cell="${String(cell.row)}:${cell.column}"]`,
-                )
-                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            }
-          }}
-        />
-      </div>
+      ) : (
+        <div
+          className={cx(
+            'grid gap-x-6 gap-y-5 p-5',
+            chart
+              ? 'min-[1440px]:grid-cols-[minmax(0,1fr)_29rem]'
+              : 'min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]',
+          )}
+        >
+          <div className="min-w-0 space-y-5">{tables}</div>
+          <div className={cx(chart && 'min-[1440px]:col-span-2 min-[1440px]:row-start-2')}>
+            {findings}
+          </div>
+          {chart}
+        </div>
+      )}
     </section>
   );
 }
@@ -358,7 +378,7 @@ function Footer({ report, choice }: { report: ReportDefinition; choice: Choice }
   const { letter, inputs } = report;
   const ranked = letter !== 'C' && letter !== 'G';
   return (
-    <footer className="border-t border-control pt-3 text-sm text-muted">
+    <footer className="text-sm text-muted">
       <p>
         Source: Eurostat Comext DS-045409. Data as of {monthLabel(LATEST)}, extracted {EXTRACTED}.{' '}
         {choice.flow === 'import' ? 'Imports' : 'Exports'},{' '}
@@ -555,7 +575,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     return (
       <>
         {blocks.length > 2 && (
-          <nav aria-label="Blocks" className="mb-5 flex flex-wrap gap-1.5">
+          <nav aria-label="Blocks" className="flex flex-wrap gap-1.5">
             {blocks.map((block) => (
               <a
                 key={block.id}
@@ -568,7 +588,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           </nav>
         )}
         {report.letter === 'C' && (
-          <label className="mb-4 flex w-fit items-center gap-2">
+          <label className="flex w-fit items-center gap-2">
             <input
               type="checkbox"
               className="size-4 accent-accent"
@@ -596,7 +616,8 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
   return (
     <Page
       title={report.title}
-      icon={<ReportIcon letter={letter} large />}
+      icon={<ReportIcon letter={letter} />}
+      edge={reportEdge(letter)}
       intro={report.question}
       actions={
         <>
@@ -638,18 +659,20 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           </Button>
         </>
       }
+      settings={
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <Filters
+            report={report}
+            choice={choice}
+            onChange={(next) => {
+              open({ ...choice, ...next });
+            }}
+          />
+          <SourceBadge source="base" extracted={EXTRACTED} />
+        </div>
+      }
     >
-      <Filters
-        report={report}
-        choice={choice}
-        onChange={(next) => {
-          open({ ...choice, ...next });
-        }}
-      />
-      <div className="mb-4">
-        <SourceBadge source="base" extracted={EXTRACTED} />
-      </div>
-      {content()}
+      <div className="space-y-6">{content()}</div>
       <SavePreset
         open={saving}
         onClose={() => {

@@ -12,7 +12,6 @@ import { AnalysisHome } from './screens/AnalysisHome';
 import { Codes } from './screens/Codes';
 import { DataStatus } from './screens/DataStatus';
 import { Help } from './screens/Help';
-import { Home } from './screens/Home';
 import { Page } from './screens/Page';
 import { Presets } from './screens/Presets';
 import { Shell } from './screens/Shell';
@@ -62,8 +61,15 @@ const screen = <Path extends string>(path: Path, component: () => ReactNode) =>
   createRoute({ getParentRoute: () => root, path, component });
 
 // Loaded when needed: they bring the charts and the grid.
+const Home = lazy(() => import('./screens/Home'));
 const Report = lazy(() => import('./screens/Report'));
 const Explorer = lazy(() => import('./screens/Explorer'));
+
+const HomeScreen = () => (
+  <Suspense>
+    <Home />
+  </Suspense>
+);
 
 const explorerRoute = createRoute({
   getParentRoute: () => root,
@@ -104,7 +110,7 @@ function ReportScreen() {
 }
 
 const routes = root.addChildren([
-  screen('/', Home),
+  screen('/', HomeScreen),
   explorerRoute,
   screen('/analysis', AnalysisHome),
   reportRoute,

@@ -77,7 +77,7 @@ for (const theme of THEMES) {
     for (const [name, path] of Object.entries(SCREENS)) {
       await page.goto(path);
       await ready(page);
-      if (name.startsWith('report-') && name !== 'report-g')
+      if (name === 'home' || (name.startsWith('report-') && name !== 'report-g'))
         await expect(page.locator('figure svg').first()).toBeVisible();
       if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
       await expectAccessible(page, name);
@@ -173,6 +173,58 @@ test('the prototype can be clicked through', async ({ page }) => {
   await expect(page.getByRole('table')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the example' }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
+});
+
+test('Home shows the totals of every product group, and follows its choices', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/');
+  const groups = page.getByRole('table', { name: /^Product groups/ });
+  for (const [flow, measure] of [
+    ['import', 'qty_tonnes'],
+    ['import', 'value_eur'],
+    ['export', 'value_eur'],
+    ['export', 'qty_tonnes'],
+  ] as const) {
+    await page.getByRole('radio', { name: flow === 'import' ? 'Imports' : 'Exports' }).check();
+    await page
+      .getByRole('radio', { name: measure === 'value_eur' ? '€ thousand' : 'Tonnes' })
+      .check();
+    const file = new URL(`../src/prototype/data/${flow}-${measure}.json`, import.meta.url);
+    const { A } = JSON.parse(readFileSync(file, 'utf8')) as {
+      A: Record<
+        string,
+        { kind: string; ytd_prior: number; ytd_current: number; pct_ytd: number }[]
+      >;
+    };
+    const whole = (value: number) =>
+      Math.round(value / (measure === 'value_eur' ? 1000 : 1)).toLocaleString('en-GB');
+    const expected = Object.values(A).map((rows) => {
+      const total = rows.find(({ kind }) => kind === 'total');
+      if (!total) throw new Error('No total');
+      return [
+        whole(total.ytd_prior),
+        whole(total.ytd_current),
+        `${(total.pct_ytd * 100).toFixed(1)}%`,
+      ];
+    });
+    await expect
+      .poll(() =>
+        groups
+          .locator('tbody tr')
+          .evaluateAll((rows) =>
+            rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent)),
+          ),
+      )
+      .toEqual(expected);
+    // The tile of a group has the same figures as its row.
+    const primary = page.getByRole('button', { name: /^Primary .*%/ });
+    await expect(primary).toContainText(String(expected[0]?.[1]));
+    await expect(primary).toContainText(String(expected[0]?.[2]));
+  }
+  await groups.getByRole('button', { name: 'Scrap' }).click();
+  await expect(page.getByRole('region', { name: 'Scrap: largest partners, tonnes' })).toBeVisible();
+  await page.getByRole('link', { name: 'All figures' }).click();
+  await expect(page).toHaveURL(/division_summary\?.*flow=export.*#scrap$/);
 });
 
 test('the core flow works with the keyboard alone', async ({ page }) => {

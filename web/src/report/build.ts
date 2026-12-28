@@ -105,7 +105,7 @@ export function summaryBlock(
     tables: [periodTable(rows, settings, SUMMARY, { caption: block.title, nameHeader: 'Partner' })],
     chart: top.length
       ? {
-          title: `${block.title}: largest partners`,
+          title: `${block.title}: largest partners, ${unit(settings.measure)}`,
           spec: {
             type: 'columns',
             measure: settings.measure,

@@ -90,8 +90,10 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
                 <th
                   scope="row"
                   className={cx(
-                    'sticky left-0 z-10 border-b border-line bg-surface px-3 py-1.5 text-left whitespace-nowrap group-hover:bg-page',
-                    row.kind === 'total' ? 'font-semibold' : 'font-normal',
+                    'sticky left-0 z-10 border-b border-line px-3 py-1.5 text-left whitespace-nowrap',
+                    row.kind === 'total'
+                      ? 'bg-head font-semibold'
+                      : 'bg-surface font-normal group-hover:bg-page',
                     row.kind === 'rest' && 'text-muted',
                   )}
                 >
@@ -108,8 +110,8 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
                     key={columns[index]?.id}
                     data-cell={`${String(cell.from.row)}:${cell.from.column}`}
                     className={cx(
-                      'border-b border-line px-3 py-1.5 text-right whitespace-nowrap group-hover:bg-page',
-                      row.kind === 'total' && 'font-semibold',
+                      'border-b border-line px-3 py-1.5 text-right whitespace-nowrap',
+                      row.kind === 'total' ? 'bg-head font-semibold' : 'group-hover:bg-page',
                       row.kind === 'rest' && 'text-muted',
                       columns[index]?.main && 'font-medium',
                       columns[index]?.gap && 'border-l border-l-control',

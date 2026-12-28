@@ -656,7 +656,7 @@ $ pnpm test:e2e
   ✓  every report shows the figures of its flow and measure, with its notes
   ✓  no report cuts off a column on a computer screen
   ✓  the keyboard keeps its place after dialogs and editing
-  22 passed
+  22 passed (at `e76fa36`; the later test of Home makes it 23)
 ```
 The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renews the pictures.
 
@@ -678,8 +678,9 @@ All eight findings are fixed:
   explorer and the reports.
 - 7 and 8: the wording and the colour of 2025.
 
-**After Jonbesh's first look:** the app now uses the organisation's colours (`docs/DESIGN.md`). All 22 browser tests and 39 unit
-tests pass again, and the pictures are renewed. The reviewer has not seen this change yet.
+**After Jonbesh's first looks:** the app uses the organisation's colours and has a new layout (`docs/DESIGN.md`): navigation at the
+top, a dashboard as Home, and tables next to their charts. A new test compares the figures on Home with the stored rows, for both
+flows and measures. All 23 browser tests and 39 unit tests pass, and the pictures are renewed. The reviewer has not seen this yet.
 
 ### Known limitations
 - Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.
