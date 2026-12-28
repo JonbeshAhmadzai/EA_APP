@@ -33,6 +33,7 @@ class ScopeSettings(_Model):
     start: Month
     reporters: tuple[str, ...]
     partner_aggregates: dict[str, str]
+    aggregate_partners: tuple[str, ...]
     product_prefixes: tuple[str, ...]
     flows: dict[str, str]
 

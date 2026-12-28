@@ -41,10 +41,18 @@ ESTAT:DS-045409(1.0),16/12/26 11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025
 
 - **Extra-EU is `EXT_EU27_2020` and Intra-EU is `INT_EU27_2020`.** `EU27_2020_EXTRA` and
   `EU27_2020_INTRA` are in the code list, but the dataset rejects them.
-- `WORLD` is accepted but returned no rows in our queries. The world total is Extra plus Intra.
-- An all-partner request returns the aggregates next to the countries. Leave them out of any sum.
+- **Nine partner codes are totals, not partners:** `WORLD`, `EXT_EU27_2020`, `INT_EU27_2020`,
+  `EXT_EU`, `INT_EU`, `EXT_EA`, `INT_EA`, `EXT_EA21` and `INT_EA21`. An all-partner request returns
+  them next to the countries, so leave all nine out of any sum. They are listed in
+  `config/settings.yaml` as `aggregate_partners`.
+- Member states return all nine. `EU27_2020` returns only `EXT_EU27_2020` and `INT_EU27_2020`, so its
+  world total is the sum of those two.
 - Intra-EU also contains `QR`, `QV` and `QY` (trade with no named EU partner). `QP`, `QS`, `QW` and
   `QZ` are among the Extra-EU equivalents.
+
+Example: `{API}/sdmx/2.1/data/DS-045409/M.DE+EU27_2020..7604.1.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`.
+Germany's individual partners sum to 234,142,161, equal to its `WORLD`. Adding all rows, totals
+included, would give 1,404,852,966.
 
 Check: EU27 imports of chapter 76 at CN8 level, 2024, value. Request:
 `M.EU27_2020..{all 8-character codes starting 76}.1.` for 2024-01 to 2024-12.
@@ -55,7 +63,9 @@ Check: EU27 imports of chapter 76 at CN8 level, 2024, value. Request:
 | Extra-EU (all others) | 29,615,831,809 | 29,615,831,809 |
 
 **Individual countries.** All 27 member states are separate reporters, and each partner country is a
-separate row. Check: 7604, 2025-03, value, the 27 reporters against `EU27_2020`:
+separate row. Check: 7604, 2025-03, value, the 27 reporters against `EU27_2020`, from
+`{API}/sdmx/2.1/data/DS-045409/M.{the 28 reporters}..7604.1+2.VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`
+(reporters joined with `+`, as in `config/settings.yaml`):
 
 | Flow | Partner | Sum of 27 countries | EU27_2020 |
 |---|---|---|---|
@@ -87,6 +97,11 @@ specified": trade published without its exact CN8 code. `7601XXXX` does the same
 - Germany, imports, 2025-03, value: the CN8 codes of 7601 sum to 503,555,756. Adding `760120XX`
   (4,992,926) gives 508,548,682, exactly the published 7601. 7604 and 7606 match without residuals.
 - For the same month, the 16 headings plus `76XX` sum to 1,784,902,729, exactly the published 76.
+
+Requests for the two Germany checks, both ending in
+`?format=SDMX-CSV&startPeriod=2025-03&endPeriod=2025-03`:
+`{API}/sdmx/2.1/data/DS-045409/M.DE..{7601, 7604, 7606 and their 8-character codes}.1.` and
+`{API}/sdmx/2.1/data/DS-045409/M.DE..76+7601+7602+7603+7604+7605+7606+7607+7608+7609+7610+7611+7612+7613+7614+7615+7616+76XX.1.`
 
 ## 5. Indicators and units
 
@@ -122,7 +137,9 @@ Member states report trade with non-EU countries earlier than trade with each ot
 | 2026-10 | 177,792,467 | none |
 
 The latest **complete** month is therefore 2026-09. The app uses it everywhere, and ignores the
-partial 2026-10.
+partial 2026-10. **It is judged on `EU27_2020` only.** Some member states report earlier: CZ, EE, ES,
+GR, IE, LT, LV and PT already have Intra-EU data for 2026-10, so a rule per country would give
+different months.
 The constraint lists periods up to 2026-12, so it can't be used to find the latest month.
 
 ## 8. Limits and queued jobs
@@ -137,6 +154,11 @@ partners count as 278.
 | Up to 500,000 | The data, directly |
 | Up to 5,000,000 | HTTP 200 with an XML job number, or the data if Eurostat has it cached |
 | More | HTTP 413, `EXTRACTION_TOO_BIG` |
+
+Example of a refusal:
+`{API}/sdmx/2.1/data/DS-045409/M.EU27_2020....VALUE_IN_EUROS?format=SDMX-CSV&startPeriod=2025-01&endPeriod=2025-12`
+(estimated 247,544,544 rows). A refusal isn't guaranteed: the Phase 2 reviewer had a 94 million cell
+request queued, and it was still not ready after 900 seconds. The client always splits first.
 
 A queued job is followed at `{API}/1.0/async/status/{id}` (we saw `SUBMITTED`, then
 `AVAILABLE`; the client also accepts `PROCESSING`) and downloaded from `{API}/1.0/async/data/{id}`.

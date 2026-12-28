@@ -18,5 +18,8 @@ scope:
   reporters: [EU27_2020, AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU,
     LV, MT, NL, PL, PT, RO, SE, SI, SK]
   partner_aggregates: {extra_eu: EXT_EU27_2020, intra_eu: INT_EU27_2020}
+  # Every total in the partner dimension. Never add these to individual partners.
+  aggregate_partners: [WORLD, EXT_EU27_2020, INT_EU27_2020, EXT_EU, INT_EU, EXT_EA, INT_EA,
+    EXT_EA21, INT_EA21]
   product_prefixes: ["76", "8708", "281820", "2606"]
   flows: {import: "1", export: "2"}

@@ -163,7 +163,7 @@ host: all four checks passed, an earlier visit was found, and the range read too
 
 ```
 $ uv run pytest -q
-30 passed, 2 deselected in 1.03s
+33 passed, 2 deselected
 $ uv run pytest -q -s -m live -k smoke
 │ 2025-01-01 ┆ EU27_2020 ┆ TR ┆ 7604 ┆ 1 ┆ VALUE_IN_EUROS ┆ 7.8149322e7 ┆ 2026-12-16 11:00:00 │
 1 passed
@@ -189,7 +189,8 @@ sums of many records differ slightly. The figures outside 0.5% are therefore all
 EUR. One figure is in only one source. It is at
 most 8.59 EUR and less than 1 kg.
 
-This tests fetching, unit conversion and aggregation. Both sources are Eurostat, so it does not test
+This tests fetching, parsing and aggregation. It does not cover CN8 codes, supplementary quantities,
+the Extra-EU and Intra-EU totals, or the conversion to tonnes, which has a unit test. Both sources are Eurostat, so it does not test
 agreement with Jonbesh's workbooks. The golden values remain necessary.
 
 Real answers are recorded for a direct request, a rejection, an empty result and a queued job.

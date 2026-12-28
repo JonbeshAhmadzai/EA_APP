@@ -2,6 +2,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date, datetime
 
 import httpx
 import pytest
@@ -111,6 +112,33 @@ def test_changed_columns_are_reported(fake_client: FakeClient) -> None:
     text = HEADER.replace("OBS_VALUE", "OBS_VALUE,OBS_FLAG")
     with pytest.raises(EurostatSchemaError, match="OBS_FLAG"):
         fake_client(answers(httpx.Response(200, text=text))).fetch(QUERY)
+
+
+def test_every_column_is_parsed(fake_client: FakeClient) -> None:
+    frame = fake_client(answers(httpx.Response(200, text=HEADER + ROW))).fetch(QUERY)
+    assert frame.row(0, named=True) == {
+        "period": date(2025, 1, 1),
+        "reporter": "EU27_2020",
+        "partner": "TR",
+        "product": "7604",
+        "flow": "1",
+        "indicator": "VALUE_IN_EUROS",
+        "value": 78149322.0,
+        "source_updated": datetime(2026, 12, 16, 11, 0),
+    }
+
+
+def test_missing_value_stays_empty(fake_client: FakeClient) -> None:
+    text = HEADER + ROW.replace("78149322", "")
+    frame = fake_client(answers(httpx.Response(200, text=text))).fetch(QUERY)
+    assert frame["value"].to_list() == [None]
+
+
+def test_backoff_has_jitter(fake_client: FakeClient, sleeps: list[float]) -> None:
+    for _ in range(5):
+        with pytest.raises(EurostatUnavailable):
+            fake_client(answers(*[httpx.Response(503)] * 3)).fetch(QUERY)
+    assert len(set(sleeps[::2])) > 1
 
 
 JOB = "<a><queued><id>job-1</id><status>SUBMITTED</status></queued></a>"
