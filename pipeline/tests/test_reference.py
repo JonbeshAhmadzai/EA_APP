@@ -8,12 +8,14 @@ from pathlib import Path
 import httpx
 import polars as pl
 import pytest
+import yaml
 
 from comext_pipeline.eurostat import EurostatClient, EurostatSchemaError
 from comext_pipeline.eurostat.structure import parse_codelist, parse_constraint
 from comext_pipeline.reference import (
     Division,
     ReferenceDataError,
+    add_months_with_trade,
     assign_divisions,
     build_geo,
     build_products,
@@ -78,21 +80,48 @@ def test_every_cn8_code_has_exactly_one_division(products: pl.DataFrame) -> None
     assert set(products["division"].drop_nulls()) == {d.id for d in load_divisions()}
 
 
-@pytest.mark.parametrize(
-    ("code", "division"),
-    [
-        ("76042910", "extrusions"),
-        ("76082081", "extrusions"),
-        ("760120XX", "primary"),
-        ("7601XXXX", "primary"),
-        ("76XXXXXX", "aluminium_not_specified"),
-        ("28182000", "alumina"),
-    ],
-)
-def test_known_codes_are_in_the_expected_division(
-    products: pl.DataFrame, code: str, division: str
-) -> None:
-    assert products.filter(code=code)["division"].to_list() == [division]
+# Section 3 of the brief, plus "Aluminium, not specified".
+DIVISION_OF_HEADING = {
+    "7601": "primary",
+    "7602": "scrap",
+    "7603": "powders",
+    "7604": "extrusions",
+    "7605": "wire",
+    "7606": "rolled_plate",
+    "7607": "rolled_foil",
+    "7608": "extrusions",
+    "7609": "tube_fittings",
+    "7610": "structures",
+    **{f"76{i}": "other_articles" for i in range(11, 17)},
+    "76XX": "aluminium_not_specified",
+    "8708": "automotive_parts",
+    "2818": "alumina",
+    "2606": "bauxite",
+}
+
+
+def test_every_code_is_in_the_division_the_brief_gives(products: pl.DataFrame) -> None:
+    cn8 = products.filter(level="CN8")
+    assert dict(cn8.select("code", "division").iter_rows()) == {
+        code: DIVISION_OF_HEADING[code[:4]] for code in cn8["code"]
+    }
+
+
+def test_descriptions_belong_to_their_codes(products: pl.DataFrame) -> None:
+    descriptions = dict(products.select("code", "description").iter_rows())
+    assert descriptions["76011000"] == "Aluminium, not alloyed, unwrought"
+    assert descriptions["76042910"] == "Bars and rods of aluminium alloys"
+    assert descriptions["7601XXXX"] == "Trade of heading 7601, not elsewhere specified"
+
+
+@pytest.mark.parametrize("field", ["id", "name"])
+def test_divisions_cannot_share_an_id_or_name(tmp_path: Path, field: str) -> None:
+    first = {"id": "a", "name": "A", "codes": ["7601"]}
+    second = {"id": "b", "name": "B", "codes": ["7602"]} | {field: first[field]}
+    file = tmp_path / "groups.yaml"
+    file.write_text(yaml.safe_dump({"divisions": [first, second]}))
+    with pytest.raises(ReferenceDataError, match=f"share the {field}"):
+        load_divisions(file)
 
 
 def test_mapping_errors_list_the_codes() -> None:
@@ -128,8 +157,17 @@ def test_geography_separates_countries_from_totals(geo: pl.DataFrame, settings: 
     assert kinds["DE"] == ("country", "intra_eu")
     assert kinds["TR"] == ("country", "extra_eu")
     assert kinds["QA"] == ("country", "extra_eu")
-    assert kinds["QY"] == ("unspecified", "intra_eu")
-    assert kinds["QZ"] == ("unspecified", "extra_eu")
+    unspecified = {code: area for code, (kind, area) in kinds.items() if kind == "unspecified"}
+    assert {c for c, area in unspecified.items() if area == "intra_eu"} == {"QR", "QV", "QY"}
+    assert {c for c, area in unspecified.items() if area == "extra_eu"} == {
+        "QP",
+        "QQ",
+        "QS",
+        "QU",
+        "QW",
+        "QX",
+        "QZ",
+    }
     totals = {code for code, (kind, _) in kinds.items() if kind == "total"}
     assert totals == {*settings.scope.aggregate_partners, "EU27_2020"}
     assert geo.filter("is_reporter").height == 28
@@ -141,6 +179,50 @@ def test_a_new_eurostat_total_is_reported(
     scope: ScopeSettings = settings.scope.model_copy(update={"aggregate_partners": ("WORLD",)})
     with pytest.raises(ReferenceDataError, match="EXT_EU27_2020"):
         build_geo(allowed, {}, scope)
+
+
+def test_unaccepted_reporters_and_totals_are_reported(
+    allowed: dict[str, tuple[str, ...]], settings: Settings
+) -> None:
+    for field in ("reporters", "aggregate_partners"):
+        scope = settings.scope.model_copy(update={field: ("NOSUCH",)})
+        with pytest.raises(ReferenceDataError, match="NOSUCH"):
+            build_geo(allowed, {}, scope)
+
+
+def test_missing_names_are_reported(
+    allowed: dict[str, tuple[str, ...]], names: dict[str, str], settings: Settings
+) -> None:
+    with pytest.raises(ReferenceDataError, match=r"without a description.*76011000"):
+        build_products(
+            allowed["product"], names | {"76011000": ""}, load_divisions(), settings.scope
+        )
+    with pytest.raises(ReferenceDataError, match="without a name"):
+        build_geo(allowed, {}, settings.scope)
+
+
+def test_changed_partner_count_stops_the_refresh(
+    fake_client: Callable[[Callable[[httpx.Request], httpx.Response]], EurostatClient],
+    settings: Settings,
+) -> None:
+    body = (FIXTURES / "constraint.xml").read_bytes()
+    client = fake_client(lambda _request: httpx.Response(200, content=body))
+    changed = settings.model_copy(
+        update={"eurostat": settings.eurostat.model_copy(update={"partner_count": 277})}
+    )
+    with pytest.raises(ReferenceDataError, match="278 partners"):
+        fetch_reference(client, changed)
+
+
+def test_tables_are_sorted_so_row_order_never_changes(
+    products: pl.DataFrame, geo: pl.DataFrame
+) -> None:
+    shuffled = add_months_with_trade(
+        products.sample(fraction=1, shuffle=True, seed=1),
+        pl.DataFrame({"product": ["7601"], "period": [date(2025, 1, 1)]}),
+    )
+    assert shuffled["code"].to_list() == sorted(products["code"])
+    assert geo["code"].to_list() == sorted(geo["code"])
 
 
 def test_changed_structure_is_reported() -> None:

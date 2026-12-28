@@ -198,7 +198,7 @@ Real answers are recorded for a direct request, a rejection, an empty result and
 ### Known limitations
 - The chunked route is tested with simulated answers only. Phase 4 adds a recorded one.
 
-## Phase 3 — Reference data and divisions   Status: PASS (builder; awaiting review)
+## Phase 3 — Reference data and divisions   Status: PASS
 
 **Goal:** complete product, geography and division tables, with every code in one division.
 
@@ -213,7 +213,7 @@ Real answers are recorded for a direct request, a rejection, an empty result and
 
 ```
 $ uv run pytest -q
-48 passed, 2 deselected
+50 passed, 2 deselected
 ```
 The tests are in `pipeline/tests/test_reference.py`. They use Eurostat's real structure files,
 trimmed to our scope by `pipeline/scripts/make_structure_fixtures.py`.
@@ -241,3 +241,6 @@ totals.
 ### Known limitations
 - The partner list includes historic and very small territories. Many have no trade in scope.
 - Some Eurostat descriptions join several versions of a name with years. They are kept as published.
+
+### Date / commit SHA
+2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.

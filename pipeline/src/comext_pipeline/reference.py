@@ -32,7 +32,12 @@ class Division(BaseModel):
 
 def load_divisions(path: Path = GROUPS_PATH) -> list[Division]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))["divisions"]
-    return [Division.model_validate(group) for group in groups]
+    divisions = [Division.model_validate(group) for group in groups]
+    for field in ("id", "name"):
+        values = [getattr(d, field) for d in divisions]
+        if repeated := sorted({v for v in values if values.count(v) > 1}):
+            raise ReferenceDataError(f"Several divisions share the {field}: {repeated}")
+    return divisions
 
 
 def assign_divisions(cn8_codes: Sequence[str], divisions: Sequence[Division]) -> dict[str, str]:
