@@ -107,3 +107,69 @@ from finding 9, and all now fail a test. The sixth, rounding to whole tonnes, ha
 The SQL is right: every number I calculated again agrees, and Python and the browser give the same results. Findings 1
 and 2 must be fixed, because users would read false sentences about the main reporter, EU27. Findings 3 to 5 can be fixed at
 the same time.
+
+---
+
+# Re-check
+
+Commit: `ff0dcb5` (`phase-8-sql-engine`), changes since `d39fc14`. Date: 2026-12-28. New clone, new venv, new
+`node_modules`. The review above is unchanged and applies to `d39fc14`.
+
+On the unchanged code, `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (289 passed, 3 live tests
+deselected), `format:check`, `lint`, `test` (21), `build`, `test:e2e` (8) and gitleaks pass. **CI is green** for this
+commit. It failed for the commit before, `e53ed8c`, as the builder said. The SQL files and `analysis.py` are the same as in
+the first review, so its results on the numbers still apply.
+
+## The five findings
+
+1. **Fixed.** Report F's third block has its own sentences, and each says which trade it is about. `blockFindings` makes no
+   total from a table with several totals.
+2. **Fixed.** Report G says "of the percentage changes shown", and trade that stopped has its own sentence.
+3. **Fixed.** Amounts displayed as 0 and ties give no "largest" or "highest". Report C says "No imports … were recorded".
+4. **Fixed.** The browser test compares every number with its own cell, period and name. It noticed 14 of the 19 breaks in
+   `findings.ts` that I ran against it. The unit tests noticed 18 of those 19.
+5. **Fixed.** All 21 SQL, Python and settings breaks that survived last time now fail a test.
+
+## Are the sentences true?
+I made sentences for 1,750 random selections of the full shared base: all seven queries, EU27 and random member states, 23 partners,
+17 product choices, both flows and measures, latest months from 2024 to 2026. That gave 13,426 sentences in 3,244 tables.
+A separate script, with its own number formatting, read each sentence back and checked the amount, period, name,
+direction and scope, and every "largest", "highest" and "lowest". For report A it compared with all partners, not only the
+top rows.
+- **No sentence had a wrong number, period, name or direction,** and no table had more than 5.
+- In one case an unnamed partner was larger than "the largest supplier" (finding 6).
+- Whenever trade had stopped in report G, at least one sentence said so.
+
+## Do the tests notice broken code?
+
+| Changed | Changes | Not noticed |
+|---|---|---|
+| SQL, `analysis.py`, `views.yaml` | 33 | 2 |
+| `findings.ts`, unit tests | 42 | 2, of which one changes nothing |
+
+## New findings
+
+6. **Not blocking — `web/src/analysis/findings.ts:132`: "the largest supplier" can be smaller than a hidden partner.** Lithuania,
+   imports of alumina, all partners, euros, latest month 2025-02: "China was the largest supplier in 2024 with €64 thousand",
+   but a partner that Eurostat doesn't name (`QV`) had €138 thousand. It is in the rest row. This was 1 of 2,135
+   such sentences. "The largest named supplier" would always be true.
+7. **Not blocking — `docs/ANALYSIS_SPEC.md`, "Findings": the sentences don't name the product or the reporter.** "Total imports
+   from countries outside the EU in 2025 were 417,759 t" is about extrusions and the EU27. Under the report's title this
+   is clear. Copied into a slide it isn't, and in report D every block has the same kind of sentences. Decide this in
+   Phase 9 or 10.
+8. **Not blocking — three small gaps in the tests.** The code is right today. These changes pass:
+   - `findings.ts:138`: a share sentence without a share for the current year, which would say "and –"
+   - `cn8_breakdown.sql`: top 10 ties in reverse order of code, and `ytd_current` rounded to whole tonnes
+
+Also good to know, not a finding: with 5 sentences at most, report G doesn't always name every division that stopped (36
+tables), and report B says nothing about a top partner that stopped (26 tables). Nothing false is said.
+
+## Not verified
+- The comparison with Jonbesh's workbooks. Nobody has done it.
+- Browsers other than Chromium, and the queries on the published base over the network.
+- The builder's own lists of breaks. I used mine.
+- The large comparisons of Python with the browser and with the raw downloads, not repeated: the SQL didn't change.
+
+## Final verdict: APPROVED
+Both blocking findings are fixed, and I found no sentence with a wrong number. Findings 6 to 8 can be handled in a later
+phase.

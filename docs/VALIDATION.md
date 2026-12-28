@@ -558,7 +558,7 @@ trade, which concerns 0.3 t in 2025. The displayed numbers are the same.
 
 ---
 
-## Phase 8 — Shared SQL analysis engine   Status: AWAITING REVIEW
+## Phase 8 — Shared SQL analysis engine   Status: APPROVED
 
 **Goal:** calculate all seven reports with one set of queries, with the same result in Python and in the browser.
 
@@ -622,4 +622,4 @@ All five findings are fixed:
   the share chart and for the notes.
 
 ### Date / commit SHA
-2026-12-28 / the commit that adds this section
+2026-12-28 / approved at `ff0dcb5`. The re-check's findings 6 to 8 are handled in Phase 9.
