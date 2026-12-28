@@ -1,0 +1,273 @@
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const SCREENS = {
+  home: '/',
+  explorer: '/explorer',
+  analysis: '/analysis',
+  'report-a': '/analysis/division_summary',
+  'report-b': '/analysis/monthly_trend',
+  'report-c': '/analysis/partner_product_detail',
+  'report-d': '/analysis/cn8_breakdown',
+  'report-e': '/analysis/supplier_destinations',
+  'report-f': '/analysis/extra_intra',
+  'report-g': '/analysis/country_focus',
+  workspace: '/workspace',
+  presets: '/presets',
+  codes: '/codes',
+  status: '/status',
+  help: '/help',
+};
+const THEMES = ['light', 'dark'] as const;
+/** `SCREENSHOTS=1 pnpm test:e2e` renews the pictures. */
+const FOLDER = fileURLToPath(new URL('../../docs/handover/phase-9/', import.meta.url));
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+async function start(page: Page, theme: string, onboarded = true) {
+  await page.addInitScript(
+    ([theme, onboarded]) => {
+      localStorage.setItem('theme', String(theme));
+      if (onboarded) localStorage.setItem('onboarded', 'yes');
+    },
+    [theme, onboarded],
+  );
+}
+
+/** The page has loaded its figures, fonts and charts. */
+async function ready(page: Page) {
+  await expect(page.locator('h1').first()).toBeVisible();
+  await expect(page.getByText(/^(Loading|Running|Preparing) /)).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function expectAccessible(page: Page, name: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const bad = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
+  expect(
+    bad.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''} ${nodes[0]?.failureSummary ?? ''}`),
+    name,
+  ).toEqual([]);
+}
+
+async function picture(page: Page, name: string) {
+  if (!process.env.SCREENSHOTS) return;
+  // Long reports are cut off after their first chart.
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.screenshot({
+    path: join(FOLDER, `${name}.png`),
+    fullPage: true,
+    clip: { x: 0, y: 0, width: 1440, height: Math.min(height, 1500) },
+  });
+}
+
+for (const theme of THEMES) {
+  test(`every screen is accessible, ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on('pageerror', ({ message }) => errors.push(message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await start(page, theme);
+    for (const [name, path] of Object.entries(SCREENS)) {
+      await page.goto(path);
+      await ready(page);
+      if (name.startsWith('report-') && name !== 'report-g')
+        await expect(page.locator('figure svg').first()).toBeVisible();
+      if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
+      await expectAccessible(page, name);
+      await picture(page, `${name}-${theme}`);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`every state is accessible, ${theme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await start(page, theme, false);
+    await page.goto('/');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectAccessible(page, 'first run');
+    await picture(page, `state-first-run-${theme}`);
+    await page.getByRole('button', { name: 'Choose a report' }).click();
+    await expect(page).toHaveURL(/\/analysis$/);
+
+    await page.getByRole('link', { name: 'Division summary' }).click();
+    const show = page.getByLabel('Show screens as');
+    for (const [state, text] of [
+      ['loading', 'Loading Division summary'],
+      ['empty', 'No trade recorded for these settings'],
+      ['error', 'The figures could not be loaded'],
+      ['offline', 'Offline: cached data'],
+      ['browser', 'Use Chrome or Edge to save your workspace'],
+    ] as const) {
+      await show.selectOption(state);
+      await expect(page.getByText(text).first()).toBeVisible();
+      await expectAccessible(page, state);
+      await picture(page, `state-${state}-${theme}`);
+    }
+
+    await show.selectOption('normal');
+    await page.getByRole('link', { name: 'Presets' }).click();
+    await page.getByRole('button', { name: /^Delete Example: extrusions/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectAccessible(page, 'confirm');
+    await picture(page, `state-confirm-${theme}`);
+
+    await page.goto('/explorer');
+    await ready(page);
+    await page.getByRole('button', { name: 'Partners 4 selected' }).click();
+    await expect(page.getByPlaceholder('Search by name or code')).toBeFocused();
+    await expect(page.getByRole('dialog').getByRole('option').first()).toHaveText(/China/);
+    await expectAccessible(page, 'picker');
+    await picture(page, `state-picker-${theme}`);
+  });
+}
+
+test('the prototype can be clicked through', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/');
+  await page.getByRole('link', { name: /Who are the main partners/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Division summary');
+
+  // Another measure: other figures, and the address keeps it.
+  const total = page.getByRole('row', { name: /^Total/ }).first();
+  const tonnes = await total.textContent();
+  await page.getByRole('radio', { name: '€ thousand' }).check();
+  await expect(total).not.toHaveText(String(tonnes));
+  await page.reload();
+  await expect(page.getByRole('radio', { name: '€ thousand' })).toBeChecked();
+
+  // A sentence marks the cells that it quotes.
+  const sentence = page.getByRole('button', { name: /was the largest named supplier/ }).first();
+  await sentence.click();
+  await expect(sentence).toHaveAttribute('aria-pressed', 'true');
+  const marked = page.locator('td.outline-2');
+  await expect(marked).toHaveCount(1);
+  await expect(sentence).toContainText(String(await marked.textContent()));
+
+  // Edit it, and restore it.
+  const original = String(await sentence.textContent());
+  await page.getByRole('button', { name: 'Edit sentence 1', exact: true }).first().click();
+  await page.getByLabel('Sentence', { exact: true }).fill('My own words.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: /My own words/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore sentence 1' }).click();
+  await expect(page.getByRole('button', { name: original })).toBeVisible();
+
+  // Save a preset and find it back.
+  await page.getByRole('button', { name: 'Save as preset' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('My summary');
+  await page.getByRole('button', { name: 'Save preset' }).click();
+  await page.getByRole('link', { name: 'Presets' }).click();
+  await page.getByRole('link', { name: 'My summary', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '€ thousand' })).toBeChecked();
+
+  // Settings without example figures never show the wrong ones.
+  await page.getByRole('radio', { name: 'Intra-EU' }).check();
+  await expect(page.getByText('The prototype has no figures for these settings')).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the example' }).click();
+  await expect(page.getByRole('table').first()).toBeVisible();
+});
+
+test('the core flow works with the keyboard alone', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to the content' })).toBeFocused();
+  const reach = async (name: string | RegExp, role: 'link' | 'button' | 'radio') => {
+    const target = page.getByRole(role, { name }).first();
+    for (let presses = 0; presses < 60; presses += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`The keyboard doesn't reach ${String(name)}`);
+  };
+  await reach(/Which member states trade most/, 'link');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Top EU destinations for a supplier',
+  );
+  await reach(/^Partner Türkiye/, 'button');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('norw');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /^Partner Norway/ })).toBeFocused();
+  await reach('Imports', 'radio');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Exports' })).toBeChecked();
+});
+
+test('from a country to one of its products', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/analysis/country_focus');
+  await page.getByRole('link', { name: 'Extrusions' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partner and product detail');
+  await expect(page).toHaveURL(/partner=NO/);
+  await expect(page).toHaveURL(/product=extrusions/);
+});
+
+test('extracting asks first, and says where the figures come from', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/explorer');
+  await expect(page.getByRole('gridcell').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Extract from Eurostat' }).click();
+  await expect(page.getByRole('dialog')).toContainText('76061193, 76061292');
+  await page.getByRole('button', { name: 'Extract', exact: true }).click();
+  await expect(page.getByText('My pull', { exact: true })).toBeVisible();
+  // Months before the shared base can only be extracted.
+  await page.getByLabel('From month').fill('2015-01');
+  await expect(page.getByRole('button', { name: 'Show data' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Extract from Eurostat' })).toBeEnabled();
+});
+
+const GALLERY = fileURLToPath(new URL('../gallery/', import.meta.url));
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+};
+
+test.describe('component gallery', () => {
+  let server: Server;
+  test.beforeAll(async () => {
+    server = createServer((request, response) => {
+      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+      try {
+        const body = readFileSync(join(GALLERY, pathname === '/' ? 'index.html' : pathname));
+        const type = TYPES[extname(pathname) || '.html'] ?? 'application/octet-stream';
+        response.writeHead(200, { 'content-type': type }).end(body);
+      } catch {
+        response.writeHead(404).end();
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(4176, resolve));
+  });
+  test.afterAll(() => {
+    server.close();
+  });
+
+  for (const theme of THEMES) {
+    test(`every component is accessible, ${theme}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const meta = JSON.parse(readFileSync(join(GALLERY, 'meta.json'), 'utf8')) as {
+        stories: Record<string, unknown>;
+      };
+      const stories = Object.keys(meta.stories);
+      expect(stories.length).toBeGreaterThanOrEqual(14);
+      for (const story of stories) {
+        await page.goto(`http://localhost:4176/?story=${story}&theme=${theme}&mode=preview`);
+        await expect(page.locator('h1, [role=dialog]').first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectAccessible(page, story);
+      }
+    });
+  }
+});

@@ -35,3 +35,4 @@ coverage/
 !docs/handover/**/*.xlsx
 
 .DS_Store
+web/gallery/

@@ -166,3 +166,18 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 5. **One of the 18 golden values is not checked through a report:** the supplementary quantity of 76101000. No report
    shows that measure. Every publish still checks it.
 6. **Report F has its own query for the third block,** so that its grand total also comes from tested SQL.
+
+## Phase 9
+
+1. **The prototype shows real figures.** The brief asks for mock data. `pipeline/scripts/make_prototype_data.py` runs the real
+   report queries for one selection per report. With other settings, the prototype says that it has no figures.
+2. **Report tables are plain HTML tables, not AG Grid.** They are short, have grouped columns and marked cells, and are easier to
+   use with a screen reader. AG Grid shows the long results in Data explorer.
+3. **The components follow the approach of shadcn/ui** (Radix with Tailwind, kept in our own code), but were written for this
+   app, not generated. Short lists use the browser's own select.
+4. **Ladle shows the components.** It brings its own older Vite and some packages with install scripts. Those scripts are switched
+   off in `web/pnpm-workspace.yaml`, and Ladle works without them. It is not part of the app.
+5. **TanStack Query is not used yet.** Phase 10 decides, when there is something to fetch.
+6. **"Largest named supplier".** Partners that Eurostat doesn't name can be larger (finding 6 of the Phase 8 re-check).
+7. **Findings don't name the product or the reporter** (finding 7). The block title above them does. Phase 10 adds both
+   when sentences are copied or exported.

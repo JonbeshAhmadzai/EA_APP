@@ -623,3 +623,51 @@ All five findings are fixed:
 
 ### Date / commit SHA
 2026-12-28 / approved at `ff0dcb5`. The re-check's findings 6 to 8 are handled in Phase 9.
+
+---
+
+## Phase 9 — Design system and clickable prototype   Status: AWAITING REVIEW AND JONBESH'S APPROVAL
+
+**Goal:** show how the whole app will look and work, before it is connected to the data.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | A gallery page for every core component, in light and dark | **PASS**, 14 pages |
+| 2 | Pictures of every screen in both themes, in `docs/handover/phase-9/` | **PASS**, 46 pictures: 15 screens and 8 states |
+| 3 | No serious or critical `axe` violations on any screen | **PASS**, also for every state and gallery page |
+
+### Evidence
+
+```
+$ pnpm test:e2e
+  ✓  every screen is accessible, light
+  ✓  every state is accessible, light
+  ✓  every screen is accessible, dark
+  ✓  every state is accessible, dark
+  ✓  the prototype can be clicked through
+  ✓  the core flow works with the keyboard alone
+  ✓  from a country to one of its products
+  ✓  extracting asks first, and says where the figures come from
+  ✓  component gallery › every component is accessible, light
+  ✓  component gallery › every component is accessible, dark
+  18 passed
+```
+The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renews the pictures.
+
+**Does the accessibility check notice problems?** With a lighter grey for secondary text, it fails with `color-contrast`.
+
+**What the tests found:** a saved preset forgot its settings. Fixed.
+
+**From the Phase 8 re-check:** findings 6 and 8 are fixed. Each of the three code changes that finding 8 describes now fails a
+test. Finding 7 is decided in `docs/DECISIONS.md`.
+
+### Known limitations
+- Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.
+- Presets, notes and edited sentences are lost when the page closes. Phase 10 saves them.
+- `axe` finds only part of all accessibility problems. Nobody has tried a screen reader.
+- Designed for computers, not phones.
+
+### Date / commit SHA
+2026-12-28 / the commit that adds this section

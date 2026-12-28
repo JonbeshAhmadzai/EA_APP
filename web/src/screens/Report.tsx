@@ -1,0 +1,614 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { BookmarkPlus, ClipboardCopy, FileDown, Table2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Cell } from '../analysis/findings';
+import { monthLabel } from '../analysis/labels';
+import {
+  codesOf,
+  divisionName,
+  divisions,
+  EXTRACTED,
+  LATEST,
+  loadReports,
+  partnerName,
+  partners,
+  products,
+  type ReportRows,
+} from '../prototype/data';
+import {
+  example,
+  hasFigures,
+  reports,
+  type Choice,
+  type ReportDefinition,
+} from '../prototype/reports';
+import { usePrototype } from '../prototype/store';
+import {
+  destinationsBlock,
+  detailBlock,
+  focusBlock,
+  shareBlocks,
+  summaryBlock,
+  totalsBlock,
+  trendBlock,
+  type ReportBlock,
+} from '../report/build';
+import { Chart } from '../report/Chart';
+import { Findings } from '../report/Findings';
+import { ReportTable } from '../report/ReportTable';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Segmented, Select, TextField } from '../ui/Field';
+import { Picker } from '../ui/Picker';
+import { Empty, Loading, Notice, SourceBadge } from '../ui/Status';
+import { Page } from './Page';
+
+/** Partners that people may expect as reporters. */
+const MIRROR = ['GB', 'CH', 'NO', 'IS', 'LI', 'TR'];
+const reporters = partners.filter((partner) => partner.is_reporter);
+
+const productOptions = [
+  ...divisions.map(({ id, name, codes }) => ({
+    value: id,
+    label: name,
+    code: codes.join(' + '),
+    group: 'Divisions',
+  })),
+  ...products
+    .filter(({ level }) => level === 'HS4' || level === 'CN8')
+    .map(({ code, level, description }) => ({
+      value: code,
+      label: description,
+      short: code,
+      code,
+      group: level === 'HS4' ? 'Headings (HS4)' : 'Detailed products (CN8)',
+    })),
+];
+const partnerOptions = partners.map(({ code, name }) => ({ value: code, label: name, code }));
+
+function productName(product: string) {
+  return divisionName(product) || `Product ${product}`;
+}
+
+function blocksOf(
+  { letter }: ReportDefinition,
+  rows: ReportRows,
+  choice: Choice,
+  price: boolean,
+): ReportBlock[] {
+  const settings = { latest: LATEST, measure: choice.measure, flow: choice.flow };
+  const product = {
+    title: productName(choice.product),
+    codes: codesOf(choice.product) || choice.product,
+  };
+  const partner = partnerName(choice.partner);
+  const direction = choice.flow === 'import' ? 'from' : 'to';
+  switch (letter) {
+    case 'A':
+      return Object.entries(rows.A).map(([id, block]) =>
+        summaryBlock(block, settings, {
+          id,
+          title: divisionName(id),
+          codes: codesOf(id),
+          partners: choice.partners,
+        }),
+      );
+    case 'B':
+      return [trendBlock(rows.B, settings, { ...product, partners: choice.partners })];
+    case 'C':
+      return [
+        detailBlock(rows.C, settings, {
+          title: `${product.title} ${direction} ${partner}`,
+          codes: products.find(({ code }) => code === choice.product)?.description ?? '',
+          partner,
+          price,
+        }),
+      ];
+    case 'D':
+      return shareBlocks(
+        rows.D,
+        settings,
+        (code) => products.find((one) => one.code === code)?.description ?? 'Hidden products',
+        choice.partners,
+      );
+    case 'E':
+      return [
+        destinationsBlock(rows.E, settings, {
+          ...product,
+          title: `${product.title} ${direction} ${partner}`,
+          partner,
+        }),
+      ];
+    case 'F':
+      return [
+        summaryBlock(rows.F.extra_eu, settings, {
+          id: 'extra_eu',
+          title: 'Extra-EU',
+          partners: 'extra_eu',
+        }),
+        summaryBlock(rows.F.intra_eu, settings, {
+          id: 'intra_eu',
+          title: 'Intra-EU',
+          partners: 'intra_eu',
+        }),
+        totalsBlock(rows.F.totals, settings),
+      ];
+    case 'G':
+      return [
+        focusBlock(rows.G, settings, { title: `All divisions ${direction} ${partner}`, partner }),
+      ];
+  }
+}
+
+/** The settings, in one row above the report. */
+function Filters({
+  report,
+  choice,
+  onChange,
+}: {
+  report: ReportDefinition;
+  choice: Choice;
+  onChange: (change: Partial<Choice>) => void;
+}) {
+  const uses = (input: ReportDefinition['inputs'][number]) => report.inputs.includes(input);
+  return (
+    <section
+      aria-label="Settings"
+      className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-3 rounded-md border border-line bg-surface px-4 py-3"
+    >
+      {uses('partner') && (
+        <Picker
+          single
+          label="Partner"
+          className="w-44"
+          options={partnerOptions}
+          selected={[choice.partner]}
+          onChange={([partner]) => {
+            onChange({ partner });
+          }}
+        />
+      )}
+      {uses('product') && (
+        <Picker
+          single
+          label="Product"
+          className="w-60"
+          options={productOptions}
+          selected={[choice.product]}
+          onChange={([product]) => {
+            onChange({ product });
+          }}
+        />
+      )}
+      {uses('heading') && (
+        <Select
+          label="Heading"
+          className="w-52"
+          value={choice.heading}
+          options={products
+            .filter(({ level }) => level === 'HS4')
+            .map(({ code, description }) => ({ value: code, label: `${code} ${description}` }))}
+          onChange={(heading) => {
+            onChange({ heading });
+          }}
+        />
+      )}
+      {report.letter !== 'E' && (
+        <Select
+          label="Reporter"
+          className="w-36"
+          value={choice.reporter}
+          options={[
+            { value: 'EU27_2020', label: 'EU27' },
+            ...reporters.map(({ code, name }) => ({ value: code, label: name })),
+          ]}
+          onChange={(reporter) => {
+            onChange({ reporter });
+          }}
+        />
+      )}
+      <Segmented
+        label="Flow"
+        value={choice.flow}
+        options={[
+          { value: 'import', label: 'Imports' },
+          { value: 'export', label: 'Exports' },
+        ]}
+        onChange={(flow) => {
+          onChange({ flow });
+        }}
+      />
+      {uses('partners') && (
+        <Segmented
+          label="Partners"
+          value={choice.partners}
+          options={[
+            { value: 'extra_eu', label: 'Extra-EU' },
+            { value: 'intra_eu', label: 'Intra-EU' },
+            { value: 'all', label: 'All' },
+          ]}
+          onChange={(value) => {
+            onChange({ partners: value });
+          }}
+        />
+      )}
+      <Segmented
+        label="Measure"
+        value={choice.measure}
+        options={[
+          { value: 'qty_tonnes', label: 'Tonnes' },
+          { value: 'value_eur', label: '€ thousand' },
+        ]}
+        onChange={(measure) => {
+          onChange({ measure });
+        }}
+      />
+    </section>
+  );
+}
+
+function Block({
+  block,
+  storeKey,
+  choice,
+}: {
+  block: ReportBlock;
+  storeKey: string;
+  choice: Choice;
+}) {
+  const { sentences, editSentence } = usePrototype();
+  const [shown, setShown] = useState<{ index: number; cells: Cell[] }>();
+  const chart = block.chart && <Chart title={block.chart.title} spec={block.chart.spec} />;
+  return (
+    <section
+      id={block.id}
+      aria-labelledby={`${block.id}-title`}
+      className="scroll-mt-4 border-t border-line pt-4 pb-8 first:border-0 first:pt-0"
+    >
+      <h2 id={`${block.id}-title`} className="mb-3 flex flex-wrap items-baseline gap-x-2 text-lg">
+        {block.title}
+        {block.codes && (
+          <span className="text-base font-normal text-muted [font-stretch:100%]">
+            {block.codes}
+          </span>
+        )}
+      </h2>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-5">
+          {block.chartFirst && chart}
+          {block.tables.map((table) => (
+            <ReportTable
+              key={table.caption}
+              {...table}
+              marked={shown?.cells}
+              linkTo={(product, name) => (
+                <Link
+                  to="/analysis/$report"
+                  params={{ report: 'partner_product_detail' }}
+                  search={{ ...choice, product }}
+                  className="underline decoration-control underline-offset-2 hover:text-accent"
+                >
+                  {name}
+                </Link>
+              )}
+            />
+          ))}
+          {!block.chartFirst && chart}
+        </div>
+        <Findings
+          findings={block.findings}
+          edited={sentences[storeKey] ?? {}}
+          onEdit={(index, text) => {
+            editSentence(storeKey, index, text);
+          }}
+          shown={shown?.index}
+          onShow={(index, cells) => {
+            setShown(index === undefined ? undefined : { index, cells });
+            const [cell] = cells;
+            if (cell) {
+              document
+                .querySelector(
+                  `[id="${block.id}"] [data-cell="${String(cell.row)}:${cell.column}"]`,
+                )
+                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
+function Footer({ report, choice }: { report: ReportDefinition; choice: Choice }) {
+  const { letter, inputs } = report;
+  const ranked = letter !== 'C' && letter !== 'G';
+  return (
+    <footer className="border-t border-control pt-3 text-sm text-muted">
+      <p>
+        Source: Eurostat Comext DS-045409. Data as of {monthLabel(LATEST)}, extracted {EXTRACTED}.{' '}
+        {choice.flow === 'import' ? 'Imports' : 'Exports'},{' '}
+        {choice.measure === 'value_eur' ? '€ thousand' : 'tonnes'}.
+      </p>
+      <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+        <li>– means that no trade was recorded. 0 means less than half a unit.</li>
+        {ranked && (
+          <li>
+            The rest is every partner without its own row
+            {letter === 'E' ? '.' : ', including partners that Eurostat doesn’t name.'}
+          </li>
+        )}
+        {letter === 'D' && (
+          <li>A star marks the watch list, which is always shown, also outside the top 10.</li>
+        )}
+        <li>
+          Confidential products are counted in codes that end in XX. Eurostat doesn’t say what they
+          are.
+        </li>
+        {inputs.includes('partner') && MIRROR.includes(choice.partner) && (
+          <li>
+            {partnerName(choice.partner)} doesn’t report to Comext. These figures are what EU
+            countries declare.
+          </li>
+        )}
+      </ul>
+    </footer>
+  );
+}
+
+function SavePreset({
+  open,
+  onClose,
+  report,
+  choice,
+}: {
+  open: boolean;
+  onClose: () => void;
+  report: ReportDefinition;
+  choice: Choice;
+}) {
+  const { savePreset, say } = usePrototype();
+  const [name, setName] = useState(report.title);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Save as preset"
+      description="A preset remembers this report and its settings. It always opens with the latest figures."
+      actions={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            look="primary"
+            disabled={!name.trim()}
+            onClick={() => {
+              savePreset({
+                name: name.trim(),
+                report: report.id,
+                choice,
+                text: `${choice.flow === 'import' ? 'Imports' : 'Exports'}, ${choice.measure === 'value_eur' ? '€ thousand' : 'tonnes'}`,
+              });
+              say('Preset saved.');
+              onClose();
+            }}
+          >
+            Save preset
+          </Button>
+        </>
+      }
+    >
+      <TextField label="Name" value={name} onChange={setName} />
+    </Dialog>
+  );
+}
+
+/** `settings` are those in the address. The others have their default. */
+export default function Report({ id, settings }: { id: string; settings: Partial<Choice> }) {
+  const report = reports.find((one) => one.id === id);
+  if (!report) {
+    return (
+      <Page title="Report not found">
+        <Empty
+          title={`There is no report “${id}”`}
+          action={
+            <Link to="/analysis" className="text-accent underline underline-offset-2">
+              See all reports
+            </Link>
+          }
+        >
+          The address may be old or mistyped.
+        </Empty>
+      </Page>
+    );
+  }
+  return (
+    <ReportView
+      key={report.id}
+      report={report}
+      choice={{ ...example(report.letter), ...settings }}
+    />
+  );
+}
+
+function ReportView({ report, choice }: { report: ReportDefinition; choice: Choice }) {
+  const navigate = useNavigate();
+  const { preview, setPreview, say } = usePrototype();
+  const [loaded, setLoaded] = useState<{ key: string; rows: ReportRows }>();
+  const [price, setPrice] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { flow, measure } = choice;
+  const key = `${flow}-${measure}`;
+
+  useEffect(() => {
+    let current = true;
+    void loadReports(flow, measure).then((rows) => {
+      if (current) setLoaded({ key, rows });
+    });
+    return () => {
+      current = false;
+    };
+  }, [flow, measure, key]);
+
+  const rows = loaded?.key === key ? loaded.rows : undefined;
+  const blocks = useMemo(
+    () => (rows ? blocksOf(report, rows, choice, price) : []),
+    // The choice is a new object on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, report, price, choice.partner, choice.product, choice.partners],
+  );
+  const open = (search: Partial<Choice>) => {
+    void navigate({
+      to: '/analysis/$report',
+      params: { report: report.id },
+      search,
+      replace: true,
+    });
+  };
+
+  const content = () => {
+    if (preview === 'loading' || (preview === 'normal' && !rows))
+      return <Loading label={`Loading ${report.title}…`} rows={12} />;
+    if (preview === 'error')
+      return (
+        <Notice
+          tone="danger"
+          title="The figures could not be loaded"
+          action={
+            <Button
+              onClick={() => {
+                setPreview('normal');
+              }}
+            >
+              Try again
+            </Button>
+          }
+        >
+          The data server didn’t answer. Check your connection and try again. Your settings are
+          kept.
+        </Notice>
+      );
+    if (preview === 'empty')
+      return (
+        <Empty title="No trade recorded for these settings">
+          Eurostat has no figures for this combination since 2023. Try the other flow, another
+          product or another partner.
+        </Empty>
+      );
+    if (!hasFigures(report, choice))
+      return (
+        <Empty
+          title="The prototype has no figures for these settings"
+          action={
+            <Button
+              look="primary"
+              onClick={() => {
+                open({});
+              }}
+            >
+              Back to the example
+            </Button>
+          }
+        >
+          Only flow and measure change the figures here. The finished app answers every combination.
+        </Empty>
+      );
+    return (
+      <>
+        {blocks.length > 2 && (
+          <nav aria-label="Blocks" className="mb-5 flex flex-wrap gap-1.5">
+            {blocks.map((block) => (
+              <a
+                key={block.id}
+                href={`#${block.id}`}
+                className="rounded-sm border border-line bg-surface px-2 py-1 text-sm hover:border-accent"
+              >
+                {block.title}
+              </a>
+            ))}
+          </nav>
+        )}
+        {report.letter === 'C' && (
+          <label className="mb-4 flex w-fit items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-accent"
+              checked={price}
+              onChange={(event) => {
+                setPrice(event.target.checked);
+              }}
+            />
+            Show the average price (€/t)
+          </label>
+        )}
+        {blocks.map((block) => (
+          <Block
+            key={`${key}-${block.id}`}
+            block={block}
+            choice={choice}
+            storeKey={`${report.id}-${key}-${block.id}`}
+          />
+        ))}
+        <Footer report={report} choice={choice} />
+      </>
+    );
+  };
+
+  return (
+    <Page
+      title={report.title}
+      intro={report.question}
+      actions={
+        <>
+          <Button
+            onClick={() => {
+              say('The finished app copies the SQL query and the settings.');
+            }}
+          >
+            <ClipboardCopy aria-hidden /> Copy query
+          </Button>
+          <Button
+            onClick={() => {
+              setSaving(true);
+            }}
+          >
+            <BookmarkPlus aria-hidden /> Save as preset
+          </Button>
+          <Button
+            onClick={() => {
+              void navigate({ to: '/explorer' });
+            }}
+          >
+            <Table2 aria-hidden /> Open in Data explorer
+          </Button>
+          <Button
+            look="primary"
+            onClick={() => {
+              say('The prototype doesn’t make files. The finished app saves an Excel file here.');
+            }}
+          >
+            <FileDown aria-hidden /> Export to Excel
+          </Button>
+        </>
+      }
+    >
+      <Filters
+        report={report}
+        choice={choice}
+        onChange={(next) => {
+          open({ ...choice, ...next });
+        }}
+      />
+      <div className="mb-4">
+        <SourceBadge source="base" extracted={EXTRACTED} />
+      </div>
+      {content()}
+      <SavePreset
+        open={saving}
+        onClose={() => {
+          setSaving(false);
+        }}
+        report={report}
+        choice={choice}
+      />
+    </Page>
+  );
+}
