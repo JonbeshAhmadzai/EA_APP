@@ -789,3 +789,64 @@ its own SQL: 0 different. All ten findings are handled:
 
 ### Date / commit SHA
 2026-12-28 / approved at `c5d43cc`. The fixes after it are in the last commit of `phase-10-web-app`.
+
+---
+
+## Phase 11 — Scheduler and refresh   Status: ready for review
+
+**Goal:** new months and Eurostat's corrections arrive every month without anybody's work, and wrong figures never go online.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | A run started by hand succeeds, the manifest updates, and the app shows it | **PASS**, started with a tag instead of the button (`docs/DECISIONS.md`, Phase 11). "Data as of" stays September 2026: Eurostat has no newer complete month |
+| 2 | A value altered in a test copy is corrected by the refresh, and logged | **PASS** |
+| 3 | A failing golden check blocks publishing, and the old manifest stays | **PASS.** Whether GitHub's email arrives can only be seen by Jonbesh: **open** |
+| 4 | The minutes fit the free allowance of a private repository | **PASS**, see below |
+
+### Evidence
+
+**1. A real refresh:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52368947196>, 57 minutes, 53 of them for Eurostat's answers and the
+checks. It downloaded 2025-09 to 2026-09 again, published, and compared the live site with the manifest. The live `manifest.json`
+then had `built_at` 2026-12-28T20:24:04Z and a second entry in `history`. Eurostat had corrected nothing since the morning. The app,
+opened with the live base, shows both refreshes in Data status.
+
+**2. Corrections.** In a copy of the real base, the EU27's imports of 76042910 from Turkey in 2026-03 were changed from 1,772,900 to 1 euro,
+with a manifest that fits. Publishing the real download of 2026 again gave 1,772,900. All data files were the same as in the live base, and the
+log said:
+```
+{"month": "2026-03", "added": 0, "removed": 0, "changed": 1}
+```
+This used `publish`, the last step of a refresh, with a download from before. `pipeline/tests/test_refresh.py` tests the whole refresh
+the same way against an invented Eurostat, also with rows that appear and disappear.
+
+**3. A failing check:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52368830940>, with one golden value doubled, in a commit that is on no branch:
+```
+1 golden values don't match:
+  7601 EU27_2020 EXT_EU27_2020 import 2025-03 qty_tonnes: golden 928586.824, base 464293.412
+```
+The step "Publish" was skipped. An earlier run with the same change had failed too, and after it `gh-pages` was still at `7924717` and the live
+manifest was the same, byte for byte.
+
+**4. Minutes.** A refresh takes about 57 minutes a month. A push costs about 8 minutes of checks. With 2,000 free minutes a month, a private
+repository would have room for a refresh and about 240 pushes. The repository is public, where minutes are free. A backfill may take
+8 hours (9 years at the speed of the slow refresh above), once a year.
+
+**Backfill of one year:** <https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52380587218>, started with a tag for 2026 only, 8 minutes. It
+published 2026-01 to 2026-09, and the live check passed. More than one year in one run was not tried.
+
+**Tests:** 308 Python tests, 67 unit tests of the app, and all browser tests on GitHub.
+
+**What the tests found, fixed:** two refreshes in the same second had the same name. This failed on GitHub's faster computers only.
+
+### Known limitations
+- The schedule itself has not run yet. The first time is 2027-01-20, after this branch is on `main`.
+- GitHub may pause the schedule after 60 days without activity. Data status warns after 45 days without a refresh.
+- Corrections of months older than 13 months only come with a backfill, by hand.
+- Eurostat's speed varies: on the same evening, 13 months took 53 minutes and 9 months took 6. If a download fails three times, the run fails and must be started again.
+- If Eurostat adds a partner or changes a total, the refresh stops on purpose until the settings are updated.
+- The raw files of 2018 to 2025 are on Jonbesh's computer only, until the first complete backfill.
+
+### Date / commit SHA
+2026-12-28 / the tip of `phase-11-refresh`
