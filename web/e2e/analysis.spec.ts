@@ -32,6 +32,8 @@ interface Result {
 }
 
 const cases = JSON.parse(readFileSync(here('../../sql/tests/cases.json'), 'utf8')) as Case[];
+// One server for the whole file.
+test.describe.configure({ mode: 'default' });
 let python: Result[];
 let server: ViteDevServer;
 

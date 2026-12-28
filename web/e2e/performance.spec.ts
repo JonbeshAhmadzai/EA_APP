@@ -3,6 +3,7 @@ import { chromium, type Page } from '@playwright/test';
 import lighthouse, { desktopConfig as desktop } from 'lighthouse';
 import { expect, open, prepare, ready, test } from './app';
 
+test.describe.configure({ mode: 'default' });
 test.use({ viewport: { width: 1440, height: 900 } });
 
 /** From the click to the new figures on the screen, measured in the page. */
@@ -47,7 +48,7 @@ test('a table of 50,000 rows scrolls smoothly', async ({ page }) => {
     .first()
     .evaluate(async (cell) => {
       let element: Element = cell;
-      while (element.scrollHeight < 100_000 && element.parentElement)
+      while (element.scrollHeight - element.clientHeight < 100_000 && element.parentElement)
         element = element.parentElement;
       const gaps: number[] = [];
       let last = performance.now();

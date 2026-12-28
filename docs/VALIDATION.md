@@ -693,3 +693,72 @@ continue", which is taken as the approval of the design.
 ### Date / commit SHA
 2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
 Phase 10.
+
+## Phase 10 — Web app   Status: waiting for the review
+
+**Goal:** connect the approved design to the real figures, and keep people's own work in their browser.
+
+### Gate
+
+All tests use the production build in Chromium.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Analysis: extrusions, EU27 imports from outside the EU, top 10 with rest and total, then €, then Excel | **PASS.** `openpyxl` compares 84 figures with Python. The 12,198 rows of the sheet `data` add up to the same totals |
+| 1b | Data explorer: 7606, EU27 imports, 2024 to the latest month, table, chart, CSV, Excel, and open as report D | **PASS.** 8,572 rows, the same in both files |
+| 2 | A preset and a note are there after a restart of the browser | **PASS**, also an edited sentence |
+| 3 | Backup, clear the site data, restore. A damaged file is refused | **PASS.** Four damaged files change nothing |
+| 4 | Extract a code outside the shared base | **PASS.** "My pull" with its date, and used by report C from 2016 |
+| 5 | Without a connection | **PASS.** The test stops the server of the app too |
+| 6 | Performance budgets | **PASS**, see below |
+| 7 | No serious or critical `axe` violations, and the main flow with the keyboard | **PASS**, 15 screens and 11 states, in both themes |
+| 8 | No calculation of trade figures in components | **PASS**, by the lint rule `app/no-figures`, which reads the types |
+
+### Evidence
+
+```
+$ pnpm -C web test:e2e          (one test at a time, 2026-12-28)
+  39 passed, then the memory limit that Claude had set for the run (1.8 GB) stopped it in test 40
+$ the other four on their own
+  ✓  a second tab leaves the workspace alone, and says so
+  ✓  the app opens and shows figures within the budgets
+  ✓  a table of 50,000 rows scrolls smoothly
+  ✓  Lighthouse finds the app fast and accessible
+$ LIVE=1 pnpm exec playwright test -g @live
+  ✓  directly from Eurostat › an extract      access-control-allow-origin: *
+$ pnpm -C web test              57 passed
+$ uv run pytest                 all passed
+```
+
+**Performance.** The tests serve the figures from the same computer. The last column is from this computer with the live base.
+
+| Budget | Test | Live base |
+|---|---|---|
+| App opens again: 2.5 s | 0.5 s | not measured |
+| Other settings on loaded files: 1 s | 0.3 to 0.4 s | 0.4 s |
+| First report, one division: 5 s | 3.9 s | 4.0 s |
+| 50,000 rows scroll smoothly | 51,947 rows: 17 ms per picture, 95% within 27 ms | – |
+
+Home needs 5.6 to 6.5 s for its first figures in an empty browser: it shows all ten product groups. Lighthouse gives 100 for
+performance, accessibility and best practices. Its times (0.2 s) are for the first screen, before the figures.
+
+**What the tests found, all fixed:**
+- On a server that sends `Vary: Origin`, the app didn't open without a connection.
+- A backup file that is cut off stopped the database without a message. Its length is now checked first.
+- "Start with an empty workspace" didn't remove the damaged file.
+- A saved extract opened with the wrong query.
+- Enter in "Save as preset" closed the dialog without saving.
+- After a click in a list, typing no longer searched.
+
+**From Phase 9:** findings 9 to 13, 26 and 27 of the review are handled, except the last month with trade for countries, which comes
+with Phase 11.
+
+### Known limitations
+- Some figures of the browser tests are invented (`docs/DECISIONS.md`). The queries are compared with real figures only.
+- Two tabs with the app use a lot of memory. On a computer with 8 GB, keep it open in one.
+- Only Chromium on Linux was tried. Edge, Windows and the work laptop come in Phase 12.
+- Nobody has tried a screen reader.
+- Eurostat's answer to a very large extract was not tried live, only a small one.
+
+### Date / commit SHA
+2026-12-28 / the tip of `phase-10-web-app`

@@ -38,8 +38,8 @@ const SCREENS = {
   status: '/status',
   help: '/help',
 };
-/** `SCREENSHOTS=1 pnpm test:e2e` renews the pictures. */
-const FOLDER = here('../../docs/handover/phase-10/');
+/** `SCREENSHOTS=1 pnpm test:e2e` makes pictures. Some of their figures are invented, so they are not kept. */
+const FOLDER = here('../test-data/pictures/');
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -53,25 +53,30 @@ async function picture(page: Page, name: string) {
 }
 
 for (const theme of THEMES) {
-  test(`every screen is accessible, ${theme}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors: string[] = [];
-    page.on('pageerror', ({ message }) => errors.push(message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+  for (const names of [
+    ['home', 'explorer', 'analysis', 'workspace', 'presets'],
+    ['report-a', 'report-b', 'report-c', 'report-d'],
+    ['report-e', 'report-f', 'report-g', 'codes', 'status', 'help'],
+  ] as const)
+    test(`every screen is accessible, ${theme}: ${names.join(', ')}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors: string[] = [];
+      page.on('pageerror', ({ message }) => errors.push(message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await useTheme(page, theme);
+      for (const name of names) {
+        await page.goto(SCREENS[name]);
+        await ready(page);
+        if (name === 'home' || (name.startsWith('report-') && name !== 'report-g'))
+          await expect(page.locator('figure svg').first()).toBeVisible();
+        if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
+        await expectAccessible(page, name);
+        await picture(page, `${name}-${theme}`);
+      }
+      expect(errors).toEqual([]);
     });
-    await useTheme(page, theme);
-    for (const [name, path] of Object.entries(SCREENS)) {
-      await page.goto(path);
-      await ready(page);
-      if (name === 'home' || (name.startsWith('report-') && name !== 'report-g'))
-        await expect(page.locator('figure svg').first()).toBeVisible();
-      if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
-      await expectAccessible(page, name);
-      await picture(page, `${name}-${theme}`);
-    }
-    expect(errors).toEqual([]);
-  });
 
   test(`every state is accessible, ${theme}`, async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
@@ -653,6 +658,8 @@ const TYPES: Record<string, string> = {
 };
 
 test.describe('component gallery', () => {
+  // One server for both.
+  test.describe.configure({ mode: 'default' });
   let server: Server;
   test.beforeAll(async () => {
     server = createServer((request, response) => {
