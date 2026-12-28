@@ -66,14 +66,14 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 ### Date / commit SHA
 2026-12-28 / code `e6166ea`, CI run on `78bebb8`
 
-## Phase 1 — Browser feasibility   Status: FAIL (criteria 2 and 6 need R2 and Render)
+## Phase 1 — Browser feasibility   Status: FAIL (criteria 2 and 6 need GitHub Pages and Render)
 
 **Goal:** prove the risky browser parts before building on them.
 
 | # | Criterion | Result |
 |---|---|---|
 | 1 | OPFS data survives a reload and a browser restart | **PASS** |
-| 2 | Parquet over 20 MB read from R2 with range requests | **PASS against a local stand-in; R2 PENDING** |
+| 2 | Parquet over 20 MB read with range requests (R2 replaced by GitHub Pages) | **PASS against a local stand-in; our own Pages site PENDING** |
 | 3 | Comext from the browser | **PASS: direct OK** |
 | 4 | Proxy rejects other URLs | **Not applicable:** no proxy is needed |
 | 5 | Exported `.xlsx` has its style, formats and image in `openpyxl` | **PASS** |
@@ -84,7 +84,7 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 ```
 $ pnpm -C web build && pnpm -C web test:e2e
   ✓ every check passes, using only our own origin, the data host and Eurostat
-file 48021344 bytes; 5 range GETs, 1408864 bytes
+file 48021344 bytes; 6 range GETs, 1408865 bytes
   ✓ Parquet is read with range requests, not a full download
   ✓ workspace data survives a reload and a browser restart
   ✓ a second tab reports that the workspace is in use and leaves it intact
@@ -95,7 +95,19 @@ file 48021344 bytes; 5 range GETs, 1408864 bytes
 ```
 
 **2.** The stand-in is `web/e2e/range-server.ts`: another origin, with CORS, logging each request.
-The query read 2.9% of the file.
+It ignores
+ranges on `HEAD`, as GitHub Pages does. The query read 2.9% of the file.
+
+The same settings were also tried in Chromium on a public file on GitHub Pages
+(`vega.github.io/vega-datasets/data/flights-3m.parquet`):
+```
+HEAD 200 13485188
+GET 206 bytes 0-0/13493022
+HEAD 200 13493022
+GET 206 bytes 13484032-13493021/13493022
+{"n":3000000} GET bytes 8991 of 13493022
+```
+The first `HEAD` reports the compressed size. DuckDB takes the size from the second.
 
 **3.** `LIVE=1 pnpm -C web test:e2e --grep @live` calls Eurostat from Chromium with no proxy. Headers
 on 2026-12-28 for the query in `web/src/feasibility/config.ts`:

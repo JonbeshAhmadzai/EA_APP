@@ -25,8 +25,11 @@
 1. **DuckDB-Wasm pinned to exactly 1.32.0.** The 1.33.1-dev57.0 build, tagged `latest` on npm,
    opens `opfs://` files but writes nothing: the file stays at 0 bytes and data is lost on reload.
    Upgrade only if the restart test passes.
-2. **`forceFullHTTPReads: false` is set explicitly.** With 1.32.0, range requests were not used
-   without it.
+2. **DuckDB's HTTP settings are explicit.** With 1.32.0, range requests were not used until
+   `forceFullHTTPReads` was set to `false`. GitHub Pages ignores ranges on `HEAD`, so
+   `reliableHeadRequests` is `false` and `allowFullHTTPReads` is `true`, which makes DuckDB probe
+   with a `GET`. A server without range support would now cause a full download instead of an
+   error; the browser test checks that this doesn't happen.
 3. **The Parquet extension is served from our own site.** DuckDB-Wasm otherwise downloads it from
    `extensions.duckdb.org` in every user's browser. The build fetches it, pinned by SHA-256.
 4. **No CORS proxy.** Comext answers browsers directly (`Access-Control-Allow-Origin: *`), so the
@@ -35,3 +38,13 @@
    attribute that `openpyxl` rejects.
 6. **Integer sums are cast to `BIGINT` in SQL.** DuckDB's `sum` returns a 128-bit integer, which
    arrives in JavaScript as text.
+7. **GitHub Pages replaces Cloudflare R2 for the shared base** (2026-12-28). R2 would charge
+   Jonbesh, and the brief allows free tiers only. Pages needs no card and allows cross-origin
+   range reads. Consequences:
+   - The repo must stay public, because free accounts get Pages for public repos only.
+   - The budget falls from 8 GB to 1 GB, the Pages site limit, with 100 GB of traffic a month (a
+     soft limit). Phase 6 must project the size before the backfill.
+   - Pages can't restrict which sites read the data, so the CORS check in Phase 12 no longer
+     applies. The data is public Eurostat data.
+   - The `raw/` audit files need another home. Decide in Phase 4.
+   - The `R2_*` secrets are not needed, and there are no storage credentials to protect.

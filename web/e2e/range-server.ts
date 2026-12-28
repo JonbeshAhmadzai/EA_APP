@@ -7,7 +7,10 @@ export interface LoggedRequest {
   bytes: number;
 }
 
-/** Stand-in for R2: serves one file from another origin with CORS, and logs every request. */
+/**
+ * Stand-in for GitHub Pages: serves one file from another origin with CORS, ignores ranges on HEAD
+ * requests, and logs every request.
+ */
 export async function startRangeServer(file: string, port: number) {
   const { size } = statSync(file);
   const log: LoggedRequest[] = [];
@@ -20,7 +23,7 @@ export async function startRangeServer(file: string, port: number) {
     if (method === 'OPTIONS') return res.writeHead(204).end();
 
     const range = req.headers.range;
-    const match = /^bytes=(\d+)-(\d*)$/.exec(range ?? '');
+    const match = method === 'GET' ? /^bytes=(\d+)-(\d*)$/.exec(range ?? '') : null;
     const start = match ? Number(match[1]) : 0;
     const end = match?.[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
     const bytes = end - start + 1;

@@ -27,10 +27,11 @@ export async function openWorkspace(): Promise<Database> {
     path: WORKSPACE,
     accessMode: duckdb.DuckDBAccessMode.READ_WRITE,
     // Read only the byte ranges a query needs. DuckDB-Wasm 1.32 downloads whole files unless told
-    // otherwise. If a server doesn't support ranges, fail loudly.
+    // otherwise. GitHub Pages ignores ranges on HEAD requests, so DuckDB must probe with a GET; it
+    // only does that when full reads are allowed as a fallback.
     filesystem: {
-      reliableHeadRequests: true,
-      allowFullHTTPReads: false,
+      reliableHeadRequests: false,
+      allowFullHTTPReads: true,
       forceFullHTTPReads: false,
     },
     query: { castBigIntToDouble: true },
