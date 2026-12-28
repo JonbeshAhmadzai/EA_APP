@@ -152,3 +152,17 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    and runs all of them in the browser.
 5. **The sample pack is drawn with matplotlib,** only for this pack. The app will use ECharts and ExcelJS, so its design
    will differ. Content, order and numbers stay.
+
+## Phase 8
+
+1. **The report queries are shared as files.** Python and the browser run the same `sql/views/*.sql`. DuckDB-Wasm only takes
+   parameters by position, so `web/src/analysis/queries.ts` turns `$name` into `$1`, `$2`, ….
+2. **Results must be exactly equal, without a tolerance.** Python runs DuckDB 2.0 and the browser 1.4. The comparison
+   found one difference, a 12-month average that rounded to another third decimal. It is now added up with
+   `DECIMAL`, which is exact.
+3. **Findings are made in the browser only,** because only the app shows them.
+4. **The fixture is a small part of the real base** (`sql/tests/fixture/`, 1.1 MB), made by
+   `pipeline/scripts/make_view_fixture.py`. These are published Eurostat figures.
+5. **One of the 18 golden values is not checked through a report:** the supplementary quantity of 76101000. No report
+   shows that measure. Every publish still checks it.
+6. **Report F has its own query for the third block,** so that its grand total also comes from tested SQL.

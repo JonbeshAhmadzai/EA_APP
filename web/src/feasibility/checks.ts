@@ -1,3 +1,4 @@
+import { ownExtensionsSql } from '../database/duckdb';
 import { COMEXT_TEST_URL, RANGE_TEST_URL } from './config';
 import type { Database } from './database';
 import { buildSampleWorkbook } from './excel';
@@ -13,10 +14,7 @@ export async function checkWorkspace(db: Database): Promise<string> {
 }
 
 export async function checkParquet(db: Database): Promise<string> {
-  // DuckDB-Wasm would otherwise download its Parquet extension from extensions.duckdb.org.
-  await db.query(
-    `SET custom_extension_repository = '${new URL('/duckdb-extensions', location.href).href}'`,
-  );
+  await db.query(ownExtensionsSql());
   const started = performance.now();
   const [row] = await db.query(
     `SELECT count(*) AS n, sum(id)::BIGINT AS total FROM read_parquet('${RANGE_TEST_URL}')

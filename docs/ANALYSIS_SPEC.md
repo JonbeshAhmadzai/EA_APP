@@ -103,7 +103,7 @@ they apply, it also shows notes on:
 - **Sort and top N:** partners from left to right, largest first on `y`. Top 5, adjustable from 3 to 10.
 - **Number format:** as above.
 - **Chart:** one line per top partner, continuous over the years. The rest and the total are only in the table.
-- **SQL:** `monthly_trend.sql` (Phase 8).
+- **SQL:** `monthly_trend.sql`.
 
 ### C. Partner and product detail
 - **Question:** how does trade in one product with one partner develop?
@@ -116,7 +116,7 @@ they apply, it also shows notes on:
 - **Chart:** columns per month for the chosen measure, and a line with the 12-month average: the month and the 11
   before it, in the same unit and on the same axis. Months without trade count as 0 in the average.
   The average for early 2022 also uses months of 2021, which are not shown.
-- **SQL:** `partner_product_detail.sql` (Phase 8).
+- **SQL:** `partner_product_detail.sql`.
 
 ### D. CN8 breakdown with market share
 - **Question:** who supplies each detailed product, and with what share?
@@ -156,7 +156,8 @@ they apply, it also shows notes on:
 - **Sort and top N:** largest first on `y`, top 10. The third block has a fixed order.
 - **Number format:** as above.
 - **Chart:** the chart of report A for the first two blocks. None for the third.
-- **SQL:** `partner_summary.sql`, once with `extra_eu` and once with `intra_eu`. The third block uses their total rows.
+- **SQL:** `partner_summary.sql`, once with `extra_eu` and once with `intra_eu`. `extra_intra_totals.sql` for the third
+  block.
 
 ### G. Country focus
 - **Question:** what does the reporter trade with one partner?
@@ -168,7 +169,7 @@ they apply, it also shows notes on:
 - **Sort and top N:** the order of `config/product_groups.yaml`. No top N.
 - **Number format:** as above.
 - **Chart:** none.
-- **SQL:** `country_focus.sql` (Phase 8).
+- **SQL:** `country_focus.sql`.
 
 ## Findings
 

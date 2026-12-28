@@ -70,6 +70,7 @@ reports:
     id: extra_intra
     title: Extra-EU and Intra-EU
     sql: partner_summary
+    totals_sql: extra_intra_totals
     inputs: [product]
     blocks: [extra_eu, intra_eu, totals]
     columns: [y2, y1, y, ytd_prior, ytd_current, pct_year, pct_ytd]

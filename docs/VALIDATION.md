@@ -555,3 +555,63 @@ trade, which concerns 0.3 t in 2025. The displayed numbers are the same.
 
 ### Date / commit SHA
 2026-12-28 / approved at `26a6fa1`. The re-check's findings 8 and 9 are handled in Phase 8.
+
+---
+
+## Phase 8 — Shared SQL analysis engine   Status: AWAITING REVIEW
+
+**Goal:** calculate all seven reports with one set of queries, with the same result in Python and in the browser.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Report SQL reproduces every golden value within 0.5%, and layouts match the specification | **PASS** for 17 of 18. No report shows the measure of the last one (`docs/DECISIONS.md`) |
+| 2 | Python and DuckDB-Wasm give identical results | **PASS**, 20 cases, no tolerance |
+| 3 | Edge cases | **PASS** |
+| 4 | Findings only contain numbers that the report shows | **PASS** |
+
+### Evidence
+
+**Golden values.** `test_reports_reproduce_the_golden_values` gets each value out of report B (a trade area) or
+report C (one partner).
+
+**Layouts.** The tests on small tables compare whole rows with the rules in `docs/ANALYSIS_SPEC.md`: order, ties, rest and total,
+year-to-date, headers.
+
+**Same result in the browser,** from Playwright with headless Chromium and the same Parquet files:
+```
+$ pnpm test:e2e
+DuckDB v1.4.3 in the browser, 20 cases
+  ✓  every query gives the same rows in Python and in the browser
+  ✓  headers are the same in Python and in the browser
+663 numbers checked
+  ✓  findings only contain numbers that their report shows
+```
+
+**Edge cases,** in `pipeline/tests/test_analysis.py` and `sql/tests/cases.json`:
+- fewer partners than the top 10, or none
+- a partner without trade in one year, and new partners
+- hidden products (`XX` codes) and hidden partners, and missing values
+- latest month January, June and December
+- divisions and products without trade
+
+**Against the raw downloads.** A separate script calculated reports B, C, F and G again for imports and exports, in tonnes and
+euros, without our SQL:
+```
+8074 compared 0 different
+```
+
+**Do the tests notice broken SQL?** 36 deliberate breaks in the seven queries, including reversed sorts, each fail a
+test. Together with the 35 of Phase 7, this covers the gaps in SQL that the Phase 7 review listed (finding 9).
+
+**From the Phase 7 re-check:** report E in the sample pack now has the note on confidential trade.
+
+### Known limitations
+- Only Chromium was tested. Edge, Firefox and Safari follow in Phase 12.
+- The app doesn't show the reports yet. That is Phase 10.
+- The sample pack script still has no tests of its own. The app replaces it, and needs tests for the choice of partners in
+  the share chart and for the notes.
+
+### Date / commit SHA
+2026-12-28 / the commit that adds this section

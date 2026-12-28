@@ -1,8 +1,5 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
-import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
-import mvpWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url';
-import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
-import mvpWasm from '@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url';
+import { startDuckDB } from '../database/duckdb';
 
 const WORKSPACE = 'opfs://workspace.duckdb';
 
@@ -13,16 +10,9 @@ export interface Database {
   query: (sql: string) => Promise<Row[]>;
 }
 
-/** Starts DuckDB-Wasm from our own origin (no CDN) and opens the workspace saved in OPFS. */
+/** Opens the workspace saved in OPFS. */
 export async function openWorkspace(): Promise<Database> {
-  const bundle = await duckdb.selectBundle({
-    mvp: { mainModule: mvpWasm, mainWorker: mvpWorker },
-    eh: { mainModule: ehWasm, mainWorker: ehWorker },
-  });
-  if (!bundle.mainWorker) throw new Error('No DuckDB worker available for this browser');
-
-  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(bundle.mainWorker));
-  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  const db = await startDuckDB();
   await db.open({
     path: WORKSPACE,
     accessMode: duckdb.DuckDBAccessMode.READ_WRITE,

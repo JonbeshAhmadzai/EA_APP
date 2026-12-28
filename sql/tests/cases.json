@@ -1,0 +1,22 @@
+[
+  {"name": "A: extrusions", "view": "partner_summary", "parameters": {"latest": "2026-09-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "A: exports in euros, all partners", "view": "partner_summary", "parameters": {"latest": "2026-09-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "2", "partners": "all", "measure": "value_eur", "top_n": 10}},
+  {"name": "A: first month of the year", "view": "partner_summary", "parameters": {"latest": "2026-01-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "A: last month of the year", "view": "partner_summary", "parameters": {"latest": "2025-12-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "A: tiny amounts, Malta and primary", "view": "partner_summary", "parameters": {"latest": "2026-09-01", "codes": "7601", "reporter": "MT", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "A: no trade, Malta and bauxite", "view": "partner_summary", "parameters": {"latest": "2026-09-01", "codes": "2606", "reporter": "MT", "flow": "2", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "A: hidden products and partners", "view": "partner_summary", "parameters": {"latest": "2026-09-01", "codes": "76XX", "reporter": "EU27_2020", "flow": "1", "partners": "all", "measure": "value_eur", "top_n": 10}},
+  {"name": "B: extrusions", "view": "monthly_trend", "parameters": {"latest": "2026-09-01", "first_year": 2022, "codes": "7604,7608", "reporter": "EU27_2020", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 5}},
+  {"name": "B: one code inside the EU, euros", "view": "monthly_trend", "parameters": {"latest": "2026-01-01", "first_year": 2022, "codes": "76082089", "reporter": "EU27_2020", "flow": "2", "partners": "intra_eu", "measure": "value_eur", "top_n": 3}},
+  {"name": "B: no trade", "view": "monthly_trend", "parameters": {"latest": "2025-12-01", "first_year": 2024, "codes": "2606", "reporter": "MT", "flow": "2", "partners": "all", "measure": "qty_tonnes", "top_n": 5}},
+  {"name": "C: China, one code", "view": "partner_product_detail", "parameters": {"latest": "2026-09-01", "first_year": 2022, "codes": "76042910", "reporter": "EU27_2020", "partner": "CN", "flow": "1", "measure": "qty_tonnes"}},
+  {"name": "C: gaps, Oman in euros", "view": "partner_product_detail", "parameters": {"latest": "2026-06-01", "first_year": 2022, "codes": "7608", "reporter": "EU27_2020", "partner": "OM", "flow": "1", "measure": "value_eur"}},
+  {"name": "D: 7606", "view": "cn8_breakdown", "parameters": {"latest": "2026-09-01", "hs4": "7606", "watch": "CH,NO,GB,BH,OM", "reporter": "EU27_2020", "flow": "1", "partners": "extra_eu", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "D: euros, inside the EU, no watch list", "view": "cn8_breakdown", "parameters": {"latest": "2025-06-01", "hs4": "7606", "watch": "", "reporter": "EU27_2020", "flow": "1", "partners": "intra_eu", "measure": "value_eur", "top_n": 10}},
+  {"name": "D: no trade", "view": "cn8_breakdown", "parameters": {"latest": "2026-09-01", "hs4": "2606", "watch": "CH", "reporter": "MT", "flow": "2", "partners": "all", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "E: Türkiye, extrusions", "view": "supplier_destinations", "parameters": {"latest": "2026-09-01", "codes": "7604,7608", "partner": "TR", "flow": "1", "measure": "qty_tonnes", "top_n": 10}},
+  {"name": "F: totals", "view": "extra_intra_totals", "parameters": {"latest": "2026-09-01", "codes": "7604,7608", "reporter": "EU27_2020", "flow": "2", "measure": "qty_tonnes"}},
+  {"name": "F: totals without trade", "view": "extra_intra_totals", "parameters": {"latest": "2026-09-01", "codes": "2606", "reporter": "MT", "flow": "2", "measure": "value_eur"}},
+  {"name": "G: Norway", "view": "country_focus", "parameters": {"latest": "2026-09-01", "reporter": "EU27_2020", "partner": "NO", "flow": "1", "measure": "qty_tonnes"}},
+  {"name": "G: Malta and Türkiye, euros", "view": "country_focus", "parameters": {"latest": "2026-01-01", "reporter": "MT", "partner": "TR", "flow": "1", "measure": "value_eur"}}
+]
