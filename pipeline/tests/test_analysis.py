@@ -403,7 +403,7 @@ def test_connect_reads_a_published_base(tmp_path: Any, monkeypatch: pytest.Monke
         ("76", 2025, 5)
     ]
     for name in ("geo", "products", "divisions"):
-        assert connection.table(name).fetchall() == [("x",)]
+        assert connection.table(name).select("code").fetchall() == [("x",)]
 
 
 def test_settings_are_those_of_the_specification(views: Views) -> None:
@@ -827,9 +827,18 @@ def test_detail_prices_exact_tonnes_and_averages_to_zero() -> None:
 
 
 def test_detail_averages_exact_sums() -> None:
-    """As DOUBLE, ten times 0.1 is not exactly 1."""
-    connection = tables(*[eu("C01", 2025, 0.1, month=month) for month in range(1, 11)])
-    assert detail(connection)[9]["average_12_months"] == 1 / 12
+    """Sums of DOUBLE would differ in the last digit for some of these months."""
+    thousandths = [(n * 7919 * 7919) % 9_999_991 for n in range(1, 25)]
+    connection = tables(
+        *[
+            eu("C01", 2024 + n // 12, amount / 1000, month=n % 12 + 1)
+            for n, amount in enumerate(thousandths)
+        ]
+    )
+    rows = detail(connection, latest=date(2025, 12, 1))
+    assert [row["average_12_months"] for row in rows] == [
+        sum(thousandths[n - 11 : n + 1]) / 1000 / 12 for n in range(12, 24)
+    ]
 
 
 def test_summary_leaves_out_partners_with_only_older_trade() -> None:
