@@ -262,3 +262,21 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    presets, notes or extracts, because they never leave the browser.
 6. **Render publishes `main` only after GitHub's checks have passed** (`autoDeployTrigger`).
 7. **The browser tests can run against the real site** with `APP_URL`. The figures still come from the test files, so that they can be compared.
+
+## Phase 12b
+
+1. **Live figures become a file, not a pull** (Jonbesh: "i dont need to have the data to store"). Get data keeps its answer in memory only. The shared
+   base, the workspace and the seven reports stay as they are until Jonbesh decides about them. Nothing was deleted.
+2. **Each product level is asked from Eurostat itself,** not added up from CN8. So every figure is one that Eurostat
+   publishes, and an HS2 figure is the whole chapter.
+3. **Own queries in `sql/own`,** because the queries in `sql/views` always end with the latest month of the shared base, and only know CN8 codes.
+   They follow the same rules: sums rounded to 3 decimals, no change when the earlier figure is shown as 0, hidden partners only in the rest.
+4. **"Analyse this data" goes through the same reader as a file.** Then both always give the same figures.
+5. **What a file contains twice counts once.** A code is left out where the file has a shorter code for the same trade; area totals are never
+   added to countries; identical rows count once. The page says what was left out.
+6. **Only complete periods are compared,** within the first and last month of the file. A month without rows inside them counts as no trade, with a
+   warning.
+7. **"Fastest growth" leaves out what is below 1% of the total** in both periods: there, any change is a large percentage.
+8. **A column whose unit isn't in its name is asked for,** and so is the direction of trade. A wrong guess would be wrong by a factor of 1,000.
+9. **ExcelJS reads the files,** as it already writes them. Dates, formulas and formatted text become plain text first, so Excel and CSV files take the
+   same way.

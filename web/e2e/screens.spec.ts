@@ -24,6 +24,8 @@ import {
 
 const SCREENS = {
   home: '/',
+  extract: '/extract',
+  file: '/analysis/file',
   explorer: '/explorer',
   analysis: '/analysis',
   'report-a': '/analysis/division_summary',
@@ -55,7 +57,7 @@ async function picture(page: Page, name: string) {
 
 for (const theme of THEMES) {
   for (const names of [
-    ['home', 'explorer', 'analysis', 'workspace', 'presets'],
+    ['home', 'extract', 'file', 'explorer', 'analysis', 'workspace', 'presets'],
     ['report-a', 'report-b', 'report-c', 'report-d'],
     ['report-e', 'report-f', 'report-g', 'codes', 'status', 'help'],
   ] as const)

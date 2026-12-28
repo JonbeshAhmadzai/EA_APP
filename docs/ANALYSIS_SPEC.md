@@ -217,3 +217,24 @@ These are the brief's **[confirm]** items. Claude kept its defaults.
 - [x] Report D puts all `XX` codes of a heading in one last block.
 - [x] The chart of report D names at most seven partners.
 - [x] Report G has no total row and no chart.
+
+## Analyses of a person's own file (`sql/own`)
+
+`read.sql` reads the rows, `profile.sql` says what is in them, and `lines.sql` starts every analysis: it picks the level, the partners, the products and
+the periods. Every figure on the page comes from one of these queries.
+
+| Analysis | Query | Figures |
+|---|---|---|
+| Full report | several | total, top partners, top products, increases and decreases, balance, dependence |
+| Top partners, Top products, EU countries | `table` | amount per period, change from a year earlier and from the first period, share |
+| Market share | `table` | share per period, change in percentage points |
+| Growth rates | `table`, sorted by change | change in amount and percent, part of the total's growth, average per year |
+| Country focus | `focus`, `balance` | products of one country, its share and place among all countries of the file |
+| Trend | `table` | total and the seven largest, by month, quarter, half-year or year |
+| Price per tonne | `table` | euros ÷ tonnes, only of rows that have both |
+| Trade balance | `balance` | exports − imports, exports ÷ imports |
+| Pivot table | `pivot` | any two of partner, product, reporter, period and flow; amounts or % of row, column or total |
+| Dependence | `concentration` | number of partners, share of the largest and of the three largest, sum of squared shares (0 to 10,000) |
+
+Periods: full years, January to the latest month of each year, 12 months up to the latest, half-years, quarters, months.
+"A year earlier" is always the same period one year before.
