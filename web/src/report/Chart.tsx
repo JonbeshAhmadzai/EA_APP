@@ -26,7 +26,7 @@ const HEIGHTS: Record<ChartSpec['type'], number> = {
   bars: 340,
   lines: 300,
   average: 300,
-  shares: 190,
+  shares: 240,
 };
 
 interface Props {

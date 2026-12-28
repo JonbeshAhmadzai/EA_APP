@@ -145,8 +145,8 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
     case 'shares':
       return {
         ...common,
-        legend: { ...common.legend, type: 'scroll' },
-        grid: { ...grid, top: 34 },
+        // Up to eight names, on three lines in a narrow place.
+        grid: { ...grid, top: 76 },
         xAxis: {
           type: 'value',
           max: 1,
