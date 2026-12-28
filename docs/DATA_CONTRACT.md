@@ -86,7 +86,21 @@ Allowed 8-character codes, from the constraint:
 | 2606 | 1 | 2 |
 
 HS2, HS4 and HS6 totals are published as 2-, 4- and 6-character codes. The constraint covers all
-years since 1988, so it includes discontinued codes. Phase 3 finds which are used since 2018.
+years since 1988, so it includes discontinued codes. Of the 269 codes above, 174 had EU27 trade
+between 2018-01 and 2026-10.
+
+**Codes change over time.** These stopped or started since 2018. Eurostat does not link old codes to
+new ones, so a CN8 series can break even when trade does not. HS4 and HS6 totals are unaffected.
+
+| Last month | Stopped | Started the next month, same HS6 |
+|---|---|---|
+| 2021-12 | 76061110 | 76061130, 76061150 |
+| 2021-12 | 76061220 | 76061230, 76061250 |
+| 2021-12 | 76072090 | 76072091, 76072099 |
+| 2022-12 | 76011000 | 76011010, 76011090 |
+| 2022-12 | 76012020 | 76012030, 76012040 |
+
+Also new: 76061211 and 76061219 (2019-01), 87082210 and 87082290 (2022-01).
 
 **Residual codes must be kept.** `760120XX` means "Trade of subheading 760120, not elsewhere
 specified": trade published without its exact CN8 code. `7601XXXX` does the same for a heading and
