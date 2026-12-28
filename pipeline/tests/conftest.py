@@ -8,8 +8,6 @@ import pytest
 from comext_pipeline.eurostat import EurostatClient
 from comext_pipeline.settings import Settings, load_settings
 
-PARTNER_COUNT = 278
-
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
@@ -29,7 +27,7 @@ def client(
     """A client on the normal network stack. It really waits whenever it may call Eurostat."""
     real = record_mode != "none" or request.node.get_closest_marker("live") is not None
     sleep = time.sleep if real else sleeps.append
-    with EurostatClient(settings.eurostat, PARTNER_COUNT, sleep=sleep) as client:
+    with EurostatClient(settings.eurostat, sleep=sleep) as client:
         yield client
 
 
@@ -41,9 +39,7 @@ def fake_client(
 
     def build(handler: Callable[[httpx.Request], httpx.Response]) -> EurostatClient:
         transport = httpx.MockTransport(handler)
-        return EurostatClient(
-            settings.eurostat, PARTNER_COUNT, transport=transport, sleep=sleeps.append
-        )
+        return EurostatClient(settings.eurostat, transport=transport, sleep=sleeps.append)
 
     return build
 

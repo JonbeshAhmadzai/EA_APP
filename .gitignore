@@ -23,6 +23,8 @@ web/public/duckdb-extensions/
 playwright-report/
 coverage/
 
+/data/
+
 # Local data and workbooks (never committed, brief section 12)
 *.duckdb
 *.duckdb.wal

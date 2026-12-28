@@ -1,0 +1,19 @@
+# Divisions. Every 8-character code in scope must belong to exactly one, by the start of its code.
+# This includes Eurostat's "not elsewhere specified" codes, such as 760120XX (Primary) and 7601XXXX.
+# After an edit, run: uv run pytest pipeline/tests/test_reference.py
+divisions:
+  - {id: primary, name: Primary, codes: ["7601"]}
+  - {id: scrap, name: Scrap, codes: ["7602"]}
+  - {id: powders, name: Powders, codes: ["7603"]}
+  - {id: extrusions, name: Extrusions, codes: ["7604", "7608"]}
+  - {id: wire, name: Wire, codes: ["7605"]}
+  - {id: rolled_plate, name: "Rolled: plates, sheets, strip", codes: ["7606"]}
+  - {id: rolled_foil, name: "Rolled: foil", codes: ["7607"]}
+  - {id: tube_fittings, name: Tube fittings, codes: ["7609"]}
+  - {id: structures, name: Structures, codes: ["7610"]}
+  - {id: other_articles, name: Other articles, codes: ["7611", "7612", "7613", "7614", "7615", "7616"]}
+  # Trade published for chapter 76 only, without its heading (76XXXXXX).
+  - {id: aluminium_not_specified, name: "Aluminium, not specified", codes: ["76XX"]}
+  - {id: automotive_parts, name: Automotive parts, codes: ["8708"]}
+  - {id: alumina, name: Alumina, codes: ["281820"]}
+  - {id: bauxite, name: Bauxite, codes: ["2606"]}
