@@ -146,7 +146,8 @@
 
 @layer base {
   html {
-    /* The status line at the bottom. */
+    /* The toolbar and the status line. Page adds the settings of a report. */
+    scroll-padding-top: 4rem;
     scroll-padding-bottom: 2.75rem;
   }
   body {

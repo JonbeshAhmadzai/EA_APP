@@ -86,8 +86,8 @@ export function Picker(props: Props) {
                 placeholder="Search by name or code"
                 className="h-9 w-full border-b border-line bg-transparent px-3 outline-none placeholder:text-muted"
               />
+              <Command.Empty className="px-2 py-3 text-muted">Nothing found.</Command.Empty>
               <Command.List className="max-h-72 overflow-y-auto p-1" label={label}>
-                <Command.Empty className="px-2 py-3 text-muted">Nothing found.</Command.Empty>
                 {groups.map((group) => (
                   <Command.Group
                     key={group ?? ''}

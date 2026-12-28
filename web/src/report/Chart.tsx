@@ -63,7 +63,7 @@ export function Chart({ spec, title, bare }: Props) {
       <div
         ref={element}
         role="img"
-        aria-label={`Chart: ${title}. The table has the same figures.`}
+        aria-label={`Chart: ${title}.${bare ? '' : ' The table has the same figures.'}`}
         style={{ height: HEIGHTS[spec.type] }}
       />
     </figure>

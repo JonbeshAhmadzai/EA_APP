@@ -30,7 +30,7 @@ Jonbesh gave these on 2026-12-28. They are the `brand-` tokens, exactly as given
 
 | Colour | Value | Where |
 |---|---|---|
-| Lavender | `#5c529e` | main buttons, links, the line above most pages |
+| Lavender | `#5c529e` | main buttons, links, the current section and tab |
 | Dark grey | `#00264c` | text, navigation. The sheet's sample circle is brownish grey, but its hex and RGB values are this navy |
 | Fuchsia | `#e5008e` | the 12-month average, the third partner in charts, reports and tiles |
 | Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | reports, tiles on Home, the logo |
@@ -73,7 +73,8 @@ half a unit. Figures are right-aligned.
   is never added: the rest is grey.
 - Both sets were tested for colour blindness (difference in OKLab, target 8). Light: at least 8.8 between any two partners. Dark:
   9.4 between neighbours, 7.9 between any two of the first five, 5.6 between any two of all seven. Some light colours have little
-  contrast with white. So a table with the same figures is always next to the chart.
+  contrast with white. So every report has a table with the same figures. The charts on Home link
+  to theirs.
 - One axis per chart, thin grid lines, a legend at the top left, and the figures on hover.
 
 ## Layout

@@ -1,9 +1,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Command } from 'cmdk';
 import { Bookmark, Clock, Search as Glass } from 'lucide-react';
+import { Dialog } from 'radix-ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { reports } from '../prototype/reports';
 import { usePrototype, type Recent } from '../prototype/store';
+import { useReturnFocus } from '../ui/focus';
 import { ReportIcon } from './ReportIcon';
 import { SECTIONS } from './sections';
 
@@ -45,6 +47,7 @@ export function Search() {
   const [open, setOpen] = useState(false);
   const { presets, recent } = usePrototype();
   const navigate = useNavigate();
+  const focus = useReturnFocus();
 
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
@@ -60,6 +63,7 @@ export function Search() {
   }, []);
 
   const go = (to: () => Promise<void>) => () => {
+    focus.forget();
     setOpen(false);
     void to();
   };
@@ -83,85 +87,94 @@ export function Search() {
           Ctrl K
         </kbd>
       </button>
-      <Command.Dialog
-        open={open}
-        onOpenChange={setOpen}
-        label="Search"
-        filter={(value, words) =>
-          words
-            .toLowerCase()
-            .split(/\s+/)
-            .every((word) => value.toLowerCase().includes(word))
-            ? 1
-            : 0
-        }
-        overlayClassName="fixed inset-0 z-40 bg-overlay"
-        contentClassName="fixed top-[12vh] left-1/2 z-50 w-[36rem] max-w-[94vw] -translate-x-1/2 overflow-hidden rounded-lg border border-line bg-surface text-ink shadow-xl"
-      >
-        <Command.Input
-          placeholder="Search reports, presets and pages"
-          className="h-12 w-full border-b border-line bg-transparent px-4 text-lg outline-none placeholder:text-muted"
-        />
-        <Command.List label="Results" className="max-h-[60vh] overflow-y-auto p-1.5">
-          <Command.Empty className="px-3 py-6 text-center text-muted">
-            Nothing found. Products and countries are in Code browser.
-          </Command.Empty>
-          <Command.Group heading="Reports" className={GROUP}>
-            {reports.map(({ id, letter, title, question }) => (
-              <Item
-                key={id}
-                value={`${title} ${question}`}
-                icon={<ReportIcon letter={letter} small />}
-                hint={question}
-                onSelect={go(() =>
-                  navigate({ to: '/analysis/$report', params: { report: id }, search: {} }),
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            onOpenAutoFocus={focus.onOpenAutoFocus}
+            onCloseAutoFocus={focus.onCloseAutoFocus}
+            className="fixed top-[12vh] left-1/2 z-50 w-[36rem] max-w-[94vw] -translate-x-1/2 overflow-hidden rounded-lg border border-line bg-surface text-ink shadow-xl"
+          >
+            <Dialog.Title className="sr-only">Search</Dialog.Title>
+            <Command
+              label="Search"
+              filter={(value, words) =>
+                words
+                  .toLowerCase()
+                  .split(/\s+/)
+                  .every((word) => value.toLowerCase().includes(word))
+                  ? 1
+                  : 0
+              }
+            >
+              <Command.Input
+                placeholder="Search reports, presets and pages"
+                className="h-12 w-full border-b border-line bg-transparent px-4 text-lg outline-none placeholder:text-muted"
+              />
+              <Command.Empty className="px-3 py-6 text-center text-muted">
+                Nothing found. Products and countries are in Code browser.
+              </Command.Empty>
+              <Command.List label="Results" className="max-h-[60vh] overflow-y-auto p-1.5">
+                <Command.Group heading="Reports" className={GROUP}>
+                  {reports.map(({ id, letter, title, question }) => (
+                    <Item
+                      key={id}
+                      value={`${title} ${question}`}
+                      icon={<ReportIcon letter={letter} small />}
+                      hint={question}
+                      onSelect={go(() =>
+                        navigate({ to: '/analysis/$report', params: { report: id }, search: {} }),
+                      )}
+                    >
+                      {title}
+                    </Item>
+                  ))}
+                </Command.Group>
+                <Command.Group heading="Presets" className={GROUP}>
+                  {presets.map((preset) => (
+                    <Item
+                      key={preset.id}
+                      value={`${preset.name} ${preset.text} ${String(preset.id)}`}
+                      icon={<Bookmark />}
+                      hint={preset.text}
+                      onSelect={go(() => visit(preset))}
+                    >
+                      {preset.name}
+                    </Item>
+                  ))}
+                </Command.Group>
+                {recent.length > 0 && (
+                  <Command.Group heading="Opened recently" className={GROUP}>
+                    {recent.map((one) => (
+                      <Item
+                        key={one.text}
+                        value={`recent ${one.text}`}
+                        icon={<Clock />}
+                        onSelect={go(() => visit(one))}
+                      >
+                        {one.text}
+                      </Item>
+                    ))}
+                  </Command.Group>
                 )}
-              >
-                {title}
-              </Item>
-            ))}
-          </Command.Group>
-          <Command.Group heading="Presets" className={GROUP}>
-            {presets.map((preset) => (
-              <Item
-                key={preset.id}
-                value={`${preset.name} ${preset.text} ${String(preset.id)}`}
-                icon={<Bookmark />}
-                hint={preset.text}
-                onSelect={go(() => visit(preset))}
-              >
-                {preset.name}
-              </Item>
-            ))}
-          </Command.Group>
-          {recent.length > 0 && (
-            <Command.Group heading="Opened recently" className={GROUP}>
-              {recent.map((one) => (
-                <Item
-                  key={one.text}
-                  value={`recent ${one.text}`}
-                  icon={<Clock />}
-                  onSelect={go(() => visit(one))}
-                >
-                  {one.text}
-                </Item>
-              ))}
-            </Command.Group>
-          )}
-          <Command.Group heading="Pages" className={GROUP}>
-            {SECTIONS.map(({ to, label, icon: Icon }) => (
-              <Item
-                key={to}
-                value={`page ${label}`}
-                icon={<Icon />}
-                onSelect={go(() => navigate({ to }))}
-              >
-                {label}
-              </Item>
-            ))}
-          </Command.Group>
-        </Command.List>
-      </Command.Dialog>
+                <Command.Group heading="Pages" className={GROUP}>
+                  {SECTIONS.map(({ to, label, icon: Icon }) => (
+                    <Item
+                      key={to}
+                      value={`page ${label}`}
+                      icon={<Icon />}
+                      onSelect={go(() => navigate({ to }))}
+                    >
+                      {label}
+                    </Item>
+                  ))}
+                </Command.Group>
+              </Command.List>
+            </Command>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   );
 }

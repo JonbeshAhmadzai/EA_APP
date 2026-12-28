@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { BookmarkPlus, ClipboardCopy, FileDown, Table2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Cell } from '../analysis/findings';
 import { monthLabel } from '../analysis/labels';
 import {
@@ -516,6 +516,15 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, report, price, choice.partner, choice.product, choice.partners],
   );
+  // The browser looked for the block in the address before its figures were here.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !blocks.length) return;
+    jumped.current = true;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [blocks]);
+
   const open = (search: Partial<Choice>) => {
     void navigate({
       to: '/analysis/$report',

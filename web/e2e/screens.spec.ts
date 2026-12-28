@@ -126,6 +126,9 @@ for (const theme of THEMES) {
     await expect(page.getByRole('dialog').getByRole('option').first()).toHaveText(/China/);
     await expectAccessible(page, 'picker');
     await picture(page, `state-picker-${theme}`);
+    await page.keyboard.type('qqqq');
+    await expect(page.getByText('Nothing found.')).toBeVisible();
+    await expectAccessible(page, 'picker without results');
     await page.keyboard.press('Escape');
 
     await page.keyboard.press('Control+k');
@@ -200,7 +203,7 @@ test('Home shows the totals of every product group, and follows its choices', as
     const { A } = JSON.parse(readFileSync(file, 'utf8')) as {
       A: Record<
         string,
-        { kind: string; ytd_prior: number; ytd_current: number; pct_ytd: number }[]
+        { kind: string; name: string; ytd_prior: number; ytd_current: number; pct_ytd: number }[]
       >;
     };
     const whole = (value: number) =>
@@ -223,15 +226,56 @@ test('Home shows the totals of every product group, and follows its choices', as
           ),
       )
       .toEqual(expected);
-    // The tile of a group has the same figures as its row.
-    const primary = page.getByRole('button', { name: /^Primary .*%/ });
-    await expect(primary).toContainText(String(expected[0]?.[1]));
-    await expect(primary).toContainText(String(expected[0]?.[2]));
+    // Every tile has the figures and the unit of its own group.
+    const unit = measure === 'value_eur' ? '€ thousand' : 'tonnes';
+    await expect(groups.getByRole('columnheader').first()).toHaveText(new RegExp(unit, 'i'));
+    for (const [id, name] of [
+      ['primary', 'Primary'],
+      ['extrusions', 'Extrusions'],
+      ['rolled_plate', 'Rolled: plates, sheets, strip'],
+      ['scrap', 'Scrap'],
+    ] as const) {
+      const [, now, change] = expected[Object.keys(A).indexOf(id)] ?? [];
+      const tile = page.getByRole('button', { name: new RegExp(`^${name} .*%`) });
+      await expect(tile).toContainText(`${String(now)} ${unit}`);
+      await expect(tile).toContainText(String(change));
+    }
+    // The chart shows the partners of the chosen group.
+    for (const [id, name] of [
+      ['scrap', 'Scrap'],
+      ['wire', 'Wire'],
+    ] as const) {
+      await groups.getByRole('button', { name }).click();
+      const chart = page.getByRole('region', { name: `${name}: largest partners, ${unit}` });
+      const names = (A[id] ?? []).filter(({ kind }) => kind === 'partner').map((row) => row.name);
+      await expect
+        .poll(async () =>
+          (await chart.locator('svg text').allTextContents()).filter((text) =>
+            names.includes(text),
+          ),
+        )
+        .toEqual(names);
+    }
   }
+  await expect(page.getByRole('link', { name: 'All months' })).toHaveAttribute(
+    'href',
+    /monthly_trend\?flow=export&measure=qty_tonnes/,
+  );
+  await page.getByRole('radio', { name: '€ thousand' }).check();
   await groups.getByRole('button', { name: 'Scrap' }).click();
-  await expect(page.getByRole('region', { name: 'Scrap: largest partners, tonnes' })).toBeVisible();
-  await page.getByRole('link', { name: 'All figures' }).click();
+  const all = page.getByRole('link', { name: 'All figures' });
+  await expect(all).toHaveAttribute('href', /measure=value_eur/);
+  await all.click();
   await expect(page).toHaveURL(/division_summary\?.*flow=export.*#scrap$/);
+  const opened = async () => {
+    await expect(page.getByRole('heading', { name: /^Scrap/, level: 2 })).toBeInViewport();
+    await expect(
+      page.getByRole('navigation', { name: 'Blocks' }).locator('[aria-current]'),
+    ).toHaveText('Scrap');
+  };
+  await opened();
+  await page.reload();
+  await opened();
 });
 
 test('the search opens reports, presets and pages', async ({ page }) => {
@@ -244,9 +288,26 @@ test('the search opens reports, presets and pages', async ({ page }) => {
     await expect(search).toBeFocused();
     await page.keyboard.type(words);
   };
-  await open('market share');
+  for (const [name, path] of Object.entries(SCREENS)) {
+    if (!name.startsWith('report-')) continue;
+    await page.goto(path);
+    const title = String(await page.locator('h1').textContent());
+    await page.goto('/');
+    await ready(page);
+    await open(title.toLowerCase());
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.locator('main')).toBeFocused();
+  }
+  // What was open before comes back with its settings.
+  await page.getByRole('radio', { name: 'Exports' }).check();
+  await page.getByRole('button', { name: 'Save as preset' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Zebra');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/cn8_breakdown/);
+  await open('zebra');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/country_focus\?.*flow=export/);
+  await expect(page.getByRole('radio', { name: 'Exports' })).toBeChecked();
   await open('two sheet');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/explorer/);
@@ -255,8 +316,14 @@ test('the search opens reports, presets and pages', async ({ page }) => {
   await expect(page).toHaveURL(/status/);
   await open('qqqq');
   await expect(page.getByText('Nothing found.')).toBeVisible();
+  await expectAccessible(page, 'search without results');
   await page.keyboard.press('Escape');
   await expect(search).toHaveCount(0);
+  const button = page.getByRole('button', { name: /^Search reports/ });
+  await button.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
 });
 
 test('the tabs of a report open a block and follow the page', async ({ page }) => {

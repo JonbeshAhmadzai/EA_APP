@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { Dialog as Base } from 'radix-ui';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { useReturnFocus } from './focus';
 
 interface Props {
   open: boolean;
@@ -17,7 +18,7 @@ interface Props {
 
 export function Dialog(props: Props) {
   const { open, onClose, title, description, children, actions, onSubmit } = props;
-  const opener = useRef<Element>(null);
+  const { onOpenAutoFocus, onCloseAutoFocus } = useReturnFocus();
   const body = (
     <>
       {children && <div className="mt-4">{children}</div>}
@@ -34,17 +35,8 @@ export function Dialog(props: Props) {
       <Base.Portal>
         <Base.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <Base.Content
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement;
-          }}
-          onCloseAutoFocus={(event) => {
-            // Back to the button that opened it. If that is gone, to the page.
-            event.preventDefault();
-            const to = opener.current?.isConnected
-              ? opener.current
-              : document.querySelector('main');
-            if (to instanceof HTMLElement) to.focus();
-          }}
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[32rem] max-w-[94vw] -translate-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 text-ink shadow-xl"
         >
           <div className="flex items-start justify-between gap-4">

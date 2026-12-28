@@ -68,6 +68,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
     nameGap: 10,
     axisLabel: {
       ...text,
+      hideOverlap: true,
       formatter: (value: number) => formatAmount(value, measure),
     },
     splitLine: { lineStyle: { color: token('line') } },
@@ -79,7 +80,8 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
     axisLine: { lineStyle: { color: token('control') } },
     axisTick: { show: false },
   });
-  const grid = { left: 4, right: 12, top: 58, bottom: 4, containLabel: true };
+  // Half a month name fits at the right.
+  const grid = { left: 4, right: 30, top: 58, bottom: 4, containLabel: true };
   const series = (n: number) => token(`series-${String(n + 1)}`);
 
   switch (spec.type) {

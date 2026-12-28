@@ -35,7 +35,8 @@ export function Page({ title, icon, intro, actions, settings, tabs, children }: 
       observer.disconnect();
       root.style.scrollPaddingTop = '';
     };
-  }, []);
+    // The tabs come with the figures.
+  }, [tabs]);
 
   return (
     <>
