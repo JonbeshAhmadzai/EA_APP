@@ -6,7 +6,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable
 from contextlib import nullcontext
-from datetime import date
+from datetime import date, datetime, tzinfo
 from pathlib import Path
 
 import httpx
@@ -241,6 +241,19 @@ def test_history_starts_with_a_base_that_had_none(run: Runner) -> None:
     first, last = run().history
     assert (first.at, first.first, first.last) == (before.built_at, "2025-11", "2026-02")
     assert (last.first, last.last) == ("2025-12", "2026-02")
+
+
+def test_two_refreshes_in_the_same_second(run: Runner, monkeypatch: pytest.MonkeyPatch) -> None:
+    ticks = itertools.count(1)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> "Clock":
+            return cls(2026, 12, 20, 5, 17, 0, next(ticks), tzinfo=tz)
+
+    monkeypatch.setattr(cli, "datetime", Clock)
+    run("2025-11")
+    assert run().files == run().files
 
 
 def test_history_has_a_limit(run: Runner) -> None:

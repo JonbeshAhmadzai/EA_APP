@@ -217,3 +217,31 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 12. **An edited sentence belongs to the sentence that it replaces.** When the figures change, the app shows its own sentence
     again, with the person's version below it. Otherwise an old number could stand next to a new table.
 13. **Browsers other than Chrome and Edge** get a workspace that lasts until the tab closes, with a notice.
+
+## Phase 11
+
+1. **The refresh runs on the 20th of each month, at 05:17 UTC.** Eurostat publishes detailed trade with countries outside the EU about 46
+   days after a month, and trade inside the EU about one month after that, together with the next month
+   ([Information on data](https://ec.europa.eu/eurostat/web/international-trade-in-goods/information-data)). So both come around
+   the 15th to the 18th. The 20th leaves room for a delay. GitHub starts jobs late at full hours, therefore 05:17.
+2. **The refresh finds the newest complete month itself:** the last one in which the EU27 has trade with both areas, in both
+   directions, for each of the four product groups. If Eurostat is late, the refresh still brings corrections, and the month follows at
+   the next one. After a missed refresh, it starts earlier, so that no month is left out.
+3. **The workflows also start with a tag** (`refresh-...`, `backfill-...`). The button on GitHub needs a login there, and only exists after a
+   workflow is on `main`. A tag needs the same right to write to the repository.
+4. **`backfill.yml` calls `refresh.yml` with an earlier start,** so there is one way to download, check and publish. Never two at the
+   same time.
+5. **Raw files are kept in the GitHub release `raw-data`,** also when a check fails. Nothing is deleted there: a refresh adds about 25 MB, and
+   releases have no limit for the total. This replaces the `raw/` folder of the brief.
+6. **The manifest remembers the last 36 refreshes** (`history`): which months were downloaded, and for each month how many rows
+   Eurostat had added, removed or changed. Data status shows it. Which figures changed is not kept, but both raw files are.
+7. **Corrections of months older than 13 months come only with a backfill.** Eurostat says that countries revise their figures "frequently",
+   each in its own way, and names no fixed date. We suggest one backfill a year. It stays manual, as the brief asks.
+8. **GitHub pauses scheduled workflows in a public repository after 60 days without activity.** The refresh pushes to `gh-pages`
+   each month, which should count, but GitHub doesn't say what counts. We don't switch the workflow on again from within it: GitHub sends
+   the emails about failures to the person who did that last, and that would then be a robot. Instead, Data status warns when
+   the last refresh is more than 45 days old.
+9. **The workflow uses GitHub's own token,** which ends with the run. There are no stored secrets.
+10. **`geo` has the first and last month in which a partner had trade.** Countries without any come last in the lists of the app.
+11. **An extract stays complete when Eurostat adds a product code later.** The app leaves out codes whose first trade is after
+    the date of the extract.

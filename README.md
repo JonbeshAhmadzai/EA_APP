@@ -22,4 +22,16 @@ pnpm -C web build && pnpm -C web build:gallery
 pnpm -C web test:e2e   # tests what the two builds made; needs about 2 GB of free memory
 ```
 
+## Data
+
+`.github/workflows/refresh.yml` downloads the newest 13 months again on the 20th of each month, checks them, and publishes the shared base.
+To start it by hand, use "Run workflow" on GitHub under Actions, or push a tag:
+```bash
+git tag refresh-2027-01-20 && git push origin refresh-2027-01-20
+```
+`backfill.yml` (tag `backfill-...`) downloads everything since 2018. Run it once a year, for older corrections. If a refresh fails, the
+old figures stay online, and GitHub sends an email. "Re-run failed jobs" tries again.
+
+## Development
+
 `pnpm -C web dev` starts the development server, `pnpm -C web gallery` shows every component.

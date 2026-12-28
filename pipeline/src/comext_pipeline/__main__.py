@@ -154,7 +154,7 @@ def refresh(
     batch_ids = []
     for begin, end in batches(first, newest, months):
         now = datetime.now(UTC)
-        batch_id = f"{begin}_{end}_{now:%Y%m%dT%H%M%S}"
+        batch_id = f"{begin}_{end}_{now:%Y%m%dT%H%M%S%f}"
         queries = full_scope_queries(settings, reference, begin, end)
         create_batch(client, store, queries, batch_id, now)
         download(client, store, batch_id, settings, sleep)

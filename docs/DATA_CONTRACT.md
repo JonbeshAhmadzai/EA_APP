@@ -175,7 +175,8 @@ The latest **complete** month is therefore 2026-09. The app uses it everywhere, 
 partial 2026-10. **It is judged on `EU27_2020` only.** Some member states report earlier: CZ, EE, ES,
 GR, IE, LT, LV and PT already have Intra-EU data for 2026-10, so a rule per country would give
 different months.
-The constraint lists periods up to 2026-12, so it can't be used to find the latest month.
+The constraint lists periods up to 2026-12, so it can't be used to find the latest month. `refresh` asks for the EU27's totals of
+76, 8708, 281820 and 2606 instead, and takes the last month that has all of them.
 
 ## 8. Limits and queued jobs
 
@@ -274,6 +275,9 @@ dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
 - **Filter on `year` as well as `period`.** Only `hs2` and `year` decide which files are read.
 - `golden_check` is `pass` when every value in `reference/golden_values.csv` matched before the switch. A value
   that differs by more than 0.5% stops the publish.
+- `history` lists the last 36 publications, the newest last: when, which months (`first`, `last`), the last month of the base after it
+  (`data_as_of`), and `revised`, the number of rows `added`, `removed` and `changed` for each month that the base already had.
+- `geo` has `first_month` and `last_month`: when a partner had any trade in the base, or NULL.
 - Files are sorted by reporter, code, partner, month and flow.
 - `hs2` and `year` come from the folder names, and DuckDB reads both as numbers. Pass
   `hive_types = {'hs2': VARCHAR}` to get `hs2` as text, like the other codes.

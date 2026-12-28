@@ -53,7 +53,13 @@ jobs:
       - name: Download, check and add the new figures
         env:
           START: ${{ inputs.start }}
-        run: uv run python -m comext_pipeline refresh ${START:+--start "$START"}
+        run: |
+          set -o pipefail
+          uv run python -m comext_pipeline refresh ${START:+--start "$START"} 2>&1 | tee "$RUNNER_TEMP/output" || {
+            # Shown on the page of the run, also without opening the log.
+            tail -n 12 "$RUNNER_TEMP/output" | sed -z 's/%/%25/g; s/\n/%0A/g; s/^/::error::/'
+            exit 1
+          }
 
       # Also when a check failed: the raw files show why.
       - name: Keep the raw files
