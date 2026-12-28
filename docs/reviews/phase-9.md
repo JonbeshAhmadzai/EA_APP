@@ -203,5 +203,11 @@ Checked again on the rendered pages: Home against the stored rows (2,665 compari
 20. The tests missed 7 of 10 deliberate breaks in the new code.
 21. Three texts about the design didn't match the app.
 
-The builder fixed all eight. The seven breaks of finding 20 now each fail a test. Left over from 18: in a low window, a report card
-can be partly behind the toolbar when tabbing backwards.
+15 and 19 were already in `e76fa36`.
+
+**Re-check** at `d38df4a`: all eight are fixed, and the gate passes. **CHANGES REQUESTED** for one new problem:
+
+22. **Blocking:** with the new search in lists, typing a country code and Enter often chose another country: NO gave Lebanon.
+23. A mistyped block in the address (`#%E0`) broke the report.
+24. The fixes of 17 and 19 had no test.
+25. Cosmetic: some axes skip a number in the middle.

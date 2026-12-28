@@ -521,7 +521,8 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
   useEffect(() => {
     if (jumped.current || !blocks.length) return;
     jumped.current = true;
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    // Not decoded: the ids of blocks are plain, and decoding fails on a mistyped address.
+    const id = window.location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [blocks]);
 

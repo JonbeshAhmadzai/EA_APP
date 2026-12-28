@@ -181,3 +181,7 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 6. **"Largest named supplier".** Partners that Eurostat doesn't name can be larger (finding 6 of the Phase 8 re-check).
 7. **Findings don't name the product or the reporter** (finding 7). The block title above them does. Phase 10 adds both
    when sentences are copied or exported.
+8. **Search in lists is our own** (`web/src/ui/match.ts`). The one of `cmdk` finds loose matches and doesn't put the best group
+   first, so a code could choose another country. An exact code or name now always comes first.
+9. **Old codes stay in the lists, but confuse:** Montenegro is there as `XM`, without trade since 2018, and as `ME`. Phase 10 puts
+   codes without trade in the shared base last, and says so.

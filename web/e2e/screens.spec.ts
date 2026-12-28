@@ -311,7 +311,7 @@ test('the search opens reports, presets and pages', async ({ page }) => {
   await open('two sheet');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/explorer/);
-  await open('page data status');
+  await open('data status');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/status/);
   await open('qqqq');
@@ -371,6 +371,83 @@ test('the core flow works with the keyboard alone', async ({ page }) => {
   await reach('Imports', 'radio');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Exports' })).toBeChecked();
+});
+
+test('typing a code and Enter chooses exactly that country or product', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/analysis/partner_product_detail');
+  for (const [list, typed, chosen] of [
+    ['Partner', 'NO', 'Norway'],
+    ['Partner', 'us', 'United States'],
+    ['Partner', 'DE', 'Germany'],
+    ['Partner', 'CH', 'Switzerland'],
+    ['Product', '7608', '7608'],
+    ['Product', '76042910', '76042910'],
+  ] as const) {
+    const picker = page.getByRole('button', { name: new RegExp(`^${list} `) });
+    await picker.click();
+    await expect(page.getByPlaceholder('Search by name or code')).toBeFocused();
+    await page.keyboard.type(typed);
+    await page.keyboard.press('Enter');
+    await expect(picker).toHaveText(chosen);
+  }
+});
+
+test('a mistyped block in the address does no harm', async ({ page }) => {
+  await start(page, 'light');
+  for (const hash of ['%E0', '100%', 'nothing']) {
+    await page.goto('about:blank');
+    await page.goto(`/analysis/division_summary#${hash}`);
+    await expect(page.getByRole('table').first()).toBeInViewport();
+  }
+});
+
+test('a marked cell is never behind the header of its table', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/analysis/partner_product_detail');
+  const sentences = page.getByRole('region', { name: 'Key findings' }).locator('[aria-pressed]');
+  // Down to the last months, then back up to an early one.
+  await sentences.first().click();
+  await sentences.filter({ hasText: 'The highest month' }).click();
+  const cell = page.locator('td.outline-2');
+  await expect(cell).toHaveCount(1);
+  await expect
+    .poll(() =>
+      cell.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return [top + 4, top + height - 4].every((y) =>
+          element.contains(document.elementFromPoint(left + width / 2, y)),
+        );
+      }),
+    )
+    .toBe(true);
+});
+
+test('numbers and months along a chart don’t touch and are not cut off', async ({ page }) => {
+  await start(page, 'light');
+  for (const path of ['/', '/analysis/division_summary?measure=value_eur']) {
+    await page.goto(path);
+    await expect(page.locator('figure svg').first()).toBeVisible();
+    const wrong = await page.locator('figure svg').evaluateAll((charts) =>
+      charts.flatMap((chart) => {
+        const edge = chart.getBoundingClientRect();
+        const labels = [...chart.querySelectorAll('text')]
+          .filter(({ textContent }) => /^[\d,]+$|^[A-Z][a-z]{2} 20\d\d$/.test(textContent))
+          .map((label) => ({ text: label.textContent, box: label.getBoundingClientRect() }));
+        return labels.filter(
+          ({ box }) =>
+            box.right > edge.right + 0.5 ||
+            labels.some(
+              (other) =>
+                Math.abs(other.box.top - box.top) < 3 &&
+                other.box.left > box.left &&
+                other.box.left - box.right < 3,
+            ),
+        );
+      }),
+    );
+    expect(wrong.map(({ text }) => text)).toEqual([]);
+  }
 });
 
 test('from a country to one of its products', async ({ page }) => {

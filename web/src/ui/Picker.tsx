@@ -4,7 +4,7 @@ import { Popover } from 'radix-ui';
 import { useId, useState } from 'react';
 import { cx } from './cx';
 import { Label } from './Field';
-import { match } from './match';
+import { rank } from './match';
 
 export interface PickerOption {
   value: string;
@@ -33,6 +33,7 @@ export function Picker(props: Props) {
   const [open, setOpen] = useState(false);
   // What was chosen when the list opened comes first. It doesn't move while choosing.
   const [first, setFirst] = useState<readonly string[]>([]);
+  const [typed, setTyped] = useState('');
   const id = useId();
   const names = selected.map((value) => {
     const option = options.find((one) => one.value === value);
@@ -40,12 +41,18 @@ export function Picker(props: Props) {
   });
   const summary =
     names.length > 2 ? `${String(names.length)} selected` : names.join(', ') || placeholder;
-  const listed = [
-    ...options
-      .filter(({ value }) => first.includes(value))
-      .map((option) => ({ ...option, group: 'Chosen' })),
-    ...options.filter(({ value }) => !first.includes(value)),
-  ];
+  // While searching, one list with the best match first. Otherwise in groups.
+  const listed = typed.trim()
+    ? rank(options, typed, ({ code = '', label, value }) => ({
+        text: `${code} ${label} ${value}`,
+        exact: [code, label],
+      })).map((option) => ({ ...option, group: undefined }))
+    : [
+        ...options
+          .filter(({ value }) => first.includes(value))
+          .map((option) => ({ ...option, group: 'Chosen' })),
+        ...options.filter(({ value }) => !first.includes(value)),
+      ];
   const groups = [...new Set(listed.map((option) => option.group))];
 
   const toggle = (value: string) => {
@@ -62,7 +69,10 @@ export function Picker(props: Props) {
       <Popover.Root
         open={open}
         onOpenChange={(next) => {
-          if (next) setFirst(selected);
+          if (next) {
+            setFirst(selected);
+            setTyped('');
+          }
           setOpen(next);
         }}
       >
@@ -82,8 +92,10 @@ export function Picker(props: Props) {
             aria-label={label}
             className="z-50 w-96 max-w-[90vw] rounded-md border border-line bg-surface text-ink shadow-lg"
           >
-            <Command label={label} filter={match}>
+            <Command label={label} shouldFilter={false}>
               <Command.Input
+                value={typed}
+                onValueChange={setTyped}
                 placeholder="Search by name or code"
                 className="h-9 w-full border-b border-line bg-transparent px-3 outline-none placeholder:text-muted"
               />
@@ -102,7 +114,7 @@ export function Picker(props: Props) {
                         return (
                           <Command.Item
                             key={option.value}
-                            value={`${option.code ?? ''} ${option.label} ${option.value}`}
+                            value={option.value}
                             onSelect={() => {
                               toggle(option.value);
                             }}
