@@ -12,7 +12,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 site=$(realpath "${1:-$root/data/site}")
 remote=${2:-$(git -C "$root" remote get-url origin)}
-limit_mb=900
+limit_mb=${PAGES_LIMIT_MB:-900}
 
 uv run --project "$root" --no-sync python -m comext_pipeline verify "$site/base/v1"
 
@@ -26,7 +26,7 @@ print("manifest.json", *(file["path"] for file in files), sep="\n")' "$1/manifes
 }
 # Copies only listed files, so leftovers of a stopped publish never go online.
 copy_base() {
-  listed "$1" >"$work/.git/listed"
+  listed "$1" >"$work/.git/listed" || return
   tar -C "$1" -T "$work/.git/listed" -c | tar -C "$2" -x
 }
 
@@ -40,7 +40,11 @@ live="$work/.git/live"
 mkdir "$live"
 if [[ -e "$work/base" ]]; then mv "$work/base" "$live/base"; fi
 mkdir -p "$work/base/v1"
-if [[ -e "$live/base/v1/manifest.json" ]]; then copy_base "$live/base/v1" "$work/base/v1"; fi
+if [[ -e "$live/base/v1/manifest.json" ]] && ! copy_base "$live/base/v1" "$work/base/v1"; then
+  echo "Warning: the live base is damaged. Replacing it without keeping its files" >&2
+  rm -rf "$work/base/v1"
+  mkdir "$work/base/v1"
+fi
 copy_base "$site/base/v1" "$work/base/v1"
 
 size_mb=$(du -sm --exclude=.git "$work" | cut -f1)

@@ -20,6 +20,7 @@ import pytest
 from comext_pipeline import __main__ as cli
 from comext_pipeline import publish as module
 from comext_pipeline.extract import Batch, BatchStore, Status
+from comext_pipeline.golden import GoldenValue
 from comext_pipeline.publish import BASE, Manifest, PublishError, publish, verify
 from comext_pipeline.settings import Settings, StorageSettings
 from comext_pipeline.transform import FACT_SCHEMA
@@ -28,9 +29,11 @@ CODES = ("76042100", "87081010", "28182000", "26060000")
 
 
 class Site:
-    def __init__(self, root: Path, storage: StorageSettings) -> None:
+    def __init__(self, root: Path, settings: Settings) -> None:
         self.store = BatchStore(root)
-        self.storage = storage
+        self.settings = settings
+        self.storage = settings.storage
+        self.golden: list[GoldenValue] = []
         self.base = root / "site" / BASE
         self.reference = root / "reference"
         self.reference.mkdir()
@@ -87,7 +90,8 @@ class Site:
         pl.DataFrame(rows, schema=FACT_SCHEMA).write_parquet(path)
 
     def publish(self, *batch_ids: str) -> Manifest:
-        return publish(self.storage, self.store, self.reference, batch_ids)
+        settings = self.settings.model_copy(update={"storage": self.storage})
+        return publish(settings, self.store, self.reference, batch_ids, self.golden)
 
     def values(self) -> dict[str, int]:
         """What a reader sees: the total per month, through the manifest."""
@@ -103,7 +107,7 @@ class Site:
 
 @pytest.fixture
 def site(tmp_path: Path, settings: Settings) -> Site:
-    return Site(tmp_path, settings.storage)
+    return Site(tmp_path, settings)
 
 
 NOVEMBER, DECEMBER, JANUARY = date(2024, 11, 1), date(2024, 12, 1), date(2025, 1, 1)
@@ -178,6 +182,30 @@ def test_divisions_must_agree_with_the_products(site: Site) -> None:
     with pytest.raises(PublishError, match="different divisions"):
         site.publish("b1")
     assert verify(str(site.base)) == before
+
+
+def test_golden_values_are_checked_before_the_switch(site: Site) -> None:
+    site.batch("b1", [DECEMBER])
+    before = site.publish("b1")
+    right = GoldenValue(
+        product="7604",
+        reporter="DE",
+        partner="TR",
+        flow="import",
+        period="2024-12",
+        indicator="value_eur",
+        value=5,
+        source_note="test",
+    )
+    site.golden = [right, right.model_copy(update={"value": 6})]
+    with pytest.raises(PublishError, match=r"1 golden values .*\n  7604 DE TR .*golden 6.*base 5"):
+        site.publish("b1")
+    assert verify(str(site.base)) == before
+    site.golden = [right.model_copy(update={"period": "2020-01"})]
+    with pytest.raises(PublishError, match="has no 2020-01"):
+        site.publish("b1")
+    site.golden = [right]
+    assert site.publish("b1").golden_check == "pass"
 
 
 def test_unused_files_are_removed_after_the_switch(
@@ -312,7 +340,13 @@ def test_damage_is_detected(site: Site, damage: str, index: int) -> None:
         (lambda m: m.update(schema_version=9), "not valid"),
         (lambda m: m.update(data_as_of="2025-02"), "has no data for"),
         (lambda m: m.update(data_as_of="2024-12"), "outside the manifest's months"),
-        (lambda m: m.update(facts=[]), "no facts"),
+        (lambda m: m.update(facts=[]), "facts for hs2"),
+        (lambda m: m.update(facts=[f for f in m["facts"] if f["hs2"] != "76"]), "facts for hs2"),
+        (lambda m: m.update(dataset="other"), "not valid"),
+        (
+            lambda m: m["dimensions"].update(geo=m["dimensions"]["divisions"]),
+            "geo is in dims/divisions",
+        ),
         (lambda m: m.update(dimensions={}), "dimensions"),
         (lambda m: m["dimensions"].pop("geo"), "dimensions"),
         (lambda m: m["facts"].pop(), "has no data for"),
@@ -387,6 +421,7 @@ def test_the_size_includes_files_that_stay_online(site: Site) -> None:
 
 
 def test_the_real_limits(settings: Settings) -> None:
+    assert {prefix[:2] for prefix in settings.scope.product_prefixes} == module.HS2
     storage = settings.storage
     assert (storage.limit_mb, storage.max_file_mb) == (1000, 100)
     assert (storage.warn_share, storage.block_share) == (0.7, 0.9)
@@ -427,6 +462,8 @@ def test_a_hosted_base_can_be_verified(site: Site, address: str) -> None:
 def test_commands(
     site: Site, address: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.setattr(cli, "load_golden", lambda: site.golden)
+
     def run(*arguments: str) -> None:
         monkeypatch.setattr(sys, "argv", ["x", "--data", str(site.store.root), *arguments])
         cli.main()
@@ -526,3 +563,56 @@ def test_deploy_refuses_a_damaged_base(site: Site, remote: Remote) -> None:
     assert result.returncode != 0
     assert "checksum" in result.stderr
     assert remote.files() == before == {"other.txt"}
+
+
+@pytest.mark.parametrize("damage", ["manifest", "file"])
+def test_deploy_repairs_a_damaged_live_base(site: Site, remote: Remote, damage: str) -> None:
+    site.batch("b1", [DECEMBER])
+    manifest = site.publish("b1")
+    broken = remote.site.store.root / "first" / BASE
+    broken.mkdir(parents=True)
+    listing = "{" if damage == "manifest" else manifest.model_dump_json()
+    (broken / "manifest.json").write_text(listing)
+    work = str(broken.parents[1])
+    remote.git("-C", work, "add", "-A")
+    remote.git("-C", work, "commit", "-q", "-m", "broken")
+    remote.git("-C", work, "push", "-q", str(remote.folder), "gh-pages")
+    result = remote.deploy()
+    assert result.returncode == 0, result.stderr
+    assert "live base is damaged" in result.stderr
+    assert remote.files() == online(manifest)
+
+
+def test_deploy_refuses_a_site_over_the_limit(
+    site: Site, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site.batch("b1", [DECEMBER])
+    site.publish("b1")
+    monkeypatch.setenv("PAGES_LIMIT_MB", "1")
+    result = remote.deploy()
+    assert result.returncode != 0
+    assert "over the limit of 1 MB" in result.stderr
+    assert remote.files() == {"other.txt"}
+
+
+def test_deploy_never_overwrites_a_change_made_meanwhile(
+    site: Site, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site.batch("b1", [DECEMBER])
+    site.publish("b1")
+    # Someone else moves the branch between our commit and our push.
+    tree = remote.git("-C", str(remote.folder), "rev-parse", "gh-pages^{tree}")
+    other = remote.git("-C", str(remote.folder), "commit-tree", tree, "-m", "someone else")
+    hook = tmp_path / "hooks" / "post-commit"
+    hook.parent.mkdir()
+    hook.write_text(
+        f"#!/bin/sh\ngit --git-dir='{remote.folder}' update-ref refs/heads/gh-pages {other}\n"
+    )
+    hook.chmod(0o755)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", str(hook.parent))
+    result = remote.deploy()
+    assert result.returncode != 0
+    assert "stale info" in result.stderr
+    assert remote.git("-C", str(remote.folder), "rev-parse", "gh-pages") == other

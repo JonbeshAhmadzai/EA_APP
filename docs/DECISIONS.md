@@ -139,3 +139,16 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    `refresh.yml` in Phase 11, where both can be tested. Until then the raw files exist only in the local `data/`.
 5. **Jonbesh delegated the approval of the size projection** on 2026-12-28.
 6. **CI also runs on `phase-*` branches,** so a phase can be checked and merged without a pull request.
+
+## Phase 7
+
+1. **Claude made the open choices for the reports,** as Jonbesh asked on 2026-12-28. They are listed under "Choices"
+   in `docs/ANALYSIS_SPEC.md`. Jonbesh can change any of them after seeing the sample pack.
+2. **Claude chose the golden values,** as Jonbesh asked. They come from Eurostat's bulk files for 2024-06 and 2025-03,
+   through `pipeline/scripts/golden_from_bulk.py`, which uses none of our own data. They show that the app
+   agrees with Eurostat. They don't show that it agrees with Jonbesh's workbooks.
+3. **Every publish checks the golden values.** This finishes criterion 3 of Phase 2 and criterion 5 of Phase 5.
+4. **The SQL for reports A, D, E and F is already written,** because the sample pack needs it. Phase 8 adds B, C and G,
+   and runs all of them in the browser.
+5. **The sample pack is drawn with matplotlib,** only for this pack. The app will use ECharts and ExcelJS, so its design
+   will differ. Content, order and numbers stay.

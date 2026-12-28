@@ -269,10 +269,11 @@ dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
   To go back on purpose, remove `data/site` and publish every batch again.
 - **The manifest is replaced last.** The deploy script keeps the files of the version that was live, for one
   more deploy: pages may still be open, and browsers may cache the manifest for 10 minutes.
-- **Changing a division means running `transform` and `publish` again for every batch.** The division is in
-  the facts and in `products`, and a base where they differ is refused.
+- **After changing a division, run `transform` for every batch, then publish all batches in one command.** The
+  division is in the facts and in `products`, and a base where they differ is refused.
 - **Filter on `year` as well as `period`.** Only `hs2` and `year` decide which files are read.
-- `golden_check` is `not run` until Phase 7 connects the golden values.
+- `golden_check` is `pass` when every value in `reference/golden_values.csv` matched before the switch. A value
+  that differs by more than 0.5% stops the publish.
 - Files are sorted by reporter, code, partner, month and flow.
 - `hs2` and `year` come from the folder names, and DuckDB reads both as numbers. Pass
   `hive_types = {'hs2': VARCHAR}` to get `hs2` as text, like the other codes.

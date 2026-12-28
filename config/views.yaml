@@ -1,0 +1,85 @@
+# Report definitions. docs/ANALYSIS_SPEC.md explains every rule, and lists which of these are choices.
+# After an edit, run: uv run pytest pipeline/tests/test_analysis.py
+defaults:
+  reporter: EU27_2020
+  partners: extra_eu # or intra_eu, or all
+  flow: import # or export
+  measure: qty_tonnes # or value_eur
+  top_n: 10
+
+measures:
+  qty_tonnes: {label: tonnes, divide_by: 1}
+  value_eur: {label: € thousand, divide_by: 1000}
+
+# Always shown in report D, also outside the top 10: Switzerland, Norway, UK, Bahrain, Oman.
+# "NO" needs its quotes: YAML reads a bare NO as false.
+watch_list: [CH, "NO", GB, BH, OM]
+
+# Partners that people may expect as reporters. Reports about them carry a note.
+mirror_partners: [GB, CH, "NO", IS, LI, TR]
+
+reports:
+  A:
+    id: division_summary
+    title: Division summary
+    sql: partner_summary
+    inputs: []
+    # Divisions from product_groups.yaml, in the order of the blocks.
+    blocks: [primary, extrusions, wire, rolled_plate, rolled_foil, structures, scrap, alumina,
+      bauxite, automotive_parts]
+    columns: [y2, y1, y, ytd_prior, ytd_current, pct_year, pct_ytd]
+    sort: y
+    chart: {type: clustered_columns, series: [y, ytd_prior, ytd_current]}
+  B:
+    id: monthly_trend
+    title: Monthly trend by partner
+    sql: monthly_trend
+    inputs: [product]
+    columns: [top_partners, rest, total]
+    sort: y
+    top_n: {default: 5, min: 3, max: 10}
+    first_year: 2022
+    chart: {type: lines, series: [top_partners]}
+  C:
+    id: partner_product_detail
+    title: Partner and product detail
+    sql: partner_product_detail
+    inputs: [partner, product]
+    columns: [qty_tonnes, value_eur]
+    optional_columns: [eur_per_tonne]
+    sort: period
+    first_year: 2022
+    chart: {type: columns_with_average, series: [measure, average_12_months]}
+  D:
+    id: cn8_breakdown
+    title: CN8 breakdown with market share
+    sql: cn8_breakdown
+    inputs: [hs4]
+    columns: [y, ytd_prior, ytd_current, pct_ytd, share_y, share_ytd]
+    sort: y
+    chart: {type: stacked_shares, series: [share_y, share_ytd]}
+  E:
+    id: supplier_destinations
+    title: Top EU destinations for a supplier
+    sql: supplier_destinations
+    inputs: [partner, product]
+    columns: [y2, y1, y, ytd_prior, ytd_current, pct_ytd]
+    sort: y
+    chart: {type: horizontal_bars, series: [y]}
+  F:
+    id: extra_intra
+    title: Extra-EU and Intra-EU
+    sql: partner_summary
+    inputs: [product]
+    blocks: [extra_eu, intra_eu, totals]
+    columns: [y2, y1, y, ytd_prior, ytd_current, pct_year, pct_ytd]
+    sort: y
+    chart: {type: clustered_columns, series: [y, ytd_prior, ytd_current]}
+  G:
+    id: country_focus
+    title: Country focus
+    sql: country_focus
+    inputs: [partner]
+    columns: [y2, y1, y, ytd_prior, ytd_current, pct_year, pct_ytd]
+    sort: division
+    chart: {type: none, series: []}

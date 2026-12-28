@@ -16,10 +16,12 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from comext_pipeline.extract import BatchStore
-from comext_pipeline.settings import Month, StorageSettings
+from comext_pipeline.golden import GoldenValue, check_golden_facts
+from comext_pipeline.settings import Month, ScopeSettings, Settings, StorageSettings
 
 BASE = "base/v1"
 DIMENSIONS = ("products", "geo", "divisions")
+HS2 = {"26", "28", "76", "87"}
 SORT = ("reporter", "product_cn8", "partner", "period", "flow")
 # Small enough that a query for one reporter skips most of a file.
 ROW_GROUP = 50_000
@@ -48,7 +50,7 @@ class Manifest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal[1] = 1
-    dataset: str
+    dataset: Literal["DS-045409"]
     data_from: Month
     data_as_of: Month
     built_at: datetime
@@ -76,9 +78,14 @@ class Manifest(BaseModel):
 
 
 def publish(
-    storage: StorageSettings, store: BatchStore, reference: Path, batch_ids: Sequence[str]
+    settings: Settings,
+    store: BatchStore,
+    reference: Path,
+    batch_ids: Sequence[str],
+    golden: Sequence[GoldenValue],
 ) -> Manifest:
     """Add batches to the local base. Each month in a batch replaces that month in the base."""
+    storage = settings.storage
     base = store.root / "site" / BASE
     old = verify(str(base)) if (base / "manifest.json").exists() else None
     batches = sorted((store.load(b) for b in batch_ids), key=lambda batch: batch.created_at)
@@ -103,13 +110,13 @@ def publish(
         _require_not_older(extracted, old.months_extracted_at)
         extracted = old.months_extracted_at | extracted
     manifest = Manifest(
-        dataset=batches[0].dataset,
+        dataset="DS-045409",
         data_from=min(extracted),
         data_as_of=max(extracted),
         built_at=datetime.now(UTC),
         eurostat_extracted_at=max(extracted.values()),
         months_extracted_at=dict(sorted(extracted.items())),
-        golden_check="not run",
+        golden_check="pass" if golden else "not run",
         facts=tuple(facts[key] for key in sorted(facts)),
         dimensions={
             name: _write(
@@ -120,6 +127,7 @@ def publish(
     )
     _check_size(manifest, old, storage)
     _verify_files(str(base), manifest)
+    _require_golden(base, manifest, settings.scope, golden)
     _switch(base, manifest)
     _remove_unused(base, manifest)
     return manifest
@@ -139,6 +147,9 @@ def _verify_files(base: str, manifest: Manifest) -> None:
     """Raise unless the files are complete, undamaged and as the manifest describes them."""
     if set(manifest.dimensions) != set(DIMENSIONS):
         raise PublishError(f"The manifest lists the dimensions {sorted(manifest.dimensions)}")
+    for name, dimension in manifest.dimensions.items():
+        if not dimension.path.startswith(f"dims/{name}-"):
+            raise PublishError(f"The manifest says that {name} is in {dimension.path}")
     dimensions = {name: _read_table(base, file) for name, file in manifest.dimensions.items()}
     months: dict[str, set[date]] = {}
     divisions = []
@@ -176,8 +187,8 @@ def _require_all_months(months: dict[str, set[date]], manifest: Manifest) -> Non
         for month in (manifest.data_from, manifest.data_as_of)
     )
     expected = set(pl.date_range(first, last, "1mo", eager=True))
-    if not months:
-        raise PublishError("The manifest lists no facts")
+    if set(months) != HS2:
+        raise PublishError(f"The manifest lists facts for hs2 {sorted(months)}, not {sorted(HS2)}")
     for hs2, found in sorted(months.items()):
         if missing := expected - found:
             raise PublishError(f"hs2={hs2} has no data for {_names(missing)}")
@@ -198,13 +209,35 @@ def _require_same_divisions(used: pl.DataFrame, products: pl.DataFrame) -> None:
         codes = wrong["product_cn8"].unique().sort().head(5).to_list()
         raise PublishError(
             f"Facts and products have different divisions, for example for {codes}. "
-            "Run transform and publish again for every batch"
+            "Run transform for every batch, then publish all of them in one command"
         )
 
 
 def _require_not_older(new: dict[Month, datetime], old: dict[Month, datetime]) -> None:
     if older := sorted(month for month in new if month in old and new[month] < old[month]):
         raise PublishError(f"The base has newer figures for {older}. Publish the newer batch too")
+
+
+def _require_golden(
+    base: Path, manifest: Manifest, scope: ScopeSettings, golden: Sequence[GoldenValue]
+) -> None:
+    """Compare the new files with figures that were taken from another source."""
+    geo = pl.read_parquet(base / manifest.dimensions["geo"].path)
+    paths = {(file.hs2, file.year): base / file.path for file in manifest.facts}
+    wrong = []
+    for value in golden:
+        path = paths.get((value.product[:2], int(value.period[:4])))
+        if path is None:
+            raise PublishError(f"The base has no {value.period}, needed for a golden value")
+        facts = pl.read_parquet(path, hive_partitioning=False)
+        result = check_golden_facts(facts, geo, scope, value)
+        if not result.matches:
+            wrong.append(
+                f"  {value.product} {value.reporter} {value.partner} {value.flow} {value.period} "
+                f"{value.indicator}: golden {value.value}, base {result.actual}"
+            )
+    if wrong:
+        raise PublishError("\n".join([f"{len(wrong)} golden values don't match:", *wrong]))
 
 
 def _names(months: Iterable[date]) -> list[str]:
