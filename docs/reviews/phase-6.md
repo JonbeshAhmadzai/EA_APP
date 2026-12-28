@@ -114,3 +114,62 @@ and email address, like every commit in this public repository.
 All five criteria are met, apart from the app in criterion 3, which doesn't exist yet. Every published figure I
 compared is right. Handle finding 2 before divisions change in Phase 7, and finding 1 before the app
 reads the live base.
+
+---
+
+# Re-check
+
+Commit: `ca46f79` (`phase-6-publish`), changes since `9e230e6`. Date: 2026-12-28. New clone, new venv. The
+review above is unchanged and applies to `9e230e6`.
+
+`uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` (202 passed, 3 live tests
+deselected) and gitleaks pass. **CI is green** for this commit: `python`, `web` and `secret-scan`.
+
+## The seven findings
+
+1. **Fixed.** I published twice, then deployed to a local repository: the four 2024 files that were live
+   stayed online next to the new ones. The next deploy removed them.
+2. **Fixed.** With 7608 moved to another division, publishing is refused until all batches are redone. See finding 9.
+3. **Fixed, except for a whole product group (finding 8).** All changes from my list are now refused, apart from
+   `golden_check`, which `docs/DATA_CONTRACT.md` names as a limit.
+4. **Fixed.** All 19 breaks that passed every test now fail one. Of 34 breaks tried this time, two pass, both in
+   the deploy script (finding 11).
+5. **Fixed.** An older 2024 or 2025-03 batch is refused with a clear message, and the base stays as it was.
+6. **Fixed.** A stray file in `base/` is not deployed.
+7. **Fixed.** A damaged manifest and an unknown batch each give a message without a traceback.
+
+The leftover of Phase 5, finding 7 is fixed too: taking the end month from the first chunk now fails a test.
+
+## Repeated checks
+- **Live base:** `verify` passes, and it is identical to `data/site`. Compared with the `gh-pages` commit I
+  checked before, only `manifest.json` changed, so the earlier comparisons with Eurostat still apply. 652 more
+  figures from 2020 and 2025, compared with the API: no difference.
+- **Publishing twice:** the 39 data files stay identical. It took 18 seconds and 1.05 GB of memory.
+- **Killed with `kill -9`** at 10 moments from 1 to 6 seconds: the old manifest stayed and `verify` passed every time.
+- **Deploy script,** locally: still refuses a site over the limit and a branch changed since the fetch.
+
+## New findings
+
+8. **Not blocking — `pipeline/src/comext_pipeline/publish.py:172-187`: `verify` doesn't notice a whole product
+   group missing.** With all of chapter 76 removed from the manifest, or everything except bauxite, it passes. It only
+   checks the groups that are listed. `publish` can't cause this today, because `transform` requires every group.
+   Two smaller gaps: another `dataset` name passes, and so does a geography entry that points to the divisions file.
+9. **Not blocking — `publish.py:199-202`: the advice for a changed division can lead nowhere.** It says to publish
+   again "for every batch". Publishing the nine batches one by one was refused all nine times. Only one command with all
+   batches works. Say so in the message and in `docs/DATA_CONTRACT.md`.
+10. **Not blocking — `pipeline/scripts/deploy_pages.sh:43`: a damaged live base can't be repaired by deploying.** If the
+    live manifest is unreadable, or a file it lists is missing, the script stops with a Python or `tar` error.
+    Nothing gets worse, but the fix then needs manual work on `gh-pages`. Skip what is missing, with a warning.
+11. **Not blocking — `pipeline/tests/test_publish.py`: two protections of the deploy script are untested.** Removing the
+    size limit, or using a plain `--force` push, passes every test. Both work today.
+
+## Not verified
+- A real deploy to GitHub, and reading the live base from a browser or an app.
+- The full disk test and the bulk files, not repeated.
+- `transform` with changed divisions on real raw data for more than 2026. For the other years I changed the
+  division in copies of the facts files.
+- Real golden values (Phase 7), and a power cut during a publish.
+
+## Final verdict: APPROVED
+All seven findings are handled, apart from the gap in finding 8, and the live data is unchanged. Findings 8 to 11 can be
+handled later. Finding 9 is best done before divisions change in Phase 7.

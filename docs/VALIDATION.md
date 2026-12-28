@@ -408,7 +408,7 @@ for the review's findings.
 
 ---
 
-## Phase 6 — Publish the shared base   Status: AWAITING REVIEW
+## Phase 6 — Publish the shared base   Status: PASS (builder and reviewer)
 
 **Goal:** put the checked data online, so that a failed or interrupted update can never break the app.
 
@@ -490,4 +490,4 @@ deliberate breaks from the review's list each fail a test.
 - The live base has not been read from a browser yet. Phase 2 tested that with a file on the same host.
 
 ### Date / commit SHA
-2026-12-28 / the commit that adds this section
+2026-12-28 / approved at `ca46f79`. The re-check's findings 8 to 11 are handled in Phase 7.
