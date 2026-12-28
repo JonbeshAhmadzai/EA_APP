@@ -83,6 +83,46 @@ reported as FAIL and the test failed.
 Not verified: agreement with Jonbesh's own figures, and the 504-job backfill estimate beyond its
 arithmetic. The human checkpoint is still open: Jonbesh needs to approve the contract.
 
-## Verdict: CHANGES REQUESTED
+## First verdict, at `52c52b1`: CHANGES REQUESTED (superseded by the re-review below)
 
 The client is sound. Findings 1 and 2 are corrections to the contract, with no code change needed.
+
+---
+
+# Re-review — Phase 2
+
+Commit: `c5b949b`. Date: 2026-12-28. Same scratch clone, checked out at this commit. Changes reviewed:
+`52c52b1..c5b949b`.
+
+Criteria 1, 2 and 4: **PASS**. Criterion 3: still **POSTPONED to Phase 7, not passed**. The default tests
+(33 passed), `ruff`, `mypy`, gitleaks and the live smoke test pass. The live golden test still fails because
+the file is empty, as intended. CI is green for all three jobs:
+[run 52204186317](https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52204186317).
+
+## Status of the first findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | **Resolved** | The nine codes in `config/settings.yaml` are exactly the constraint's partner codes longer than two letters. Live, for 7604 in 2025-03: every member state's individual partners sum to its `WORLD`, in both flows. Germany's figures match (234,142,161 and 1,404,852,966) |
+| 2 | **Resolved** | URLs or URL patterns added for all four items. The `WORLD` example, the 27-reporter request and the chapter 76 request for Germany return the stated figures |
+| 3 | **Resolved** | `docs/VALIDATION.md:192` now states what the bulk check leaves out |
+| 4 | **Resolved** | Repeating the three changes (wrong partner column, missing value to 0, no jitter) now makes a test fail each time |
+| 5 | **Resolved** | The contract says a refusal isn't guaranteed |
+| 6 | **Resolved** | The contract and `docs/DECISIONS.md` both name `EU27_2020` |
+
+## New findings
+
+7. **Not blocking — `docs/DATA_CONTRACT.md:48`: "Member states return all nine" isn't always true.** They
+   return only the totals for which they have trade. Malta's 7604 exports in 2025-03 have five. Later code
+   must not expect all nine.
+8. **Not blocking — `docs/DECISIONS.md:69-70`: say who agreed the division for `76XXXXXX`.** Other
+   decisions name Jonbesh. This one only says "agreed", and it adds a division to the brief's list, so
+   confirm it with him in Phase 3, or name him here.
+
+Not verified: the new HTTP 413 example, which I did not send, to avoid another oversized request. Its
+estimate of 247,544,544 matches the arithmetic, and a smaller request got 413 in the first review. Also not
+verified: agreement with Jonbesh's own figures. His approval of the contract is a separate checkpoint.
+
+## Final verdict: APPROVED
+
+Phase 2 is approved at `c5b949b`, with criterion 3 postponed to Phase 7.

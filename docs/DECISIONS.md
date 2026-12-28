@@ -67,7 +67,8 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    renamed, merged or dropped, including the residual `XX` product codes, which held 2.2% of EU27
    aluminium import value in 2024, and the `Q` partner codes. They appear with Eurostat's own names.
    Divisions are an extra column next to the code. The chapter-level code
-   `76XXXXXX` gets its own division, "Aluminium, not specified" (agreed 2026-12-28, for Phase 3).
+   `76XXXXXX` gets its own division, "Aluminium, not specified" (Jonbesh,
+   2026-12-28, for Phase 3).
 2. **No confidentiality marker.** This dataset has no flags, so the "c" of section 6.4 can't be
    shown. Following item 1, residual products and partners appear under Eurostat's own "not
    specified" names, with a footer note.

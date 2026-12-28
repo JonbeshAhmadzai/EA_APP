@@ -45,7 +45,7 @@ ESTAT:DS-045409(1.0),16/12/26 11:00:00,M,EU27_2020,TR,7604,1,VALUE_IN_EUROS,2025
   `EXT_EU`, `INT_EU`, `EXT_EA`, `INT_EA`, `EXT_EA21` and `INT_EA21`. An all-partner request returns
   them next to the countries, so leave all nine out of any sum. They are listed in
   `config/settings.yaml` as `aggregate_partners`.
-- Member states return all nine. `EU27_2020` returns only `EXT_EU27_2020` and `INT_EU27_2020`, so its
+- A member state returns each total it has trade for, up to all nine. `EU27_2020` returns only `EXT_EU27_2020` and `INT_EU27_2020`, so its
   world total is the sum of those two.
 - Intra-EU also contains `QR`, `QV` and `QY` (trade with no named EU partner). `QP`, `QS`, `QW` and
   `QZ` are among the Extra-EU equivalents.
