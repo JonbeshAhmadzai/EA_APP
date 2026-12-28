@@ -7,9 +7,9 @@ last month of trade), `geo` (country, total or unspecified; Intra-EU or Extra-EU
 **Gate commands:**
 ```bash
 uv sync --locked && uv run pytest
-uv run python -m comext_pipeline reference --out data/reference    # calls Eurostat, 1 to 2 minutes
+uv run python -m comext_pipeline reference    # calls Eurostat, 1 to 2 minutes
 ```
-Run the second command twice, with two folders, and compare the files to check idempotency.
+Run the second command twice, with `--data` set to two folders, and compare the files to check idempotency.
 
 **Changing a division:** edit `config/product_groups.yaml`, then run
 `uv run pytest pipeline/tests/test_reference.py`.

@@ -62,6 +62,18 @@ class EurostatClient:
     ) -> None:
         self._http.close()
 
+    @property
+    def dataset(self) -> str:
+        return self._settings.dataset
+
+    @property
+    def max_concurrent_requests(self) -> int:
+        return self._settings.max_concurrent_requests
+
+    def plan(self, query: Query) -> list[Query]:
+        """Split a query into chunks that Eurostat accepts."""
+        return list(query.split(self._settings.async_max_cells, self._settings.partner_count))
+
     def route(self, query: Query) -> Route:
         """The route we expect. Eurostat decides, and may answer an async request from its cache."""
         cells = query.cells(self._settings.partner_count)
@@ -71,9 +83,8 @@ class EurostatClient:
 
     def fetch(self, query: Query) -> pl.DataFrame:
         """Fetch a query of any size, split into chunks when it is over Eurostat's limit."""
-        chunks = list(query.split(self._settings.async_max_cells, self._settings.partner_count))
         with ThreadPoolExecutor(self._settings.max_concurrent_requests) as pool:
-            frames = list(pool.map(self.fetch_chunk, chunks))
+            frames = list(pool.map(self.fetch_chunk, self.plan(query)))
         return pl.concat([OBSERVATION_SCHEMA.to_frame(), *frames])
 
     def fetch_chunk(self, query: Query) -> pl.DataFrame:
