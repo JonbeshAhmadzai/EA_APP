@@ -8,10 +8,15 @@ const percent = new Intl.NumberFormat('en-GB', {
   signDisplay: 'negative',
 });
 
+/** The number that people see: tonnes, or € thousand. */
+export const shownAmount = (value: number, measure: Measure) =>
+  // eslint-disable-next-line app/no-figures -- a unit, not a calculation
+  measure === 'value_eur' ? value / 1000 : value;
+
 /** Tonnes, or € thousand. A dash means that no trade was recorded. */
 export function formatAmount(value: number | null, measure: Measure): string {
   if (value === null) return '–';
-  return whole.format(measure === 'value_eur' ? value / 1000 : value);
+  return whole.format(shownAmount(value, measure));
 }
 
 export const formatShare = (value: number | null) => (value === null ? '–' : percent.format(value));

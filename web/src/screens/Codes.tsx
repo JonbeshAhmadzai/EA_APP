@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { countLabel, divisionName, partners, products } from '../prototype/data';
+import { countLabel, countries, divisionName, products } from '../data/codes';
 import { Segmented, TextField } from '../ui/Field';
 import { Badge, Empty } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
 
+/** Deeper codes stand further to the right. */
+const INDENT: Record<string, string> = { HS4: '0.5rem', HS6: '1rem', CN8: '1.5rem' };
 const AREAS: Record<string, string> = { extra_eu: 'Extra-EU', intra_eu: 'Intra-EU' };
 
 export function Codes() {
@@ -16,7 +18,7 @@ export function Codes() {
   const foundProducts = products.filter(({ code, description, division }) =>
     matches(`${code} ${description} ${divisionName(division)}`),
   );
-  const foundCountries = partners.filter(({ code, name }) => matches(`${code} ${name}`));
+  const foundCountries = countries.filter(({ code, name }) => matches(`${code} ${name}`));
   const count = kind === 'products' ? foundProducts.length : foundCountries.length;
 
   return (
@@ -61,16 +63,22 @@ export function Codes() {
               cell: ({ code, level }) => (
                 <span
                   className="font-medium whitespace-nowrap"
-                  style={{
-                    paddingLeft: `${String(Math.max(0, level.length ? Number(level.slice(2)) - 2 : 0) / 4)}rem`,
-                  }}
+                  style={{ paddingLeft: INDENT[level] }}
                 >
                   {code}
                 </span>
               ),
             },
             { header: 'Level', cell: ({ level }) => <Badge>{level}</Badge> },
-            { header: 'Description', cell: ({ description }) => description },
+            {
+              header: 'Description',
+              cell: ({ description, has_trade }) => (
+                <>
+                  {description}
+                  {!has_trade && <span className="text-muted"> (no trade in the app)</span>}
+                </>
+              ),
+            },
             { header: 'Division', cell: ({ division }) => divisionName(division) },
             { header: 'Part of', cell: ({ parent }) => parent },
           ]}

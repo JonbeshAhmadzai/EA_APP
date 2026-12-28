@@ -35,7 +35,14 @@ export function Dialog(props: Props) {
       <Base.Portal>
         <Base.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <Base.Content
-          onOpenAutoFocus={onOpenAutoFocus}
+          onOpenAutoFocus={(event) => {
+            onOpenAutoFocus();
+            // To the field, not to the button that closes the dialog.
+            const field = onSubmit && (event.target as Element | null)?.querySelector('input');
+            if (!field) return;
+            event.preventDefault();
+            field.select();
+          }}
           onCloseAutoFocus={onCloseAutoFocus}
           className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[32rem] max-w-[94vw] -translate-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 text-ink shadow-xl"
         >
@@ -71,7 +78,8 @@ export function Dialog(props: Props) {
 interface ConfirmProps extends Pick<Props, 'open' | 'onClose' | 'title' | 'description'> {
   /** What happens, such as "Delete preset". */
   action: string;
-  onConfirm: () => void;
+  /** The dialog closes when it is done, so that the keyboard goes to something that is still there. */
+  onConfirm: () => unknown;
 }
 
 /** Asked before anything that can't be undone. */
@@ -85,8 +93,7 @@ export function Confirm({ action, onConfirm, ...rest }: ConfirmProps) {
           <Button
             look="danger"
             onClick={() => {
-              onConfirm();
-              rest.onClose();
+              void Promise.resolve(onConfirm()).then(rest.onClose);
             }}
           >
             {action}

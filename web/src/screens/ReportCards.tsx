@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { reports, type Letter } from '../prototype/reports';
+import { monthLabel } from '../analysis/labels';
+import { FIRST } from '../data/codes';
+import { reports, type Letter } from '../reports/reports';
 import { ReportIcon } from './ReportIcon';
 
 const CARD =
@@ -52,7 +54,7 @@ export function ReportCards({ details }: { details?: Record<Letter, string> }) {
             {details && (
               <span className="mt-auto pt-3 text-sm">
                 <span className="block border-t border-line pt-2">
-                  Every month since January 2018, or straight from Eurostat
+                  Every month since {monthLabel(FIRST)}, or straight from Eurostat
                 </span>
               </span>
             )}

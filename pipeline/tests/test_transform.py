@@ -4,11 +4,14 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import duckdb
 import polars as pl
 import pytest
 import yaml
+from polars.testing import assert_frame_equal
 
 from comext_pipeline.__main__ import main
+from comext_pipeline.analysis import ROOT
 from comext_pipeline.eurostat import EurostatClient, Query, Route
 from comext_pipeline.eurostat.parse import CSV_COLUMNS, is_xml, parse_csv
 from comext_pipeline.eurostat.structure import parse_codelist, parse_constraint
@@ -535,3 +538,29 @@ def test_golden_lookup_uses_the_exact_month_reporter_and_flow(
     )
     facts = pl.DataFrame(rows, schema=FACT_SCHEMA)
     assert check_golden_facts(facts, geo, settings.scope, golden).actual == 5
+
+
+def test_the_app_turns_answers_into_the_same_facts(
+    bulgaria: pl.DataFrame, products: pl.DataFrame, geo: pl.DataFrame
+) -> None:
+    """The app does this in the browser, for the figures that people extract themselves."""
+    sql = (ROOT / "sql" / "app" / "pull_to_facts.sql").read_text(encoding="utf-8")
+    raw = bulgaria.filter(pl.col("indicator") != "SUPPLEMENTARY_QUANTITY")
+    observations = raw.select(  # noqa: F841 - DuckDB finds the tables by their names
+        "reporter",
+        "partner",
+        "product",
+        "flow",
+        indicators="indicator",
+        TIME_PERIOD=pl.col("period").dt.strftime("%Y-%m"),
+        OBS_VALUE=pl.col("value").cast(pl.String),
+    )
+    relation = duckdb.sql(sql)
+    assert relation is not None
+    found = relation.pl()
+    keys = ["period", "reporter", "partner", "product_cn8", "flow"]
+    columns = [*keys, "value_eur", "qty_tonnes", "flags"]
+    expected = to_facts(raw, products, geo).select(columns)
+    assert found.height > 100
+    assert set(expected["flags"].drop_nulls()) == {"hidden_product"}
+    assert_frame_equal(found.select(columns).sort(keys), expected.sort(keys))

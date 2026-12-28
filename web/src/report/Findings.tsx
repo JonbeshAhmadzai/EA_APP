@@ -1,6 +1,7 @@
 import { Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Cell, Finding } from '../analysis/findings';
+import type { Sentence } from '../data/workspace';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 
@@ -9,8 +10,8 @@ interface Props {
   wide?: boolean;
   findings: Finding[];
   /** The person's own versions, by the number of the sentence. */
-  edited: Record<number, string>;
-  onEdit: (index: number, text: string | undefined) => void;
+  edited: Record<number, Sentence>;
+  onEdit: (index: number, sentence: Sentence | undefined) => void;
   /** The sentence whose cells are marked in the table. */
   shown: number | undefined;
   onShow: (index: number | undefined, cells: Cell[]) => void;
@@ -37,7 +38,9 @@ export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Prop
       <p className="mb-2 text-xs text-muted">Select a sentence to see its figures in the table.</p>
       <ul className={cx('grid gap-x-6 gap-y-1', wide && 'lg:grid-cols-2')}>
         {findings.map(({ text, cells }, index) => {
-          const own = edited[index];
+          const mine = edited[index];
+          // With other figures than when it was written, it may be wrong.
+          const own = mine?.about === text ? mine.own : undefined;
           return (
             <li key={text} className="group flex items-start gap-1">
               {editing === index ? (
@@ -50,7 +53,12 @@ export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Prop
                     event.preventDefault();
                     const value = new FormData(event.currentTarget).get('sentence');
                     const sentence = typeof value === 'string' ? value.trim() : '';
-                    onEdit(index, sentence && sentence !== text ? sentence : undefined);
+                    // Saving without a change keeps the version that was about other figures.
+                    if (sentence !== (own ?? text))
+                      onEdit(
+                        index,
+                        sentence && sentence !== text ? { own: sentence, about: text } : undefined,
+                      );
                     stop(index);
                   }}
                 >
@@ -91,6 +99,11 @@ export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Prop
                   >
                     {own ?? text}
                     {own && <span className="mt-0.5 block text-xs text-muted">Edited by you</span>}
+                    {mine && !own && (
+                      <span className="mt-0.5 block text-xs text-muted">
+                        The figures have changed. You wrote before: “{mine.own}”
+                      </span>
+                    )}
                   </button>
                   <div className="flex flex-col">
                     <Button
@@ -106,11 +119,11 @@ export function Findings({ wide, findings, edited, onEdit, shown, onShow }: Prop
                     >
                       <Pencil aria-hidden className="size-3.5! text-muted" />
                     </Button>
-                    {own && (
+                    {mine && (
                       <Button
                         look="quiet"
                         square
-                        aria-label={`Restore sentence ${String(index + 1)}`}
+                        aria-label={`${own ? 'Restore' : 'Remove your version of'} sentence ${String(index + 1)}`}
                         onClick={() => {
                           onEdit(index, undefined);
                           pencils.current[index]?.focus();

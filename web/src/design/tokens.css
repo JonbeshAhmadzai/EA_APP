@@ -2,7 +2,9 @@
 @import 'tailwindcss';
 
 /* docs/DESIGN.md explains these. Components use only these names, never a colour of their own. */
-:root {
+/* `light` is for charts in files, which are light in both themes. */
+:root,
+.light {
   color-scheme: light;
   --page: #f4f5f6;
   --surface: #ffffff;

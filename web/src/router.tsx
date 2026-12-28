@@ -1,13 +1,7 @@
-import {
-  createRootRoute,
-  createRoute,
-  createRouter,
-  lazyRouteComponent,
-  Link,
-} from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { readSearch } from './prototype/query';
-import { TOP, type Choice } from './prototype/reports';
+import { readSearch } from './reports/query';
+import { readChoice } from './reports/reports';
 import { AnalysisHome } from './screens/AnalysisHome';
 import { Codes } from './screens/Codes';
 import { DataStatus } from './screens/DataStatus';
@@ -16,6 +10,7 @@ import { Page } from './screens/Page';
 import { Presets } from './screens/Presets';
 import { Shell } from './screens/Shell';
 import { Workspace } from './screens/Workspace';
+import { Button } from './ui/Button';
 import { Empty } from './ui/Status';
 
 const root = createRootRoute({
@@ -35,27 +30,6 @@ const root = createRootRoute({
     </Page>
   ),
 });
-
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  allowed.find((one) => one === value);
-/** A code in the address may look like a number. */
-const code = (value: unknown) =>
-  typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
-
-/** The settings in the address, so that a report can be shared as a link. Wrong ones are ignored. */
-export function readChoice(search: Record<string, unknown>): Partial<Choice> {
-  const choice = {
-    reporter: code(search.reporter),
-    flow: oneOf(search.flow, ['import', 'export']),
-    partners: oneOf(search.partners, ['extra_eu', 'intra_eu', 'all']),
-    measure: oneOf(search.measure, ['qty_tonnes', 'value_eur']),
-    product: code(search.product),
-    partner: code(search.partner),
-    heading: code(search.heading),
-    top: oneOf(code(search.top), TOP),
-  };
-  return Object.fromEntries(Object.entries(choice).filter(([, value]) => value !== undefined));
-}
 
 const screen = <Path extends string>(path: Path, component: () => ReactNode) =>
   createRoute({ getParentRoute: () => root, path, component });
@@ -119,15 +93,34 @@ const routes = root.addChildren([
   screen('/codes', Codes),
   screen('/status', DataStatus),
   screen('/help', Help),
-  // Phase 1's browser checks, until the app itself does all of this.
-  createRoute({
-    getParentRoute: () => root,
-    path: '/checks',
-    component: lazyRouteComponent(() => import('./feasibility/FeasibilityPage'), 'FeasibilityPage'),
-  }),
 ]);
 
-export const router = createRouter({ routeTree: routes, scrollRestoration: true });
+/** For example when a tab was open for so long that the files of its version are gone. */
+const Failed = () => (
+  <Page title="This page could not be opened">
+    <Empty
+      title="Reload the app"
+      action={
+        <Button
+          look="primary"
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          Reload
+        </Button>
+      }
+    >
+      There may be a newer version. What you saved in your workspace is kept.
+    </Empty>
+  </Page>
+);
+
+export const router = createRouter({
+  routeTree: routes,
+  scrollRestoration: true,
+  defaultErrorComponent: Failed,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

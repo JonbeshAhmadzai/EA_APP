@@ -890,3 +890,94 @@ def test_only_supplementary_golden_values_have_no_report() -> None:
     """No report shows supplementary quantity. `publish` checks that value in the facts."""
     left = [g for g in load_golden() if g not in REPORTED]
     assert [g.product for g in left] == ["76101000"]
+
+
+def test_breakdown_chart_names_the_seven_largest() -> None:
+    sheet: Any = {"product": "76061130"}
+    rows = breakdown(
+        tables(
+            *[eu(f"C{n:02}", 2025, 20 - n, **sheet) for n in range(1, 10)],
+            # Small last year and large now, so C07 makes way.
+            eu("C09", 2026, 99, **sheet),
+            eu("CH", 2026, 1, **sheet),
+            eu("OM", 2026, 0.5, **sheet),
+        )
+    )
+    charted = [row["code"] for row in rows if row["charted"]]
+    assert charted == ["C01", "C02", "C03", "C04", "C05", "C06", "C09"]
+    total = rows[-1]
+    named = [row for row in rows if row["charted"]]
+    assert total["others_y"] == pytest.approx(1 - sum(row["share_y"] or 0 for row in named))
+    assert total["others_ytd"] == pytest.approx(1.5 / 100.5)
+    assert all(row["others_y"] is None for row in rows[:-1])
+
+
+def test_breakdown_chart_includes_the_watch_list_but_not_small_shares() -> None:
+    sheet: Any = {"product": "76061130"}
+    rows = breakdown(
+        tables(
+            eu("C01", 2025, 98.1, **sheet),
+            eu("CH", 2025, 1, **sheet),
+            eu("C02", 2025, 0.9, **sheet),
+        ),
+        top_n=1,
+    )  # fmt: skip
+    assert [(row["code"], row["charted"]) for row in rows] == [
+        ("C01", True), ("CH", True), ("OM", False), (None, False), (None, False),
+    ]  # fmt: skip
+    # Nothing in the current year: no grey bar that looks like a share.
+    assert (rows[-1]["others_y"], rows[-1]["others_ytd"]) == (pytest.approx(0.009), None)
+
+
+@pytest.fixture(scope="module")
+def cut() -> duckdb.DuckDBPyConnection:
+    return connect_files(FIXTURE)
+
+
+def rows_of(connection: duckdb.DuckDBPyConnection, view: str, **changes: object) -> Any:
+    parameters: dict[str, object] = {
+        "codes": "7604",
+        "partners": "all",
+        "reporter": "EU27_2020",
+        "flow": "1",
+        "first": "2025-02-01",
+        "last": "2025-03-01",
+    }
+    return run(connection, view, **(parameters | changes))
+
+
+def test_rows_and_totals_agree_with_the_summary(cut: duckdb.DuckDBPyConnection) -> None:
+    [total] = [
+        row["y"]
+        for row in summary(cut, latest="2026-09-01", codes="7604,7608")
+        if row["kind"] == "total"
+    ]
+    period: Any = {"first": "2025-01-01", "last": "2025-12-01", "codes": "7604,7608"}
+    for view in ("trade_rows", "trade_totals"):
+        rows = rows_of(cut, view, partners="extra_eu", **period)
+        assert sum(row["qty_tonnes"] or 0 for row in rows) == pytest.approx(total)
+
+
+def test_rows_follow_every_filter(cut: duckdb.DuckDBPyConnection) -> None:
+    rows = rows_of(cut, "trade_rows", partners="TR,intra_eu")
+    assert {row["period"] for row in rows} == {"2025-02", "2025-03"}
+    assert {row["product"][:4] for row in rows} == {"7604"}
+    assert {"TR", "DE"} <= {row["partner"] for row in rows}
+    assert "CN" not in {row["partner"] for row in rows}
+    assert {row["flow"] for row in rows} == {"1"}
+    members = rows_of(cut, "trade_rows", partners="TR", reporter="members")
+    assert "EU27_2020" not in {row["reporter"] for row in members}
+    # The member states add up to the EU27.
+    eu27 = rows_of(cut, "trade_rows", partners="TR")
+    assert sum(row["value_eur"] for row in members) == sum(row["value_eur"] for row in eu27)
+
+
+def test_totals_have_one_line_per_chosen_product(cut: duckdb.DuckDBPyConnection) -> None:
+    lines = rows_of(cut, "trade_totals", codes="7604,76042910", partners="CN")
+    assert [(row["period"], row["product"]) for row in lines] == [
+        ("2025-03", "7604"), ("2025-03", "76042910"), ("2025-02", "7604"), ("2025-02", "76042910"),
+    ]  # fmt: skip
+    detail = rows_of(cut, "trade_rows", partners="CN")
+    march = [row["value_eur"] for row in detail if row["period"] == "2025-03"]
+    assert lines[0]["value_eur"] == sum(march)
+    assert len(march) > 1

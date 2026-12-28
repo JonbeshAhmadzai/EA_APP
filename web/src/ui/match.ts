@@ -24,12 +24,15 @@ export function rank<T>(
   read: (option: T) => { text: string; exact: string[] },
 ): T[] {
   if (!typed.trim()) return [...options];
-  return options
-    .map((option) => {
-      const { text, exact } = read(option);
-      return { option, score: match(text, typed, exact) };
-    })
-    .filter(({ score }) => score > 0)
-    .toSorted((a, b) => b.score - a.score)
-    .map(({ option }) => option);
+  return (
+    options
+      .map((option) => {
+        const { text, exact } = read(option);
+        return { option, score: match(text, typed, exact) };
+      })
+      .filter(({ score }) => score > 0)
+      // eslint-disable-next-line app/no-figures -- how well a text matches
+      .toSorted((a, b) => b.score - a.score)
+      .map(({ option }) => option)
+  );
 }

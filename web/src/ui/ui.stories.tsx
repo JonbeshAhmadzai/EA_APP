@@ -120,7 +120,6 @@ export const Badges = () => (
     <div className="grid justify-items-start gap-2">
       <SourceBadge source="base" extracted="28 Dec 2026" />
       <SourceBadge source="pull" extracted="28 Dec 2026" />
-      <SourceBadge source="live" extracted="just now" />
     </div>
   </>
 );
@@ -139,9 +138,9 @@ export const Meter = () => (
   <>
     <h1 className="text-lg">Meter</h1>
     <div className="max-w-80 space-y-4">
-      <BaseMeter label="Used in this browser" share={0.3} text="180 MB of 600 MB" />
-      <BaseMeter label="Almost full" share={0.92} text="552 MB of 600 MB" />
-      <BaseMeter compact label="Workspace" share={0.3} text="180 MB" />
+      <BaseMeter label="Used in this browser" used={0.3} of={1} text="180 MB of 600 MB" />
+      <BaseMeter label="Almost full" used={0.92} of={1} text="552 MB of 600 MB" />
+      <BaseMeter compact label="Workspace" used={0.3} of={1} text="180 MB" />
     </div>
   </>
 );
@@ -169,9 +168,19 @@ export const ResultsGrid = () => (
     <h1 className="text-lg">Results grid</h1>
     <BaseGrid
       rows={[
-        { partner: 'Country A', value_eur: 5_000_000, qty_tonnes: 1200, flags: null },
-        { partner: 'Country B', value_eur: 900, qty_tonnes: 0.2, flags: 'hidden_product' },
-      ].map((row) => ({ period: '2026-09', product: '76061292', ...row }))}
+        { partner: 'AA', value_eur: 5_000_000, qty_tonnes: 1200, flags: null },
+        { partner: 'BB', value_eur: 900, qty_tonnes: 0.2, flags: 'hidden_product' },
+      ].map((row) => ({
+        period: '2026-09',
+        reporter: 'EU27_2020',
+        partner_name: `Country ${row.partner}`,
+        product: '76061292',
+        hs4: '7606',
+        division: 'rolled_plate',
+        flow: '1',
+        ...row,
+      }))}
+      reporter
     />
   </>
 );

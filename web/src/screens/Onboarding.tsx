@@ -1,22 +1,25 @@
 import { useNavigate } from '@tanstack/react-router';
 import { monthLabel } from '../analysis/labels';
-import { LATEST } from '../prototype/data';
-import { usePrototype } from '../prototype/store';
+import { FIRST, LATEST } from '../data/codes';
+import { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 
+const ONBOARDED = 'onboarded';
+
 export function Onboarding() {
-  const { onboarding, setOnboarding } = usePrototype();
+  const [open, setOpen] = useState(() => localStorage.getItem(ONBOARDED) === null);
   const navigate = useNavigate();
   const close = () => {
-    setOnboarding(false);
+    localStorage.setItem(ONBOARDED, 'yes');
+    setOpen(false);
   };
   return (
     <Dialog
-      open={onboarding}
+      open={open}
       onClose={close}
       title="Aluminium trade of the EU, month by month"
-      description={`Figures from Eurostat Comext, from January 2018 to ${monthLabel(LATEST)}.`}
+      description={`Figures from Eurostat Comext, from ${monthLabel(FIRST)} to ${monthLabel(LATEST)}.`}
       actions={
         <>
           <Button onClick={close}>Look around first</Button>

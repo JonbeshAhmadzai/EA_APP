@@ -4,5 +4,5 @@
 declare const __APP_VERSION__: string;
 
 interface ImportMetaEnv {
-  readonly VITE_RANGE_TEST_URL?: string;
+  readonly VITE_BASE_URL?: string;
 }

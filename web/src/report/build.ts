@@ -12,7 +12,7 @@ import {
 import { formatAmount, formatChange, formatShare, type Measure } from '../analysis/format';
 import { labels, monthLabel, ytdName, type PeriodColumn } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
-import { sharePartners, unit, values, type ChartSpec } from './charts';
+import { unit, values, type ChartSpec } from './charts';
 import type { TableColumn, TableRow } from './ReportTable';
 
 export interface BlockTable {
@@ -27,6 +27,8 @@ export interface ReportBlock {
   title: string;
   /** The codes behind the block. */
   codes?: string;
+  /** The figures. The cells of the tables point to them. */
+  rows: Row[];
   tables: BlockTable[];
   chart?: { title: string; spec: ChartSpec };
   /** For long tables by month. */
@@ -102,6 +104,7 @@ export function summaryBlock(
   const top = named(rows);
   return {
     ...block,
+    rows,
     tables: [periodTable(rows, settings, SUMMARY, { caption: block.title, nameHeader: 'Partner' })],
     chart: top.length
       ? {
@@ -126,6 +129,7 @@ export function totalsBlock(rows: Row[], settings: Settings): ReportBlock {
   return {
     id: 'totals',
     title,
+    rows,
     tables: [
       periodTable(rows, settings, SUMMARY, { caption: title, nameHeader: 'Trade area' }, false),
     ],
@@ -166,6 +170,7 @@ export function trendBlock(
 
   return {
     ...block,
+    rows,
     id: 'trend',
     chartFirst: true,
     tables: [
@@ -227,6 +232,7 @@ export function detailBlock(
   const unit = settings.measure === 'value_eur' ? '€ thousand' : 'Tonnes';
   return {
     ...block,
+    rows,
     id: 'detail',
     chartFirst: true,
     tables: [
@@ -267,16 +273,13 @@ export function shareBlocks(
 ): ReportBlock[] {
   const header = labels(settings.latest);
   return [...Map.groupBy(all, (row) => text(row.block ?? null))].map(([code, rows]) => {
-    const chosen = sharePartners(rows);
-    const left = (column: string) => {
-      const total = rows.find((row) => row.kind === 'total');
-      if (!total || number(total, column) === null) return null;
-      return Math.max(0, 1 - chosen.reduce((sum, row) => sum + (number(row, column) ?? 0), 0));
-    };
+    const chosen = rows.filter((row) => row.charted === true);
+    const total = rows.find((row) => row.kind === 'total') ?? {};
     return {
       id: code.replace(' ', '-'),
       title: code,
       codes: describe(code),
+      rows,
       tables: [
         periodTable(
           rows,
@@ -294,7 +297,10 @@ export function shareBlocks(
             name: text(row.name ?? null),
             values: [number(row, 'share_y'), number(row, 'share_ytd')],
           })),
-          rest: { name: 'All others', values: [left('share_y'), left('share_ytd')] },
+          rest: {
+            name: 'All others',
+            values: [number(total, 'others_y'), number(total, 'others_ytd')],
+          },
         },
       },
       findings: blockFindings(rows, { ...settings, trade: { partners } }),
@@ -310,6 +316,7 @@ export function destinationsBlock(
   const top = named(rows);
   return {
     ...block,
+    rows,
     id: 'destinations',
     tables: [
       periodTable(rows, settings, ['y2', 'y1', 'y', 'ytd_prior', 'ytd_current', 'pct_ytd'], {
@@ -339,6 +346,7 @@ export function focusBlock(
 ): ReportBlock {
   return {
     ...block,
+    rows,
     id: 'focus',
     tables: [
       periodTable(rows, settings, SUMMARY, { caption: block.title, nameHeader: 'Division' }, false),

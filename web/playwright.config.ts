@@ -5,13 +5,26 @@ const url = 'http://localhost:4173';
 // Tests run against the production build, so run `pnpm build` first.
 export default defineConfig({
   testDir: 'e2e',
-  workers: 1, // tests share the range server's port and log
+  globalSetup: './e2e/setup.ts',
+  fullyParallel: true,
+  workers: process.env.CI ? 3 : 1, // three browsers need about 3 GB of memory
   // `@live` tests call Eurostat. Run them on request: LIVE=1 pnpm test:e2e
   grepInvert: process.env.LIVE ? undefined : /@live/,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   use: { baseURL: url, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
+  projects: [
+    { name: 'chromium', testIgnore: /performance/, use: devices['Desktop Chrome'] },
+    // Afterwards, one by one: they need the computer for themselves.
+    {
+      name: 'performance',
+      testMatch: /performance/,
+      dependencies: ['chromium'],
+      use: devices['Desktop Chrome'],
+    },
+  ],
   webServer: {
     command: 'pnpm preview --port 4173 --strictPort',
     url,

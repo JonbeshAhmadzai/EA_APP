@@ -10,7 +10,9 @@ export type ViewName =
   | 'monthly_trend'
   | 'partner_product_detail'
   | 'partner_summary'
-  | 'supplier_destinations';
+  | 'supplier_destinations'
+  | 'trade_rows'
+  | 'trade_totals';
 
 /** The same files that the Python pipeline runs. */
 const files = import.meta.glob<string>('../../../sql/views/*.sql', {
@@ -37,15 +39,25 @@ export function bind(sql: string, parameters: Record<string, Value>) {
   return { text, values: names.map((name) => parameters[name] ?? null) };
 }
 
-/** Runs one report query on the tables `facts`, `geo`, `products` and `divisions`. */
+export function sqlOf(name: ViewName): string {
+  const sql = files[`../../../sql/views/${name}.sql`];
+  if (sql === undefined) throw new Error(`There is no query ${name}`);
+  return sql;
+}
+
+/**
+ * Runs one report query on the tables `facts`, `geo`, `products` and `divisions`. With `count`, the answer is
+ * one row with the number of rows, `n`.
+ */
 export async function runView(
   connection: AsyncDuckDBConnection,
   name: ViewName,
   parameters: Record<string, Value>,
+  count = false,
 ): Promise<Row[]> {
-  const sql = files[`../../../sql/views/${name}.sql`];
-  if (sql === undefined) throw new Error(`There is no query ${name}`);
-  const { text, values } = bind(sql, parameters);
+  const bound = bind(sqlOf(name), parameters);
+  const { values } = bound;
+  const text = count ? `SELECT count(*)::DOUBLE AS n FROM (${bound.text})` : bound.text;
   const statement = await connection.prepare(text);
   try {
     const table = await statement.query(...values);

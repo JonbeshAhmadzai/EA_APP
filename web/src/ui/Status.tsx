@@ -61,11 +61,10 @@ export function Badge({
   );
 }
 
-export type Source = 'base' | 'pull' | 'live';
+export type Source = 'base' | 'pull';
 const SOURCES = {
   base: ['Shared base', 'neutral'],
   pull: ['My pull', 'accent'],
-  live: ['Eurostat live', 'good'],
 } as const;
 
 /** Where figures come from, and when Eurostat gave them. */
@@ -113,13 +112,15 @@ export function Loading({ label, rows = 8 }: { label: string; rows?: number }) {
 
 interface MeterProps {
   label: string;
-  /** From 0 to 1. */
-  share: number;
+  used: number;
+  of: number;
   text: string;
   compact?: boolean;
 }
 
-export function Meter({ label, share, text, compact }: MeterProps) {
+export function Meter({ label, used, of, text, compact }: MeterProps) {
+  // eslint-disable-next-line app/no-figures -- how full a disk is
+  const percent = (used / of) * 100;
   return (
     <div className={compact ? 'flex items-center gap-2' : undefined}>
       <div className={cx('text-xs text-muted', !compact && 'mb-1.5 flex justify-between')}>
@@ -130,13 +131,13 @@ export function Meter({ label, share, text, compact }: MeterProps) {
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(share * 100)}
+        aria-valuenow={Math.round(percent)}
         aria-valuetext={text}
         className={cx('overflow-hidden rounded-sm bg-sunken', compact ? 'h-1.5 w-16' : 'h-2.5')}
       >
         <div
-          className={cx('h-full', share > 0.8 ? 'bg-warn' : 'bg-accent')}
-          style={{ width: `${String(Math.max(share * 100, 2))}%` }}
+          className={cx('h-full', percent > 80 ? 'bg-warn' : 'bg-accent')}
+          style={{ width: `${String(Math.max(percent, 2))}%` }}
         />
       </div>
     </div>

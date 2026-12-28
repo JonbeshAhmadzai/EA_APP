@@ -10,9 +10,11 @@ import {
   type ColDef,
 } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
+import { useMemo } from 'react';
 import { formatAmount } from '../analysis/format';
 import { monthLabel } from '../analysis/labels';
-import type { ExplorerRow } from '../prototype/data';
+import { reporterName } from '../data/codes';
+import type { ExplorerRow } from '../reports/load';
 
 ModuleRegistry.registerModules([
   CellStyleModule,
@@ -54,7 +56,13 @@ const columns: ColDef<ExplorerRow>[] = [
     valueFormatter: ({ value }) => monthLabel(String(value)),
   },
   { field: 'product', headerName: 'Product', filter: 'agTextColumnFilter' },
-  { field: 'partner', headerName: 'Partner', filter: 'agTextColumnFilter' },
+  {
+    field: 'reporter',
+    headerName: 'Reporter',
+    filter: 'agTextColumnFilter',
+    valueFormatter: ({ value }) => reporterName(String(value)),
+  },
+  { field: 'partner_name', headerName: 'Partner', filter: 'agTextColumnFilter' },
   {
     field: 'qty_tonnes',
     headerName: 'Tonnes',
@@ -78,14 +86,24 @@ const columns: ColDef<ExplorerRow>[] = [
   },
 ];
 
+interface Props {
+  rows: ExplorerRow[];
+  /** Only needed when the rows have several reporters. */
+  reporter: boolean;
+}
+
 /** Long results: only the visible rows are drawn. */
-export default function Grid({ rows }: { rows: ExplorerRow[] }) {
+export default function Grid({ rows, reporter }: Props) {
+  const shown = useMemo(
+    () => columns.filter(({ field }) => reporter || field !== 'reporter'),
+    [reporter],
+  );
   return (
     <div className="h-[34rem]">
       <AgGridReact
         theme={theme}
         rowData={rows}
-        columnDefs={columns}
+        columnDefs={shown}
         defaultColDef={{ flex: 1, minWidth: 105 }}
       />
     </div>

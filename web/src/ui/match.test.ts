@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { divisions, partners, products } from '../prototype/data';
+import { countries as partners, divisions, products } from '../data/codes';
 import { match, rank } from './match';
 
 it('finds every typed word, in any order and without accents', () => {
@@ -27,7 +27,7 @@ it('puts the exact code or name before every other option', () => {
     for (const option of list)
       expect(best(list, String(option[0]).toLowerCase())?.[0]).toBe(option[0]);
   // Montenegro also has an old code, without trade since 2018.
-  for (const option of options.partners.filter(([code]) => code !== 'ME'))
+  for (const option of options.partners.filter(([code]) => code !== 'XM'))
     expect(best(options.partners, String(option[1]))).toBe(option);
   expect(best(options.partners, 'norw')).toEqual(['NO', 'Norway']);
   expect(best(options.partners, 'united st')).toEqual(['US', 'United States']);

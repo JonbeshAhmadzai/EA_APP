@@ -1,7 +1,7 @@
 import { Command } from 'cmdk';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from './cx';
 import { Label } from './Field';
 import { rank } from './match';
@@ -35,6 +35,11 @@ export function Picker(props: Props) {
   const [first, setFirst] = useState<readonly string[]>([]);
   const [typed, setTyped] = useState('');
   const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  // The best match is at the top.
+  useEffect(() => {
+    list.current?.scrollTo(0, 0);
+  }, [typed]);
   const names = selected.map((value) => {
     const option = options.find((one) => one.value === value);
     return option?.short ?? option?.label ?? value;
@@ -45,7 +50,8 @@ export function Picker(props: Props) {
   const listed = typed.trim()
     ? rank(options, typed, ({ code = '', label, value }) => ({
         text: `${code} ${label} ${value}`,
-        exact: [code, label],
+        // The code of a division with one heading is also the code of that heading, which is meant then.
+        exact: [value, label],
       })).map((option) => ({ ...option, group: undefined }))
     : [
         ...options
@@ -100,7 +106,15 @@ export function Picker(props: Props) {
                 className="h-9 w-full border-b border-line bg-transparent px-3 outline-none placeholder:text-muted"
               />
               <Command.Empty className="px-2 py-3 text-muted">Nothing found.</Command.Empty>
-              <Command.List className="max-h-72 overflow-y-auto p-1" label={label}>
+              <Command.List
+                ref={list}
+                label={label}
+                className="max-h-72 overflow-y-auto p-1"
+                // Typing goes on searching after a click.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+              >
                 {groups.map((group) => (
                   <Command.Group
                     key={group ?? ''}

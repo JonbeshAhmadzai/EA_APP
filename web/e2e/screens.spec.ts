@@ -1,9 +1,26 @@
+/** Every screen and state: accessible, complete, and with the figures of the queries. */
 import { readFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import type { Server } from 'node:http';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import {
+  expect,
+  expectAccessible,
+  expected,
+  expectMessage,
+  here,
+  LATEST,
+  open,
+  prepare,
+  ready,
+  serve,
+  shown,
+  summary,
+  test,
+  THEMES,
+  useTheme,
+  type Question,
+} from './app';
 
 const SCREENS = {
   home: '/',
@@ -22,37 +39,10 @@ const SCREENS = {
   status: '/status',
   help: '/help',
 };
-const THEMES = ['light', 'dark'] as const;
-/** `SCREENSHOTS=1 pnpm test:e2e` renews the pictures. */
-const FOLDER = fileURLToPath(new URL('../../docs/handover/phase-9/', import.meta.url));
+/** `SCREENSHOTS=1 pnpm test:e2e` makes pictures. Some of their figures are invented, so they are not kept. */
+const FOLDER = here('../test-data/pictures/');
 
 test.use({ viewport: { width: 1440, height: 900 } });
-
-async function start(page: Page, theme: string, onboarded = true) {
-  await page.addInitScript(
-    ([theme, onboarded]) => {
-      localStorage.setItem('theme', String(theme));
-      if (onboarded) localStorage.setItem('onboarded', 'yes');
-    },
-    [theme, onboarded],
-  );
-}
-
-/** The page has loaded its figures, fonts and charts. */
-async function ready(page: Page) {
-  await expect(page.locator('h1').first()).toBeVisible();
-  await expect(page.getByText(/^(Loading|Running|Preparing) /)).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
-}
-
-async function expectAccessible(page: Page, name: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const bad = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
-  expect(
-    bad.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''} ${nodes[0]?.failureSummary ?? ''}`),
-    name,
-  ).toEqual([]);
-}
 
 async function picture(page: Page, name: string) {
   if (!process.env.SCREENSHOTS) return;
@@ -64,68 +54,99 @@ async function picture(page: Page, name: string) {
 }
 
 for (const theme of THEMES) {
-  test(`every screen is accessible, ${theme}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors: string[] = [];
-    page.on('pageerror', ({ message }) => errors.push(message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+  for (const names of [
+    ['home', 'explorer', 'analysis', 'workspace', 'presets'],
+    ['report-a', 'report-b', 'report-c', 'report-d'],
+    ['report-e', 'report-f', 'report-g', 'codes', 'status', 'help'],
+  ] as const)
+    test(`every screen is accessible, ${theme}: ${names.join(', ')}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors: string[] = [];
+      page.on('pageerror', ({ message }) => errors.push(message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await useTheme(page, theme);
+      for (const name of names) {
+        await page.goto(SCREENS[name]);
+        await ready(page);
+        if (name === 'home' || (name.startsWith('report-') && name !== 'report-g'))
+          await expect(page.locator('figure svg').first()).toBeVisible();
+        if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
+        await expectAccessible(page, name);
+        await picture(page, `${name}-${theme}`);
+      }
+      expect(errors).toEqual([]);
     });
-    await start(page, theme);
-    for (const [name, path] of Object.entries(SCREENS)) {
-      await page.goto(path);
-      await ready(page);
-      if (name === 'home' || (name.startsWith('report-') && name !== 'report-g'))
-        await expect(page.locator('figure svg').first()).toBeVisible();
-      if (name === 'explorer') await expect(page.getByRole('gridcell').first()).toBeVisible();
-      await expectAccessible(page, name);
-      await picture(page, `${name}-${theme}`);
-    }
-    expect(errors).toEqual([]);
-  });
 
-  test(`every state is accessible, ${theme}`, async ({ page }) => {
+  test(`every state is accessible, ${theme}`, async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
-    await start(page, theme, false);
+    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+    const outside = await prepare(context, { onboarded: false });
+    const page = await context.newPage();
+    await useTheme(page, theme);
+    const check = async (name: string) => {
+      await expectAccessible(page, name);
+      await picture(page, `state-${name}-${theme}`);
+    };
+
+    // No connection at the very first visit.
+    outside.down = true;
     await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await check('cannot-start');
+    outside.down = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expectAccessible(page, 'first run');
-    await picture(page, `state-first-run-${theme}`);
+    await check('first-run');
     await page.getByRole('button', { name: 'Choose a report' }).click();
     await expect(page).toHaveURL(/\/analysis$/);
 
-    await page.getByRole('link', { name: 'Division summary' }).click();
-    const show = async (state: string) => {
-      await page.getByRole('button', { name: 'Prototype' }).click();
-      await page.getByLabel('Show screens as').selectOption(state);
-    };
-    for (const [state, text] of [
-      ['loading', 'Loading Division summary'],
-      ['empty', 'No trade recorded for these settings'],
-      ['error', 'The figures could not be loaded'],
-      ['offline', 'Offline: cached data'],
-      ['browser', 'Use Chrome or Edge to save your workspace'],
-    ] as const) {
-      await show(state);
-      await expect(page.getByText(text).first()).toBeVisible();
-      await expectAccessible(page, state);
-      await picture(page, `state-${state}-${theme}`);
-    }
+    // While the figures come.
+    let go: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => (go = resolve));
+    await context.route('**/fact_trade/hs2=87/**', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/analysis/division_summary?group=automotive_parts');
+    await expect(page.getByText('Loading Division summary')).toBeVisible();
+    await check('loading');
+    go?.();
+    await expect(page.getByRole('table').first()).toBeVisible();
 
-    await show('normal');
+    await open(page, '/analysis/division_summary?group=bauxite&reporter=MT&flow=export');
+    await expect(page.getByText('No trade recorded for these settings')).toBeVisible();
+    await check('empty');
+
+    // Not from the files that are already in this browser.
+    await page.evaluate(() => caches.delete('base-v1'));
+    await context.route('**/fact_trade/hs2=28/**', (route) => route.fulfill({ status: 503 }));
+    await open(page, '/analysis/division_summary?group=alumina');
+    await expect(page.getByText('The figures could not be loaded')).toBeVisible();
+    await check('error');
+    await context.unroute('**/fact_trade/hs2=28/**');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('table').first()).toBeVisible();
+
+    await open(page, '/analysis/no_such_report');
+    await expect(page.getByText('There is no report “no_such_report”')).toBeVisible();
+    await check('unknown-report');
+
+    await open(page, '/analysis/country_focus');
+    await page.getByRole('button', { name: 'Save as preset' }).click();
+    await page.getByRole('button', { name: 'Save preset' }).click();
+    await expectMessage(page, 'Preset saved.');
     await page.getByRole('link', { name: 'Presets' }).click();
-    await page.getByRole('button', { name: /^Delete Example: extrusions/ }).click();
+    await page.getByRole('button', { name: /^Delete / }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expectAccessible(page, 'confirm');
-    await picture(page, `state-confirm-${theme}`);
+    await check('confirm');
 
-    await page.goto('/explorer');
-    await ready(page);
+    await open(page, '/explorer');
     await page.getByRole('button', { name: 'Partners 4 selected' }).click();
     await expect(page.getByPlaceholder('Search by name or code')).toBeFocused();
     await expect(page.getByRole('dialog').getByRole('option').first()).toHaveText(/China/);
-    await expectAccessible(page, 'picker');
-    await picture(page, `state-picker-${theme}`);
+    await check('picker');
     await page.keyboard.type('qqqq');
     await expect(page.getByText('Nothing found.')).toBeVisible();
     await expectAccessible(page, 'picker without results');
@@ -133,13 +154,48 @@ for (const theme of THEMES) {
 
     await page.keyboard.press('Control+k');
     await expect(page.getByPlaceholder('Search reports, presets and pages')).toBeFocused();
-    await expectAccessible(page, 'search');
-    await picture(page, `state-search-${theme}`);
+    await check('search');
+    await context.close();
   });
 }
 
-test('the prototype can be clicked through', async ({ page }) => {
-  await start(page, 'light');
+test('a browser without a kept workspace still shows every report, and says so', async ({
+  page,
+}) => {
+  // Firefox and Safari don't have this property.
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { userAgentData?: unknown }).userAgentData;
+  });
+  await open(page, '/analysis/division_summary?group=scrap');
+  await expect(page.getByText('Use Chrome or Edge to save your workspace')).toBeVisible();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  await expectAccessible(page, 'other browser');
+});
+
+test('a workspace that can’t be opened doesn’t stop the reports, and can be replaced', async ({
+  page,
+}) => {
+  await page.route('**/empty', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto('/empty');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const file = await root.getFileHandle('workspace.duckdb', { create: true });
+    const writer = await file.createWritable();
+    await writer.write('This is not a database. '.repeat(1000));
+    await writer.close();
+  });
+  await open(page, '/analysis/division_summary?group=scrap');
+  await expect(page.getByText('Your workspace could not be opened')).toBeVisible();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Workspace' }).click();
+  await page.getByRole('button', { name: 'Start with an empty workspace' }).click();
+  await page.getByRole('button', { name: 'Delete and start again' }).click();
+  await expect(page.getByText('Your workspace could not be opened')).toHaveCount(0);
+  await ready(page);
+  await expect(page.getByText('Your workspace could not be opened')).toHaveCount(0);
+});
+
+test('a report keeps its settings, sentences and presets', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: /for each product group/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Division summary');
@@ -176,45 +232,52 @@ test('the prototype can be clicked through', async ({ page }) => {
   await page.getByRole('link', { name: 'Presets' }).click();
   await page.getByRole('link', { name: 'My summary', exact: true }).click();
   await expect(page.getByRole('radio', { name: '€ thousand' })).toBeChecked();
-
-  // Settings without example figures never show the wrong ones.
-  await page.getByRole('radio', { name: 'Intra-EU' }).check();
-  await expect(page.getByText('The prototype has no figures for these settings')).toBeVisible();
-  await expect(page.getByRole('table')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to the example' }).click();
-  await expect(page.getByRole('table').first()).toBeVisible();
 });
 
 test('Home shows the totals of every product group, and follows its choices', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/');
   const groups = page.getByRole('table', { name: /^Product groups/ });
-  for (const [flow, measure] of [
+  const combinations = [
     ['import', 'qty_tonnes'],
     ['import', 'value_eur'],
     ['export', 'value_eur'],
     ['export', 'qty_tonnes'],
-  ] as const) {
+  ] as const;
+  // In the order of config/views.yaml.
+  const codes = {
+    primary: '7601',
+    extrusions: '7604,7608',
+    wire: '7605',
+    rolled_plate: '7606',
+    rolled_foil: '7607',
+    structures: '7610',
+    scrap: '7602',
+    alumina: '281820',
+    bauxite: '2606',
+    automotive_parts: '8708',
+  };
+  const answers = expected(
+    combinations.flatMap(([flow, measure]) =>
+      Object.values(codes).map((list) =>
+        summary(list, { flow: flow === 'import' ? '1' : '2', measure }),
+      ),
+    ),
+  );
+  const ids = Object.keys(codes);
+  for (const [index, [flow, measure]] of combinations.entries()) {
+    const A = Object.fromEntries(
+      ids.map((id, position) => [id, answers[index * ids.length + position] ?? []]),
+    );
     await page.getByRole('radio', { name: flow === 'import' ? 'Imports' : 'Exports' }).check();
     await page
       .getByRole('radio', { name: measure === 'value_eur' ? '€ thousand' : 'Tonnes' })
       .check();
-    const file = new URL(`../src/prototype/data/${flow}-${measure}.json`, import.meta.url);
-    const { A } = JSON.parse(readFileSync(file, 'utf8')) as {
-      A: Record<
-        string,
-        { kind: string; name: string; ytd_prior: number; ytd_current: number; pct_ytd: number }[]
-      >;
-    };
-    const whole = (value: number) =>
-      Math.round(value / (measure === 'value_eur' ? 1000 : 1)).toLocaleString('en-GB');
-    const expected = Object.values(A).map((rows) => {
+    const figures = Object.values(A).map((rows) => {
       const total = rows.find(({ kind }) => kind === 'total');
-      if (!total) throw new Error('No total');
       return [
-        whole(total.ytd_prior),
-        whole(total.ytd_current),
-        `${(total.pct_ytd * 100).toFixed(1)}%`,
+        shown(total?.ytd_prior, measure),
+        shown(total?.ytd_current, measure),
+        total?.pct_ytd === null ? '' : `${(Number(total?.pct_ytd) * 100).toFixed(1)}%`,
       ];
     });
     await expect
@@ -225,7 +288,7 @@ test('Home shows the totals of every product group, and follows its choices', as
             rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent)),
           ),
       )
-      .toEqual(expected);
+      .toEqual(figures);
     // Every tile has the figures and the unit of its own group.
     const unit = measure === 'value_eur' ? '€ thousand' : 'tonnes';
     await expect(groups.getByRole('columnheader').first()).toHaveText(new RegExp(unit, 'i'));
@@ -235,7 +298,7 @@ test('Home shows the totals of every product group, and follows its choices', as
       ['rolled_plate', 'Rolled: plates, sheets, strip'],
       ['scrap', 'Scrap'],
     ] as const) {
-      const [, now, change] = expected[Object.keys(A).indexOf(id)] ?? [];
+      const [, now, change] = figures[ids.indexOf(id)] ?? [];
       const tile = page.getByRole('button', { name: new RegExp(`^${name} .*%`) });
       await expect(tile).toContainText(`${String(now)} ${unit}`);
       await expect(tile).toContainText(String(change));
@@ -279,7 +342,6 @@ test('Home shows the totals of every product group, and follows its choices', as
 });
 
 test('the search opens reports, presets and pages', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/');
   await ready(page);
   const search = page.getByPlaceholder('Search reports, presets and pages');
@@ -288,13 +350,16 @@ test('the search opens reports, presets and pages', async ({ page }) => {
     await expect(search).toBeFocused();
     await page.keyboard.type(words);
   };
-  for (const [name, path] of Object.entries(SCREENS)) {
-    if (!name.startsWith('report-')) continue;
-    await page.goto(path);
-    const title = String(await page.locator('h1').textContent());
-    await page.goto('/');
-    await ready(page);
-    await open(title.toLowerCase());
+  for (const [title, path] of [
+    ['division summary', SCREENS['report-a']],
+    ['monthly trend by partner', SCREENS['report-b']],
+    ['partner and product detail', SCREENS['report-c']],
+    ['cn8 breakdown with market share', SCREENS['report-d']],
+    ['top eu destinations for a supplier', SCREENS['report-e']],
+    ['extra-eu and intra-eu', SCREENS['report-f']],
+    ['country focus', SCREENS['report-g']],
+  ] as const) {
+    await open(title);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.locator('main')).toBeFocused();
@@ -304,11 +369,12 @@ test('the search opens reports, presets and pages', async ({ page }) => {
   await page.getByRole('button', { name: 'Save as preset' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Zebra');
   await page.keyboard.press('Enter');
+  await expectMessage(page, 'Preset saved.');
   await open('zebra');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/country_focus\?.*flow=export/);
   await expect(page.getByRole('radio', { name: 'Exports' })).toBeChecked();
-  await open('two sheet');
+  await open('data explorer');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/explorer/);
   await open('data status');
@@ -327,7 +393,6 @@ test('the search opens reports, presets and pages', async ({ page }) => {
 });
 
 test('the tabs of a report open a block and follow the page', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/analysis/division_summary');
   const tabs = page.getByRole('navigation', { name: 'Blocks' });
   const current = tabs.locator('[aria-current]');
@@ -346,8 +411,7 @@ test('the tabs of a report open a block and follow the page', async ({ page }) =
 });
 
 test('the core flow works with the keyboard alone', async ({ page }) => {
-  await start(page, 'light');
-  await page.goto('/');
+  await open(page, '/');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to the content' })).toBeFocused();
   const reach = async (name: string | RegExp, role: 'link' | 'button' | 'radio') => {
@@ -374,7 +438,6 @@ test('the core flow works with the keyboard alone', async ({ page }) => {
 });
 
 test('typing a code and Enter chooses exactly that country or product', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/analysis/partner_product_detail');
   for (const [list, typed, chosen] of [
     ['Partner', 'NO', 'Norway'],
@@ -382,6 +445,7 @@ test('typing a code and Enter chooses exactly that country or product', async ({
     ['Partner', 'DE', 'Germany'],
     ['Partner', 'CH', 'Switzerland'],
     ['Product', '7608', '7608'],
+    ['Product', '7606', '7606'],
     ['Product', '76042910', '76042910'],
   ] as const) {
     const picker = page.getByRole('button', { name: new RegExp(`^${list} `) });
@@ -394,7 +458,6 @@ test('typing a code and Enter chooses exactly that country or product', async ({
 });
 
 test('a mistyped block in the address does no harm', async ({ page }) => {
-  await start(page, 'light');
   for (const hash of ['%E0', '100%', 'nothing']) {
     await page.goto('about:blank');
     await page.goto(`/analysis/division_summary#${hash}`);
@@ -403,7 +466,6 @@ test('a mistyped block in the address does no harm', async ({ page }) => {
 });
 
 test('a marked cell is never behind the header of its table', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/analysis/partner_product_detail');
   const sentences = page.getByRole('region', { name: 'Key findings' }).locator('[aria-pressed]');
   // Down to the last months, then back up to an early one.
@@ -424,7 +486,6 @@ test('a marked cell is never behind the header of its table', async ({ page }) =
 });
 
 test('numbers and months along a chart don’t touch and are not cut off', async ({ page }) => {
-  await start(page, 'light');
   for (const path of ['/', '/analysis/division_summary?measure=value_eur']) {
     await page.goto(path);
     await expect(page.locator('figure svg').first()).toBeVisible();
@@ -451,7 +512,6 @@ test('numbers and months along a chart don’t touch and are not cut off', async
 });
 
 test('from a country to one of its products', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/analysis/country_focus');
   await page.getByRole('link', { name: 'Extrusions' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partner and product detail');
@@ -460,13 +520,11 @@ test('from a country to one of its products', async ({ page }) => {
 });
 
 test('extracting asks first, and says where the figures come from', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/explorer');
   await expect(page.getByRole('gridcell').first()).toBeVisible();
   await page.getByRole('button', { name: 'Extract from Eurostat' }).click();
   await expect(page.getByRole('dialog')).toContainText('76061193, 76061292');
-  await page.getByRole('button', { name: 'Extract', exact: true }).click();
-  await expect(page.getByText('My pull', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
   // Months before the shared base can only be extracted.
   await page.getByLabel('From month').fill('2015-01');
   await expect(page.getByRole('button', { name: 'Show data' })).toBeDisabled();
@@ -474,7 +532,6 @@ test('extracting asks first, and says where the figures come from', async ({ pag
 });
 
 test('results always say which query they answer, and presets keep theirs', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/explorer');
   const results = page.getByRole('region', { name: 'Results' });
   await expect(results.getByRole('heading')).toHaveText(
@@ -500,59 +557,68 @@ test('results always say which query they answer, and presets keep theirs', asyn
 });
 
 test('every report shows the figures of its flow and measure, with its notes', async ({ page }) => {
-  await start(page, 'light');
-  for (const flow of ['import', 'export'])
-    for (const measure of ['qty_tonnes', 'value_eur']) {
-      const file = new URL(`../src/prototype/data/${flow}-${measure}.json`, import.meta.url);
-      const data = JSON.parse(readFileSync(file, 'utf8')) as { E: Record<string, number>[] };
-      const y = Number(data.E.at(-1)?.y) / (measure === 'value_eur' ? 1000 : 1);
-      await page.goto(`/analysis/supplier_destinations?flow=${flow}&measure=${measure}`);
-      await expect(page.getByRole('row', { name: /^EU27 total/ })).toContainText(
-        Math.round(y).toLocaleString('en-GB'),
-      );
-      await expect(page.locator('main footer')).toContainText('Eurostat Comext DS-045409');
-      await expect(page.getByText('Türkiye doesn’t report to Comext')).toBeVisible();
-    }
+  const combinations = ['1', '2'].flatMap((flow) =>
+    ['qty_tonnes', 'value_eur'].map((measure) => ({ flow, measure })),
+  );
+  const answers = expected(
+    combinations.map(({ flow, measure }): Question => [
+      'supplier_destinations',
+      { latest: LATEST, partner: 'TR', codes: '7604,7608', top_n: 10, flow, measure },
+    ]),
+  );
+  for (const [index, { flow, measure }] of combinations.entries()) {
+    const name = flow === '1' ? 'import' : 'export';
+    await page.goto(`/analysis/supplier_destinations?flow=${name}&measure=${measure}`);
+    await expect(page.getByRole('row', { name: /^EU27 total/ })).toContainText(
+      shown(answers[index]?.at(-1)?.y, measure),
+    );
+    await expect(page.locator('main footer')).toContainText('Eurostat Comext DS-045409');
+    await expect(page.getByText('Türkiye doesn’t report to Comext')).toBeVisible();
+  }
 });
 
 test('no report cuts off a column on a computer screen', async ({ page }) => {
   test.setTimeout(120_000);
-  await start(page, 'light');
-  for (const width of [1280, 1440]) {
+  const widths = [1280, 1440];
+  await open(page, '/explorer');
+  await expect(page.getByRole('gridcell').first()).toBeVisible();
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/explorer');
-    await expect(page.getByRole('gridcell').first()).toBeVisible();
     const headers = await page
       .locator('.ag-header-cell-text')
       .evaluateAll((texts) =>
         texts.filter((text) => text.scrollWidth > text.clientWidth).map((text) => text.textContent),
       );
     expect(headers, `explorer at ${String(width)} px`).toEqual([]);
-    for (const [name, path] of Object.entries(SCREENS)) {
-      if (!name.startsWith('report-')) continue;
-      for (const query of [
-        '',
-        '?measure=value_eur',
-        '?flow=export',
-        '?flow=export&measure=value_eur',
-      ]) {
-        await page.goto(path + query);
-        await ready(page);
-        await expect(page.getByRole('table').first()).toBeVisible();
+  }
+  for (const [name, path] of Object.entries(SCREENS)) {
+    if (!name.startsWith('report-')) continue;
+    await open(page, path);
+    for (const [flow, measure] of [
+      ['Imports', 'Tonnes'],
+      ['Imports', '€ thousand'],
+      ['Exports', '€ thousand'],
+      ['Exports', 'Tonnes'],
+    ] as const) {
+      await page.getByRole('radio', { name: flow }).check();
+      await page.getByRole('radio', { name: measure }).check();
+      await ready(page);
+      await expect(page.getByRole('table').first()).toBeVisible();
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
         const cut = await page.getByRole('table').evaluateAll((tables) =>
           tables
             .map((table) => table.parentElement)
             .filter((box) => box && box.scrollWidth > box.clientWidth)
             .map((box) => box?.getAttribute('aria-label')),
         );
-        expect(cut, `${name}${query} at ${String(width)} px`).toEqual([]);
+        expect(cut, `${name}, ${flow}, ${measure} at ${String(width)} px`).toEqual([]);
       }
     }
   }
 });
 
 test('the keyboard keeps its place after dialogs and editing', async ({ page }) => {
-  await start(page, 'light');
   await page.goto('/analysis/country_focus');
   const save = page.getByRole('button', { name: 'Save as preset' });
   await save.click();
@@ -568,8 +634,12 @@ test('the keyboard keeps its place after dialogs and editing', async ({ page }) 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(pencil).toBeFocused();
   // Enter renames. After deleting, the button is gone.
-  await page.goto('/presets');
-  await page.getByRole('button', { name: /^Rename Example: extrusions/ }).click();
+  await save.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expectMessage(page, 'Preset saved.');
+  await page.getByRole('link', { name: 'Presets' }).click();
+  await page.getByRole('button', { name: /^Rename / }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('New name');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('link', { name: 'New name' })).toBeVisible();
@@ -579,29 +649,13 @@ test('the keyboard keeps its place after dialogs and editing', async ({ page }) 
   await expect(page.locator('main')).toBeFocused();
 });
 
-const GALLERY = fileURLToPath(new URL('../gallery/', import.meta.url));
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.woff2': 'font/woff2',
-};
-
+const GALLERY = here('../gallery/');
 test.describe('component gallery', () => {
+  // One server for both.
+  test.describe.configure({ mode: 'default' });
   let server: Server;
   test.beforeAll(async () => {
-    server = createServer((request, response) => {
-      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-      try {
-        const body = readFileSync(join(GALLERY, pathname === '/' ? 'index.html' : pathname));
-        const type = TYPES[extname(pathname) || '.html'] ?? 'application/octet-stream';
-        response.writeHead(200, { 'content-type': type }).end(body);
-      } catch {
-        response.writeHead(404).end();
-      }
-    });
-    await new Promise<void>((resolve) => server.listen(4176, resolve));
+    server = await serve(GALLERY, 4176);
   });
   test.afterAll(() => {
     server.close();

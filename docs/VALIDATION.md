@@ -693,3 +693,99 @@ continue", which is taken as the approval of the design.
 ### Date / commit SHA
 2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
 Phase 10.
+
+## Phase 10 — Web app   Status: APPROVED
+
+**Goal:** connect the approved design to the real figures, and keep people's own work in their browser.
+
+### Gate
+
+All tests use the production build in Chromium.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Analysis: extrusions, EU27 imports from outside the EU, top 10 with rest and total, then €, then Excel | **PASS.** `openpyxl` compares 84 figures with Python. The 12,198 rows of the sheet `data` add up to the same totals |
+| 1b | Data explorer: 7606, EU27 imports, 2024 to the latest month, table, chart, CSV, Excel, and open as report D | **PASS.** 8,572 rows, the same in both files |
+| 2 | A preset and a note are there after a restart of the browser | **PASS**, also an edited sentence |
+| 3 | Backup, clear the site data, restore. A damaged file is refused | **PASS.** Four damaged files change nothing |
+| 4 | Extract a code outside the shared base | **PASS.** "My pull" with its date, and used by report C from 2016 |
+| 5 | Without a connection | **PASS.** The test stops the server of the app too |
+| 6 | Performance budgets | **PASS**, see below |
+| 7 | No serious or critical `axe` violations, and the main flow with the keyboard | **PASS**, 15 screens and 10 states in both themes, and 3 more states in one |
+| 8 | No calculation of trade figures in components | **PASS**, by the lint rule `app/no-figures`, which reads the types |
+
+### Evidence
+
+```
+$ pnpm -C web test:e2e          (one test at a time, 2026-12-28)
+  39 passed, then the memory limit that Claude had set for the run (1.8 GB) stopped it in test 40
+$ the other four on their own
+  ✓  a second tab leaves the workspace alone, and says so
+  ✓  the app opens and shows figures within the budgets
+  ✓  a table of 50,000 rows scrolls smoothly
+  ✓  Lighthouse finds the app fast and accessible
+$ LIVE=1 pnpm exec playwright test -g @live
+  ✓  directly from Eurostat › an extract      access-control-allow-origin: *
+$ pnpm -C web test              64 passed (57 before the review)
+$ uv run pytest                 all passed
+```
+
+**Performance.** The tests serve the figures from the same computer. The last column is from this computer with the live base.
+
+| Budget | Test | Live base |
+|---|---|---|
+| App opens again: 2.5 s | 0.5 s | not measured |
+| Other settings on loaded files: 1 s | 0.3 to 0.4 s | 0.4 s |
+| First report, one division: 5 s | 3.9 s | 4.0 s |
+| 50,000 rows scroll smoothly | 51,947 rows: 17 ms per picture, 95% within 27 ms | – |
+
+These figures were measured before the review. After it, with the laptop on battery, the first load **missed the 5 s budget** there:
+8.7 s in the last runs from Vite's preview server, and 4.6 to 5.0 s from a plain server. The build before the review was equally slow in a
+comparison side by side, so the fixes are not the cause. The battery is the likely cause, but this is not proven, and why the preview
+server is slower than the plain one is not explained. The budget stays at 5 s, and GitHub's run of `c5d43cc` met it. The work laptop
+must show it in Phase 12: the margin is thin on a slow computer.
+
+Home needs 5.6 to 6.5 s for its first figures in an empty browser: it shows all ten product groups. Lighthouse gives 100 for
+performance, accessibility and best practices. Its times (0.2 s) are for the first screen, before the figures.
+
+**What the tests found, all fixed:**
+- On a server that sends `Vary: Origin`, the app didn't open without a connection.
+- A backup file that is cut off stopped the database without a message. Its length is now checked first.
+- "Start with an empty workspace" didn't remove the damaged file.
+- A saved extract opened with the wrong query.
+- Enter in "Save as preset" closed the dialog without saving.
+- After a click in a list, typing no longer searched.
+
+**From Phase 9:** findings 9 to 13, 26 and 27 of the review are handled, except the last month with trade for countries, which comes
+with Phase 11.
+
+**After the review** (`docs/reviews/phase-10.md`). The review compared 8,263 figures in tables and 2,563 cells in Excel files with
+its own SQL: 0 different. All ten findings are handled:
+- 1: "Back up" works in every tab and browser. A test makes two backups in a second tab and restores one in the first.
+- 2: months newer than the shared base come with a warning (`docs/DECISIONS.md`, 5).
+- 3: the badge, the footer and the files name the newest extracts for the months, products and partners of the query, and no others.
+- 4, 5, 6: a long session no longer leaves a report loading, an extract in the address must cover the query, and "Copy query" says
+  when there is nothing to copy.
+- 7: files of the version before stay available to open tabs, and a page that can't be opened offers to reload. The new test
+  fails without this.
+- 8: an edited sentence is only used next to the figures that it is about.
+- 9: the lint rule also refuses `Math.hypot`, `BigInt`, larger whole numbers, and `sum(` or `avg(` in text. `Math.max` stays allowed.
+- 10: "Stop" is off while an extract is saved, unknown partners no longer become all partners, `render.yaml` sends every
+  address to the app, and two texts are corrected.
+
+**After the re-check:** the reviewer approved `c5d43cc`, with four small findings. Three are fixed:
+- 11: without a connection, the newest version of the app opens. The test fails without the fix.
+- 12: an extract that newer ones have fully replaced is no longer named.
+- 14: the warning about new months no longer says that every total is too low, and saving a sentence without a change keeps the
+  earlier version.
+
+### Known limitations
+- Some figures of the browser tests are invented (`docs/DECISIONS.md`). The queries are compared with real figures only.
+- An extract may no longer count as complete when Eurostat adds a product code (finding 13). Phase 11 looks at this.
+- Two tabs with the app use a lot of memory. On a computer with 8 GB, keep it open in one.
+- Only Chromium on Linux was tried. Edge, Windows and the work laptop come in Phase 12.
+- Nobody has tried a screen reader.
+- Eurostat's answer to a very large extract was not tried live, only a small one.
+
+### Date / commit SHA
+2026-12-28 / approved at `c5d43cc`. The fixes after it are in the last commit of `phase-10-web-app`.

@@ -185,3 +185,35 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    first, so a code could choose another country. An exact code or name now always comes first.
 9. **Old codes stay in the lists, but confuse:** Montenegro is there as `XM`, without trade since 2018, and as `ME`. Phase 10 puts
    codes without trade in the shared base last, and says so.
+
+## Phase 10
+
+1. **The app downloads whole Parquet files, not parts of them.** The brief expects range requests. With them, DuckDB-Wasm asked
+   for one part after the other: 63 requests and 5.4 s for one report. The files that a report needs (one per chapter and
+   year) took 0.5 s for 19 MB, all at the same time. After that, every setting on the same files is answered on the
+   computer, also without a connection.
+2. **There is no table `cache_index`.** The browser's Cache Storage keeps the files. Their names change with their content, so a
+   kept file is never out of date. Files that the manifest no longer lists are deleted at the next start.
+3. **There are two source badges, not three.** Every extract from Eurostat is saved, so "Eurostat live" would never be shown.
+   The badges are "Shared base" and "My pull", each with its date.
+4. **Extracts only fill months that the shared base doesn't have.** Otherwise one report could mix two versions of the same
+   month. Data explorer shows an extract on its own, also for months in the base.
+5. **A report with missing months is refused.** If neither the base nor the extracts have every code, partner and month, the app
+   says which months are missing. A total would look right, but be too low.
+   Months newer than the base can be extracted, but come with a warning, in the metadata of the Excel file and in the file
+   name: EU countries report their trade with each other later. A month without any figures in the answer counts as missing.
+6. **At most 100,000 rows** are shown or written to one sheet. A larger report is exported without the sheet `data`, and both the
+   app and the file say so.
+7. **Extracts go directly from the browser to Eurostat,** as tested in Phase 1. They ask for at most 500,000 cells at once, two
+   requests at a time, and 60 in total.
+8. **TanStack Query is not used.** One small hook (`web/src/data/useLoad.ts`) loads and remembers results.
+9. **No calculation of trade figures in the app's code.** The lint rule `app/no-figures` refuses arithmetic on numbers in `web/src`.
+   Every exception has a comment with its reason, such as pixels. For this rule, the shares behind the chart of report D
+   moved into `cn8_breakdown.sql`.
+10. **The browser tests use their own small base.** It has the real figures of the fixture. Where the fixture has none, invented
+    ones are added, so that every report has something to show. They are made again for each run and never published. For
+    this reason, pictures of these tests are not kept in `docs/`.
+11. **Lighthouse runs from a Playwright test,** not with the separate tool Lighthouse CI, which would need its own server.
+12. **An edited sentence belongs to the sentence that it replaces.** When the figures change, the app shows its own sentence
+    again, with the person's version below it. Otherwise an old number could stand next to a new table.
+13. **Browsers other than Chrome and Edge** get a workspace that lasts until the tab closes, with a notice.

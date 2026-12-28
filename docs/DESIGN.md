@@ -1,6 +1,6 @@
 # Design
 
-How the app looks and behaves. The prototype in `web/` is built from this. To see every component in both themes,
+How the app looks and behaves. The app in `web/` is built from this. To see every component in both themes,
 run `cd web && pnpm gallery`.
 
 **Who it is for:** people who prepare aluminium trade figures for presentations, on a computer, with Excel next to it.
