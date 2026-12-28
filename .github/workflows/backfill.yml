@@ -1,0 +1,22 @@
+name: Backfill
+
+# Downloads every month again. Only by hand: it takes about two and a half hours.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First month
+        default: 2018-01
+        required: true
+  push:
+    tags: ['backfill-*']
+
+permissions: {}
+
+jobs:
+  backfill:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/refresh.yml
+    with:
+      start: ${{ inputs.start || '2018-01' }}

@@ -46,9 +46,16 @@ class StorageSettings(_Model):
     block_share: float = Field(gt=0, lt=1)
 
 
+class RefreshSettings(_Model):
+    months: int = Field(ge=1)
+    attempts: int = Field(ge=1)
+    pause_seconds: float = Field(ge=0)
+
+
 class Settings(_Model):
     eurostat: EurostatSettings
     scope: ScopeSettings
+    refresh: RefreshSettings
     storage: StorageSettings
 
 

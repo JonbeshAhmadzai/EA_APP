@@ -6,6 +6,7 @@ so a publish that stops halfway leaves the previous base complete.
 
 import hashlib
 import io
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -18,8 +19,11 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from comext_pipeline.extract import BatchStore
 from comext_pipeline.golden import GoldenValue, check_golden_facts
 from comext_pipeline.settings import Month, ScopeSettings, Settings, StorageSettings
+from comext_pipeline.transform import KEYS, MEASURES
 
 BASE = "base/v1"
+# How many refreshes the manifest remembers: three years.
+HISTORY = 36
 DIMENSIONS = ("products", "geo", "divisions")
 HS2 = {"26", "28", "76", "87"}
 SORT = ("reporter", "product_cn8", "partner", "period", "flow")
@@ -46,6 +50,29 @@ class FactFile(BaseFile):
     year: int
 
 
+class Revision(BaseModel):
+    """How many rows of a month differ from the version before."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    month: Month
+    added: int
+    removed: int
+    changed: int
+
+
+class Refresh(BaseModel):
+    """One publication: the months that were downloaded, and what Eurostat had corrected in them."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    at: datetime
+    first: Month
+    last: Month
+    data_as_of: Month
+    revised: tuple[Revision, ...] = ()
+
+
 class Manifest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -60,6 +87,8 @@ class Manifest(BaseModel):
     golden_check: Literal["pass", "not run"]
     facts: tuple[FactFile, ...]
     dimensions: dict[str, BaseFile]
+    # The newest is last.
+    history: tuple[Refresh, ...] = ()
 
     @property
     def files(self) -> tuple[BaseFile, ...]:
@@ -91,6 +120,7 @@ def publish(
     batches = sorted((store.load(b) for b in batch_ids), key=lambda batch: batch.created_at)
     facts = {(file.hs2, file.year): file for file in old.facts} if old else {}
     extracted: dict[Month, datetime] = {}
+    before = dict(facts)
     for batch in batches:
         path = store.facts_path(batch.batch_id)
         if not path.exists():
@@ -106,24 +136,32 @@ def publish(
             folder = f"fact_trade/hs2={hs2}/year={year}"
             written = _write(base, folder, "part", rows.sort(SORT), storage)
             facts[hs2, year] = FactFile(**written.model_dump(), hs2=hs2, year=year)
+    first, last = min(extracted), max(extracted)
     if old:
         _require_not_older(extracted, old.months_extracted_at)
         extracted = old.months_extracted_at | extracted
+    now = datetime.now(UTC)
+    refresh = Refresh(
+        at=now,
+        first=first,
+        last=last,
+        data_as_of=max(extracted),
+        revised=_revisions(base, before, facts, set(old.months_extracted_at) if old else set()),
+    )
     manifest = Manifest(
         dataset="DS-045409",
         data_from=min(extracted),
         data_as_of=max(extracted),
-        built_at=datetime.now(UTC),
+        built_at=now,
         eurostat_extracted_at=max(extracted.values()),
         months_extracted_at=dict(sorted(extracted.items())),
         golden_check="pass" if golden else "not run",
         facts=tuple(facts[key] for key in sorted(facts)),
         dimensions={
-            name: _write(
-                base, "dims", name, pl.read_parquet(reference / f"{name}.parquet"), storage
-            )
-            for name in DIMENSIONS
+            name: _write(base, "dims", name, table, storage)
+            for name, table in _dimensions(base, reference, facts.values()).items()
         },
+        history=(*_history(old), refresh)[-HISTORY:],
     )
     _check_size(manifest, old, storage)
     _verify_files(str(base), manifest)
@@ -131,6 +169,69 @@ def publish(
     _switch(base, manifest)
     _remove_unused(base, manifest)
     return manifest
+
+
+def _history(old: Manifest | None) -> tuple[Refresh, ...]:
+    if old is None or old.history:
+        return old.history if old else ()
+    # Published before there was a history.
+    return (
+        Refresh(
+            at=old.built_at, first=old.data_from, last=old.data_as_of, data_as_of=old.data_as_of
+        ),
+    )
+
+
+def _dimensions(base: Path, reference: Path, facts: Iterable[FactFile]) -> dict[str, pl.DataFrame]:
+    tables = {name: pl.read_parquet(reference / f"{name}.parquet") for name in DIMENSIONS}
+    parts = [_read_table(str(base), file).select("partner", "period").unique() for file in facts]
+    return tables | {"geo": add_months_as_partner(tables["geo"], pl.concat(parts))}
+
+
+def add_months_as_partner(geo: pl.DataFrame, facts: pl.DataFrame) -> pl.DataFrame:
+    """Add the first and last month with trade. Both stay empty for countries without any."""
+    months = facts.group_by(code="partner").agg(
+        first_month=pl.col("period").min(), last_month=pl.col("period").max()
+    )
+    return geo.join(months, on="code", how="left").sort("code")
+
+
+def _revisions(
+    base: Path,
+    old: dict[tuple[str, int], FactFile],
+    new: dict[tuple[str, int], FactFile],
+    months: set[Month],
+) -> tuple[Revision, ...]:
+    """Compare each replaced file with the one before, for the months that both have."""
+    counts: dict[str, Counter[str]] = {}
+    columns = [*KEYS, *MEASURES]
+    for key, file in new.items():
+        if key not in old or old[key].path == file.path:
+            continue
+        before, after = (
+            _read_table(str(base), one)
+            .select(columns)
+            .filter(pl.col("period").dt.to_string("%Y-%m").is_in(list(months)))
+            for one in (old[key], file)
+        )
+        both = before.with_columns(was=True).join(
+            after.with_columns(present=True), on=KEYS, how="full", coalesce=True
+        )
+        kinds = both.select(
+            pl.col("period").dt.to_string("%Y-%m"),
+            kind=pl.when(pl.col("was").is_null())
+            .then(pl.lit("added"))
+            .when(pl.col("present").is_null())
+            .then(pl.lit("removed"))
+            .when(pl.any_horizontal(pl.col(m).ne_missing(pl.col(f"{m}_right")) for m in MEASURES))
+            .then(pl.lit("changed")),
+        ).drop_nulls()
+        for month, kind in kinds.iter_rows():
+            counts.setdefault(month, Counter())[kind] += 1
+    return tuple(
+        Revision(month=month, added=n["added"], removed=n["removed"], changed=n["changed"])
+        for month, n in sorted(counts.items())
+    )
 
 
 def verify(base: str) -> Manifest:

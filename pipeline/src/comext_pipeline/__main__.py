@@ -3,14 +3,16 @@
 import argparse
 import re
 import sys
+import time
 from collections import Counter
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
 
 from comext_pipeline import __version__
-from comext_pipeline.eurostat import EurostatClient, Query
+from comext_pipeline.eurostat import EurostatClient, EurostatError, Query
 from comext_pipeline.extract import (
     Batch,
     BatchStore,
@@ -19,8 +21,8 @@ from comext_pipeline.extract import (
     create_batch,
     run_batch,
 )
-from comext_pipeline.golden import load_golden
-from comext_pipeline.publish import BASE, PublishError, publish, verify
+from comext_pipeline.golden import GoldenValue, load_golden
+from comext_pipeline.publish import BASE, Manifest, PublishError, publish, verify
 from comext_pipeline.quality import (
     FACT_TABLE,
     RAW_TABLE,
@@ -32,12 +34,14 @@ from comext_pipeline.quality import (
     require_match,
     validate,
 )
-from comext_pipeline.reference import fetch_reference, write_reference
+from comext_pipeline.reference import ReferenceDataError, fetch_reference, write_reference
+from comext_pipeline.refresh import RefreshError, batches, first_month, latest_complete_month
 from comext_pipeline.settings import Settings, load_settings
 from comext_pipeline.transform import TransformError, to_facts
 from comext_pipeline.units import INDICATORS
 
 DATA = Path("data")
+FAILURES = (ExtractError, QualityError, TransformError, PublishError)
 
 
 def month(value: str) -> str:
@@ -128,6 +132,55 @@ def check_month(
     return facts, {check["check"][0]: check.height for check in checks}
 
 
+def refresh(
+    client: EurostatClient,
+    settings: Settings,
+    store: BatchStore,
+    start: str | None,
+    golden: Sequence[GoldenValue],
+    sleep: Callable[[float], None] = time.sleep,
+) -> Manifest:
+    """Download the newest months again, check them and add them to the local base."""
+    base = store.root / "site" / BASE
+    old = verify(str(base)) if (base / "manifest.json").exists() else None
+    reference = store.root / "reference"
+    write_reference(fetch_reference(client, settings), reference)
+    now = datetime.now(UTC)
+    since = old.data_as_of if old else settings.scope.start
+    newest = latest_complete_month(client, settings.scope, since, now.date())
+    months = settings.refresh.months
+    first = start or first_month(settings.scope, old.data_as_of if old else None, newest, months)
+    print(f"Newest complete month: {newest}. Downloading from {first}", flush=True)
+    batch_ids = []
+    for begin, end in batches(first, newest, months):
+        now = datetime.now(UTC)
+        batch_id = f"{begin}_{end}_{now:%Y%m%dT%H%M%S}"
+        queries = full_scope_queries(settings, reference, begin, end)
+        create_batch(client, store, queries, batch_id, now)
+        download(client, store, batch_id, settings, sleep)
+        build_facts(settings, store, reference, batch_id)
+        batch_ids.append(batch_id)
+    return publish(settings, store, reference, batch_ids, golden)
+
+
+def download(
+    client: EurostatClient,
+    store: BatchStore,
+    batch_id: str,
+    settings: Settings,
+    sleep: Callable[[float], None],
+) -> None:
+    """Try a batch again after a pause, because nobody watches a scheduled refresh."""
+    for attempt in range(settings.refresh.attempts):
+        if attempt:
+            sleep(settings.refresh.pause_seconds)
+        batch = run_batch(client, store, batch_id)
+        report(store, batch)
+        if batch.status == Status.COMPLETE:
+            return
+    raise ExtractError(f"Batch {batch_id} is still not complete")
+
+
 def report(store: BatchStore, batch: Batch) -> int:
     """Print the outcome, and return the exit code."""
     done = sum(chunk.status == Status.COMPLETE for chunk in batch.chunks)
@@ -158,6 +211,10 @@ def main() -> None:
     add.add_argument("batch_ids", nargs="+")
     check = commands.add_parser("verify", help="check a base against its manifest")
     check.add_argument("base", nargs="?", help="folder or web address, by default the local base")
+    again = commands.add_parser(
+        "refresh", help="download the newest months again, and publish them"
+    )
+    again.add_argument("--start", type=month, help="first month, by default 13 months back")
     arguments = parser.parse_args()
 
     settings = load_settings()
@@ -165,6 +222,19 @@ def main() -> None:
     reference = arguments.data / "reference"
     if arguments.command == "reference":
         refresh_reference(settings, reference)
+        return
+    if arguments.command == "refresh":
+        try:
+            with EurostatClient(settings.eurostat) as client:
+                manifest = refresh(client, settings, store, arguments.start, load_golden())
+        except (*FAILURES, RefreshError, ReferenceDataError, EurostatError) as error:
+            sys.exit(str(error))
+        print(manifest.summary())
+        for change in manifest.history[-1].revised:
+            print(
+                f"  {change.month}: {change.changed} rows changed, "
+                f"{change.added} added, {change.removed} removed"
+            )
         return
     if arguments.command in ("transform", "publish", "verify"):
         try:
@@ -175,7 +245,7 @@ def main() -> None:
                 print(manifest.summary())
             else:
                 print(verify(arguments.base or str(store.root / "site" / BASE)).summary())
-        except (ExtractError, QualityError, TransformError, PublishError) as error:
+        except FAILURES as error:
             sys.exit(str(error))
         return
     with EurostatClient(settings.eurostat) as client:

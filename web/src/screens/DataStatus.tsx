@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
-import { countLabel, dateLabel, manifest, sizeLabel, LATEST } from '../data/codes';
-import { Badge, Notice } from '../ui/Status';
+import type { Refresh } from '../data/base';
+import { countLabel, dateLabel, manifest, sizeLabel } from '../data/codes';
+import { Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
 
@@ -11,6 +12,25 @@ const CHAPTERS: Record<string, string> = {
   '76': 'Aluminium and articles (76)',
   '87': 'Automotive parts (8708)',
 };
+
+/** After this many days, a monthly refresh must have been missed. */
+const LATE = 45;
+// eslint-disable-next-line app/no-figures -- an age in days
+const age = (Date.now() - Date.parse(manifest.built_at)) / 86_400_000;
+
+function revisedText(revised: Refresh['revised']) {
+  if (!revised.length) return 'No earlier figures changed';
+  const rows = countLabel(
+    // eslint-disable-next-line app/no-figures -- a number of rows
+    revised.reduce((sum, { added, removed, changed }) => sum + added + removed + changed, 0),
+  );
+  const [first, last] = [revised[0], revised.at(-1)];
+  const months =
+    first && last && first !== last
+      ? `${monthLabel(first.month)} to ${monthLabel(last.month)}`
+      : monthLabel(first?.month ?? '');
+  return `${rows} rows changed, ${months}`;
+}
 
 const files = [...manifest.facts, ...Object.values(manifest.dimensions)];
 const total = (list: { rows: number; bytes: number }[], key: 'rows' | 'bytes') =>
@@ -78,26 +98,29 @@ export function DataStatus() {
             Refreshes
           </h2>
           <p className="mb-2 text-muted">
-            Eurostat corrects earlier months. This is the newest version.
+            Eurostat corrects earlier months. A refresh on the 20th of each month downloads the
+            newest 13 months again.
           </p>
+          {age > LATE && (
+            <div className="mb-3">
+              <Notice tone="warn" title="The monthly refresh is late">
+                The last one was on {dateLabel(manifest.built_at)}. The figures are right as of that
+                day, but newer months and corrections are missing.
+              </Notice>
+            </div>
+          )}
           <Table
             caption="Refreshes"
-            rows={[
-              { date: dateLabel(manifest.built_at), text: `Figures up to ${monthLabel(LATEST)}` },
-            ]}
-            rowKey={(refresh) => refresh.date}
+            rows={manifest.history.toReversed()}
+            rowKey={({ at }) => at}
             columns={[
-              { header: 'Date', cell: ({ date }) => date },
-              { header: 'Contents', cell: ({ text }) => text },
+              { header: 'Date', cell: ({ at }) => dateLabel(at) },
+              { header: 'Data as of', cell: ({ data_as_of }) => monthLabel(data_as_of) },
               {
-                header: 'Check',
-                cell: () =>
-                  manifest.golden_check === 'pass' ? (
-                    <Badge look="good">Passed</Badge>
-                  ) : (
-                    <Badge look="warn">Not run</Badge>
-                  ),
+                header: 'Downloaded',
+                cell: ({ first, last }) => `${monthLabel(first)} to ${monthLabel(last)}`,
               },
+              { header: 'Corrections by Eurostat', cell: ({ revised }) => revisedText(revised) },
             ]}
           />
         </section>

@@ -15,6 +15,15 @@ export interface FactFile extends BaseFile {
   year: number;
 }
 /** docs/DATA_CONTRACT.md, section 11. */
+export interface Refresh {
+  at: string;
+  /** The months that were downloaded. */
+  first: string;
+  last: string;
+  data_as_of: string;
+  /** The months in which Eurostat had changed something, and how many rows. */
+  revised: { month: string; added: number; removed: number; changed: number }[];
+}
 export interface Manifest {
   schema_version: number;
   data_from: string;
@@ -24,6 +33,8 @@ export interface Manifest {
   golden_check: string;
   facts: FactFile[];
   dimensions: Record<'products' | 'geo' | 'divisions', BaseFile>;
+  /** The newest is last. */
+  history: Refresh[];
 }
 
 /** A message for the person, not a mistake in the app. */

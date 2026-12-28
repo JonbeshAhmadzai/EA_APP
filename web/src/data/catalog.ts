@@ -14,12 +14,16 @@ export interface Product {
   is_residual: boolean;
   /** Whether the shared base has any trade under this code. */
   has_trade: boolean;
+  /** The first month with trade in the shared base, such as "2022-01". */
+  first_month: string | null;
 }
 export interface Country {
   code: string;
   name: string;
   trade_area: string;
   is_reporter: boolean;
+  /** Whether it is a partner in any trade of the shared base. */
+  has_trade: boolean;
 }
 export interface Catalog {
   manifest: Manifest;
@@ -27,7 +31,7 @@ export interface Catalog {
   countries: Country[];
 }
 
-const KEY = 'catalog-1';
+const KEY = 'catalog-2';
 let current: Catalog | undefined;
 
 export function catalog(): Catalog {

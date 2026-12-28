@@ -3,6 +3,7 @@ import type { Row, Value, ViewName } from '../analysis/queries';
 import { monthLabel } from '../analysis/labels';
 import {
   areaOf,
+  codesAfter,
   dateLabel,
   detailedCodes,
   FIRST,
@@ -190,13 +191,19 @@ function lacking(
 ): string[] {
   if (!months.length) return [];
   const codes = detailedCodes(query.products);
-  const useful = pulls.filter((pull) => sameSide(pull, query));
+  const useful = pulls
+    .filter((pull) => sameSide(pull, query))
+    // An extract can't have asked for codes that didn't exist yet, and has nothing less without them.
+    .map((pull) => ({ pull, later: codesAfter(pull.extracted.slice(0, 7)) }));
   const partners = query.partners.length ? query.partners : [''];
   return months.filter((month) => {
-    const now = useful.filter((pull) => has(pull, month));
+    const now = useful.filter(({ pull }) => has(pull, month));
     return !codes.every((code) =>
       partners.every((partner) =>
-        now.some((pull) => pull.products.includes(code) && hasPartner(pull, partner)),
+        now.some(
+          ({ pull, later }) =>
+            (pull.products.includes(code) || later.has(code)) && hasPartner(pull, partner),
+        ),
       ),
     );
   });

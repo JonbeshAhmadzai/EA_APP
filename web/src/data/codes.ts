@@ -33,6 +33,14 @@ export const detailedCodes = (prefixes: string[]) =>
     )
     .map(({ code }) => code);
 
+/** Codes that Eurostat added later than this month. Until then, nobody could trade under them. */
+export const codesAfter = (month: string) =>
+  new Set(
+    products
+      .filter(({ first_month }) => first_month && first_month > month)
+      .map(({ code }) => code),
+  );
+
 /** "extra_eu" or "intra_eu". */
 export const areaOf = (code: string) =>
   countries.find((country) => country.code === code)?.trade_area ?? code;
@@ -72,9 +80,13 @@ export const productOptions = [
   })),
   ...codeOptions,
 ];
-export const countryOptions = countries.map(({ code, name }) => ({
+const byTrade = [
+  ...countries.filter(({ has_trade }) => has_trade),
+  ...countries.filter(({ has_trade }) => !has_trade),
+];
+export const countryOptions = byTrade.map(({ code, name, has_trade }) => ({
   value: code,
-  label: name,
+  label: has_trade ? name : `(no trade since ${FIRST.slice(0, 4)}) ${name}`,
   code,
 }));
 export const reporterOptions = [

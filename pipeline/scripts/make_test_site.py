@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 
 from comext_pipeline.analysis import FIXTURE
-from comext_pipeline.publish import DIMENSIONS, SORT, FactFile, Manifest, _write
+from comext_pipeline.publish import DIMENSIONS, SORT, FactFile, Manifest, Refresh, Revision, _write
 from comext_pipeline.settings import load_settings
 
 EXTRACTED = datetime(2026, 12, 28, 5, 18, 23, tzinfo=UTC)
@@ -87,6 +87,24 @@ def main() -> None:
         months_extracted_at=dict.fromkeys(months, EXTRACTED),
         golden_check="pass",
         facts=tuple(files),
+        history=(
+            Refresh(
+                at=datetime(2026, 11, 20, 5, 17, tzinfo=UTC),
+                first=months[0],
+                last=months[-2],
+                data_as_of=months[-2],
+            ),
+            Refresh(
+                at=EXTRACTED,
+                first=months[-13],
+                last=months[-1],
+                data_as_of=months[-1],
+                revised=(
+                    Revision(month=months[-13], added=3, removed=1, changed=40),
+                    Revision(month=months[-2], added=0, removed=0, changed=1200),
+                ),
+            ),
+        ),
         dimensions={
             name: _write(
                 folder, "dims", name, pl.read_parquet(FIXTURE / f"{name}.parquet"), storage
