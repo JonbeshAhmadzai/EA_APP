@@ -81,7 +81,8 @@ async function start(): Promise<Engine> {
       mode = 'broken';
     }
   }
-  if (mode !== 'saved') await db.open({ path: ':memory:', query });
+  // Direct input and output, as for a saved workspace: otherwise a backup file can't be read back.
+  if (mode !== 'saved') await db.open({ path: ':memory:', query, useDirectIO: true });
   const connection = await db.connect();
   await connection.query(ownExtensionsSql());
   const [current] = await select(connection, 'SELECT current_database() AS name');
@@ -202,6 +203,9 @@ function factsSql(files: string[], { data_from, data_as_of }: Manifest, pull?: n
        WHERE newer.id > pulled_facts.pull_id AND newer.reporter = pulled_facts.reporter
          AND newer.flow = pulled_facts.flow
          AND pulled_facts.period BETWEEN newer.first_month AND newer.last_month
+         -- Newer months may not have been published yet at that time.
+         AND (pulled_facts.period < '${data_from}-01' OR pulled_facts.period <= (
+           SELECT max(own.period) FROM pulled_facts AS own WHERE own.pull_id = newer.id))
          AND list_contains(newer.products, pulled_facts.product_cn8)
          AND (len(newer.partners) = 0 OR list_contains(newer.partners, pulled_facts.partner)))`,
   ]);

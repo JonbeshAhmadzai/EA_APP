@@ -54,6 +54,8 @@ export interface Pull {
   /** Such as "2015-01". */
   first: string;
   last: string;
+  /** The last month that has any figures. Empty without figures. */
+  newest: string;
   extracted: string;
   rows: number;
 }
@@ -61,6 +63,12 @@ export interface Exported {
   id: number;
   name: string;
   date: string;
+}
+
+export interface Sentence {
+  own: string;
+  /** The app's sentence that it replaces. When the figures change, it is another one. */
+  about: string;
 }
 
 interface State {
@@ -72,7 +80,7 @@ interface State {
   recent: Opened[];
   note: string;
   /** The person's own sentences, by the settings of the report and the number of the sentence. */
-  sentences: Record<string, string>;
+  sentences: Record<string, Sentence>;
   used: number;
   quota: number;
 }
@@ -169,7 +177,8 @@ async function refresh(connection: AsyncDuckDBConnection) {
     `SELECT id, name, query, reporter, flow, array_to_string(products, ',') AS products,
        array_to_string(partners, ',') AS partners, strftime(first_month, '%Y-%m') AS first,
        strftime(last_month, '%Y-%m') AS last, extracted_at,
-       (SELECT count(*) FROM pulled_facts WHERE pull_id = pulls.id) AS rows
+       (SELECT count(*) FROM pulled_facts WHERE pull_id = pulls.id) AS rows,
+       (SELECT strftime(max(period), '%Y-%m') FROM pulled_facts WHERE pull_id = pulls.id) AS newest
      FROM pulls ORDER BY id DESC`,
   );
   const { recent } = parsed(settings[0]?.value);
@@ -190,6 +199,7 @@ async function refresh(connection: AsyncDuckDBConnection) {
       partners: listOf(row.partners),
       first: String(row.first),
       last: String(row.last),
+      newest: String(row.newest ?? ''),
       extracted: String(row.extracted_at),
       rows: Number(row.rows),
     })),
@@ -207,7 +217,13 @@ async function refresh(connection: AsyncDuckDBConnection) {
     sentences: Object.fromEntries(
       notes
         .filter(({ id }) => String(id).startsWith(SENTENCE))
-        .map((row) => [String(row.id).slice(SENTENCE.length), textOf(row)]),
+        .map((row) => {
+          const { own, about } = parsed(row.text);
+          return [
+            String(row.id).slice(SENTENCE.length),
+            { own: String(own), about: String(about) },
+          ];
+        }),
     ),
   });
 }
@@ -258,9 +274,9 @@ const saveNoteAs = (id: string, text: string | undefined) =>
     if (text) await select(connection, 'INSERT INTO notes VALUES ($1, $2, $3)', [id, text, now()]);
   });
 export const saveNote = (text: string) => saveNoteAs(NOTE, text);
-/** Without a text, the app's own sentence comes back. */
-export const saveSentence = (key: string, text: string | undefined) =>
-  saveNoteAs(SENTENCE + key, text);
+/** Without a sentence, the app's own comes back. */
+export const saveSentence = (key: string, sentence: Sentence | undefined) =>
+  saveNoteAs(SENTENCE + key, sentence && JSON.stringify(sentence));
 
 export const logExport = (name: string) =>
   change((connection) =>
@@ -286,7 +302,7 @@ export const visit = (opened: Opened) =>
     await select(connection, "INSERT INTO settings VALUES ('recent', $1)", [value]);
   });
 
-export type NewPull = Omit<Pull, 'id' | 'rows' | 'extracted'>;
+export type NewPull = Omit<Pull, 'id' | 'rows' | 'extracted' | 'newest'>;
 /** `insert` adds the rows to pulled_facts, under the number that it is given. */
 export async function savePull(
   pull: NewPull,
@@ -321,12 +337,12 @@ export const deletePull = (id: number) =>
     await select(connection, 'DELETE FROM pulls WHERE id = $1', [id]);
   });
 
-const FILE = 'backup.duckdb';
-
 /** One database file with everything in the workspace. */
 export async function backUp(): Promise<{ name: string; content: Uint8Array<ArrayBuffer> }> {
   const content = await task(async ({ db, connection, name }) => {
-    await connection.query(`ATTACH '${FILE}' AS backup`);
+    // A new name each time, so that a backup that failed doesn't stop the next one.
+    const file = `backup-${String(nextId())}.duckdb`;
+    await connection.query(`ATTACH '${file}' AS backup`);
     try {
       await connection.query('USE backup');
       await migrate(connection, 0);
@@ -337,9 +353,7 @@ export async function backUp(): Promise<{ name: string; content: Uint8Array<Arra
       await connection.query(`USE "${name}"`);
       await connection.query('DETACH backup');
     }
-    const file = await db.copyFileToBuffer(FILE);
-    await db.dropFile(FILE);
-    return new Uint8Array(file);
+    return new Uint8Array(await db.copyFileToBuffer(file));
   });
   return { name: `workspace-${now().slice(0, 10).replaceAll('-', '')}.duckdb`, content };
 }

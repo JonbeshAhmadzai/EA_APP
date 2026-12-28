@@ -200,6 +200,8 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    month. Data explorer shows an extract on its own, also for months in the base.
 5. **A report with missing months is refused.** If neither the base nor the extracts have every code, partner and month, the app
    says which months are missing. A total would look right, but be too low.
+   Months newer than the base can be extracted, but come with a warning, in the metadata of the Excel file and in the file
+   name: EU countries report their trade with each other later. A month without any figures in the answer counts as missing.
 6. **At most 100,000 rows** are shown or written to one sheet. A larger report is exported without the sheet `data`, and both the
    app and the file say so.
 7. **Extracts go directly from the browser to Eurostat,** as tested in Phase 1. They ask for at most 500,000 cells at once, two
@@ -212,4 +214,6 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
     ones are added, so that every report has something to show. They are made again for each run and never published. For
     this reason, pictures of these tests are not kept in `docs/`.
 11. **Lighthouse runs from a Playwright test,** not with the separate tool Lighthouse CI, which would need its own server.
-12. **Browsers other than Chrome and Edge** get a workspace that lasts until the tab closes, with a notice.
+12. **An edited sentence belongs to the sentence that it replaces.** When the figures change, the app shows its own sentence
+    again, with the person's version below it. Otherwise an old number could stand next to a new table.
+13. **Browsers other than Chrome and Edge** get a workspace that lasts until the tab closes, with a notice.

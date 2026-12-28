@@ -23,6 +23,8 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           names
             .filter((name) => name.startsWith('app-') && name !== CACHE)
+            // Tabs that are still open need the files of the version before this one.
+            .slice(0, -1)
             .map((name) => caches.delete(name)),
         ),
       )

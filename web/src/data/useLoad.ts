@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Problem } from './base';
 
 /** Results of this session, so that going back is immediate. */
@@ -34,11 +34,19 @@ export function useLoadAll<T>(items: Item<T>[]) {
   }>();
   const [attempt, setAttempt] = useState(0);
 
+  // What is there already. It stays here when newer results take its place in `kept`.
+  const before = useMemo(
+    () => new Map(items.flatMap(({ key }) => (kept.has(key) ? [[key, kept.get(key) as T]] : []))),
+    // The keys describe the items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, attempt],
+  );
+
   useEffect(() => {
     let current = true;
-    const found = new Map<string, T>();
+    const found = new Map(before);
     for (const { key, load } of items) {
-      if (kept.has(key)) continue;
+      if (before.has(key)) continue;
       load().then(
         (data) => {
           kept.set(key, data);
@@ -62,11 +70,11 @@ export function useLoadAll<T>(items: Item<T>[]) {
     };
     // The keys describe the items.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, attempt]);
+  }, [all, attempt, before]);
 
   const own = state?.all === all ? state : undefined;
   return {
-    data: items.map(({ key }) => own?.found.get(key) ?? (kept.get(key) as T | undefined)),
+    data: items.map(({ key }) => own?.found.get(key) ?? before.get(key)),
     problem: own?.problem,
     retry: useCallback(() => {
       setState(undefined);

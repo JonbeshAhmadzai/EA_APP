@@ -7,7 +7,6 @@ import type { Row } from '../analysis/queries';
 import {
   countryName,
   countryOptions,
-  dateLabel,
   divisionName,
   divisions,
   EXTRACTED,
@@ -19,14 +18,21 @@ import {
 } from '../data/codes';
 import { attempt, say } from '../data/messages';
 import { useLast, useLoadAll } from '../data/useLoad';
-import { savePreset, saveSentence, useWorkspace, visit, type Pull } from '../data/workspace';
+import {
+  savePreset,
+  saveSentence,
+  useWorkspace,
+  visit,
+  type Pull,
+  type Sentence,
+} from '../data/workspace';
 import { copyText } from '../exports/copy';
 import type { ReportBlock } from '../report/build';
 import { Chart } from '../report/Chart';
 import { Findings } from '../report/Findings';
 import { ReportTable } from '../report/ReportTable';
 import { blocksOf, hasTrade, nameParts, settingsText, usedChoice } from '../reports/blocks';
-import { missingMonths, pullsFor, run, stepsOf } from '../reports/load';
+import { missingMonths, pullsFor, run, stepsOf, extractedText } from '../reports/load';
 import { queryOf, toSearch } from '../reports/query';
 import {
   defaultsOf,
@@ -185,13 +191,13 @@ function Filters({
 }
 
 /** The person's own versions of the sentences of a block, by their number. */
-function ownSentences(sentences: Record<string, string>, key: string, block: ReportBlock) {
+function ownSentences(sentences: Record<string, Sentence>, key: string, block: ReportBlock) {
   return Object.fromEntries(
     block.findings.flatMap((_, index) => {
       const own = sentences[`${key}|${String(index)}`];
       return own === undefined ? [] : [[index, own]];
     }),
-  ) as Record<number, string>;
+  ) as Record<number, Sentence>;
 }
 
 function Block({
@@ -256,8 +262,8 @@ function Block({
       wide={!block.chartFirst && chart !== undefined}
       findings={block.findings}
       edited={ownSentences(sentences, storeKey, block)}
-      onEdit={(index, text) => {
-        void attempt(() => saveSentence(`${storeKey}|${String(index)}`, text));
+      onEdit={(index, sentence) => {
+        void attempt(() => saveSentence(`${storeKey}|${String(index)}`, sentence));
       }}
       shown={shown?.index}
       onShow={(index, cells) => {
@@ -334,7 +340,7 @@ function Footer({
         {choice.flow === 'import' ? 'Imports' : 'Exports'},{' '}
         {choice.measure === 'value_eur' ? '€ thousand' : 'tonnes'}.
         {pulls.length > 0 &&
-          ` Months before ${monthLabel(FIRST)} come from your own extracts of ${pulls.map(({ extracted }) => dateLabel(extracted)).join(', ')}.`}
+          ` Months before ${monthLabel(FIRST)} come from your own extracts of ${extractedText(pulls)}.`}
       </p>
       <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
         <li>– means that no trade was recorded. 0 means less than half a unit.</li>
@@ -455,7 +461,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
   const query = { ...queryOf(report, choice), from: first };
   // Months before the shared base come from the workspace. So wait until it is open.
   const early = first < FIRST;
-  const used = early ? pullsFor(query, pulls) : [];
+  const used = early && mode ? pullsFor(query, pulls) : [];
   const missing = early && mode ? missingMonths(query, pulls) : [];
   const { data, problem, retry } = useLoadAll(
     (early && !mode) || missing.length
@@ -493,7 +499,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
   }));
   const ready = blocks.flatMap((one) => one.blocks ?? []);
   const storeKey = (block: ReportBlock) =>
-    [report.id, JSON.stringify(usedChoice(report, shown.choice)), LATEST, block.id].join('|');
+    [report.id, JSON.stringify(usedChoice(report, shown.choice)), block.id].join('|');
 
   // The browser looked for the block in the address before its figures were here.
   const jumped = useRef(false);
@@ -634,7 +640,9 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
                     const own = ownSentences(sentences, storeKey(block), block);
                     return {
                       block,
-                      sentences: block.findings.map(({ text }, index) => own[index] ?? text),
+                      sentences: block.findings.map(({ text }, index) =>
+                        own[index]?.about === text ? own[index].own : text,
+                      ),
                     };
                   }),
                 });
@@ -664,9 +672,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           />
           <div className="flex flex-col items-end gap-1">
             <SourceBadge source="base" extracted={EXTRACTED} />
-            {used.slice(0, 1).map(({ id, extracted }) => (
-              <SourceBadge key={id} source="pull" extracted={dateLabel(extracted)} />
-            ))}
+            {used.length > 0 && <SourceBadge source="pull" extracted={extractedText(used)} />}
           </div>
         </div>
       }

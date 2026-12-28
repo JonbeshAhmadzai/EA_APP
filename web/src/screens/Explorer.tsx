@@ -15,7 +15,6 @@ import {
   countLabel,
   countryName,
   countryOptions,
-  dateLabel,
   EXTRACTED,
   FIRST,
   LATEST,
@@ -32,7 +31,10 @@ import { Chart } from '../report/Chart';
 import type { ChartSpec } from '../report/charts';
 import {
   countRows,
+  covers,
   explorerStep,
+  extractedText,
+  incomplete,
   loadRows,
   missingMonths,
   MOST_ROWS,
@@ -180,9 +182,11 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
   const waiting = needsWorkspace && !mode;
   const missing = valid && ran.pull === undefined && mode ? missingMonths(ran, pulls) : [];
   const lost = ran.pull !== undefined && mode !== undefined && !own;
-  const used = needsWorkspace ? pullsFor(ran, pulls) : [];
+  const partly = own !== undefined && valid && !covers(own, ran);
+  const used = needsWorkspace && mode && valid ? pullsFor(ran, pulls) : [];
+  const warning = valid ? incomplete(ran, used) : undefined;
   const { data, problem, retry } = useLoad(
-    !valid || waiting || missing.length || lost
+    !valid || waiting || missing.length || lost || partly
       ? undefined
       : {
           key: JSON.stringify(['explorer', explorerStep(ran), used.map(({ id }) => id)]),
@@ -253,6 +257,8 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           />
           <Button
             className="mt-3"
+            // Then it is being saved.
+            disabled={progress.done === progress.all}
             onClick={() => {
               cancel.current?.abort();
               say('Stopped. Nothing was saved.');
@@ -274,6 +280,12 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
         <Empty title="This extracted data is not in your workspace">
           It was deleted, or extracted in another browser. Select “Show data” for the shared base,
           or extract it again.
+        </Empty>
+      );
+    if (partly)
+      return (
+        <Empty title="This extracted data doesn’t have all of this">
+          It has “{own.name}”. Select “Show data” for the shared base, or extract the rest.
         </Empty>
       );
     if (missing.length)
@@ -305,6 +317,13 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
       );
     return (
       <>
+        {warning && (
+          <div className="mb-3">
+            <Notice tone="warn" title="Incomplete months">
+              {warning}
+            </Notice>
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <Segmented
             hideLabel
@@ -318,9 +337,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           />
           <div className="flex flex-wrap items-center gap-3">
             {ran.pull === undefined && <SourceBadge source="base" extracted={EXTRACTED} />}
-            {used.slice(0, 1).map(({ id, extracted }) => (
-              <SourceBadge key={id} source="pull" extracted={dateLabel(extracted)} />
-            ))}
+            {used.length > 0 && <SourceBadge source="pull" extracted={extractedText(used)} />}
             <Badge>{countLabel(data.count)} rows</Badge>
           </div>
         </div>

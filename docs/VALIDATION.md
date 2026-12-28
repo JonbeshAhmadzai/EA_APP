@@ -694,7 +694,7 @@ continue", which is taken as the approval of the design.
 2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
 Phase 10.
 
-## Phase 10 — Web app   Status: waiting for the review
+## Phase 10 — Web app   Status: findings of the review fixed, waiting for the re-check
 
 **Goal:** connect the approved design to the real figures, and keep people's own work in their browser.
 
@@ -711,7 +711,7 @@ All tests use the production build in Chromium.
 | 4 | Extract a code outside the shared base | **PASS.** "My pull" with its date, and used by report C from 2016 |
 | 5 | Without a connection | **PASS.** The test stops the server of the app too |
 | 6 | Performance budgets | **PASS**, see below |
-| 7 | No serious or critical `axe` violations, and the main flow with the keyboard | **PASS**, 15 screens and 11 states, in both themes |
+| 7 | No serious or critical `axe` violations, and the main flow with the keyboard | **PASS**, 15 screens and 10 states in both themes, and 3 more states in one |
 | 8 | No calculation of trade figures in components | **PASS**, by the lint rule `app/no-figures`, which reads the types |
 
 ### Evidence
@@ -726,7 +726,7 @@ $ the other four on their own
   ✓  Lighthouse finds the app fast and accessible
 $ LIVE=1 pnpm exec playwright test -g @live
   ✓  directly from Eurostat › an extract      access-control-allow-origin: *
-$ pnpm -C web test              57 passed
+$ pnpm -C web test              64 passed (57 before the review)
 $ uv run pytest                 all passed
 ```
 
@@ -752,6 +752,20 @@ performance, accessibility and best practices. Its times (0.2 s) are for the fir
 
 **From Phase 9:** findings 9 to 13, 26 and 27 of the review are handled, except the last month with trade for countries, which comes
 with Phase 11.
+
+**After the review** (`docs/reviews/phase-10.md`). The review compared 8,263 figures in tables and 2,563 cells in Excel files with
+its own SQL: 0 different. All ten findings are handled:
+- 1: "Back up" works in every tab and browser. A test makes two backups in a second tab and restores one in the first.
+- 2: months newer than the shared base come with a warning (`docs/DECISIONS.md`, 5).
+- 3: the badge, the footer and the files name only the extracts that give figures to the query.
+- 4, 5, 6: a long session no longer leaves a report loading, an extract in the address must cover the query, and "Copy query" says
+  when there is nothing to copy.
+- 7: files of the version before stay available to open tabs, and a page that can't be opened offers to reload. The new test
+  fails without this.
+- 8: an edited sentence is only used next to the figures that it is about.
+- 9: the lint rule also refuses `Math.hypot`, `BigInt`, larger whole numbers, and `sum(` or `avg(` in text. `Math.max` stays allowed.
+- 10: "Stop" is off while an extract is saved, unknown partners no longer become all partners, `render.yaml` sends every
+  address to the app, and two texts are corrected.
 
 ### Known limitations
 - Some figures of the browser tests are invented (`docs/DECISIONS.md`). The queries are compared with real figures only.

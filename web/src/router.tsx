@@ -10,6 +10,7 @@ import { Page } from './screens/Page';
 import { Presets } from './screens/Presets';
 import { Shell } from './screens/Shell';
 import { Workspace } from './screens/Workspace';
+import { Button } from './ui/Button';
 import { Empty } from './ui/Status';
 
 const root = createRootRoute({
@@ -94,7 +95,32 @@ const routes = root.addChildren([
   screen('/help', Help),
 ]);
 
-export const router = createRouter({ routeTree: routes, scrollRestoration: true });
+/** For example when a tab was open for so long that the files of its version are gone. */
+const Failed = () => (
+  <Page title="This page could not be opened">
+    <Empty
+      title="Reload the app"
+      action={
+        <Button
+          look="primary"
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          Reload
+        </Button>
+      }
+    >
+      There may be a newer version. What you saved in your workspace is kept.
+    </Empty>
+  </Page>
+);
+
+export const router = createRouter({
+  routeTree: routes,
+  scrollRestoration: true,
+  defaultErrorComponent: Failed,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

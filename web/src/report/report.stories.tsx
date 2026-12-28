@@ -50,7 +50,10 @@ export const Findings = () => {
       <div className="w-72">
         <BaseFindings
           findings={block.findings}
-          edited={{ 1: 'A sentence that was edited.' }}
+          edited={{
+            1: { own: 'A sentence that was edited.', about: block.findings[1]?.text ?? '' },
+            2: { own: 'A sentence about earlier figures.', about: '' },
+          }}
           onEdit={() => undefined}
           shown={shown}
           onShow={setShown}

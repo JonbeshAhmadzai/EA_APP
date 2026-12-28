@@ -38,6 +38,11 @@ it('writes CSV that Excel reads', async () => {
   ]);
 });
 
+it('refuses to copy a query without any file of the shared base', () => {
+  const step = explorerStep({ ...START, from: '2015-01', to: '2016-12' });
+  expect(() => copyText('A test', [step], true)).toThrow('only in your browser');
+});
+
 it('copies a query with its values in place', () => {
   const text = copyText('A test', [explorerStep(START)], false);
   expect(text).toContain("string_split('76061193,76061292', ',')");

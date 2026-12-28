@@ -1,5 +1,6 @@
 import { monthLabel } from '../analysis/labels';
 import {
+  areaOf,
   countries,
   countryName,
   detailedCodes,
@@ -71,9 +72,11 @@ export function toQuery(search: QuerySearch): Query {
       ? missing
       : [...new Set(value.split(','))].filter((code) => known.has(code));
   const pull = Number(search.pull);
+  const partners = list(search.partners, PARTNERS, START.partners);
   return {
     products: list(search.products, CODES, START.products),
-    partners: list(search.partners, PARTNERS, START.partners),
+    // Only an empty list means all partners. One with nothing but unknown codes doesn't.
+    partners: search.partners && !partners.length ? START.partners : partners,
     reporter:
       queryReporters.find(({ value }) => value === search.reporter)?.value ?? START.reporter,
     flow: search.flow === 'export' ? 'export' : 'import',
@@ -172,11 +175,7 @@ export function breakdownOf(
   const [heading] = headings;
   if (headings.size !== 1 || !heading || query.reporter === MEMBERS || !CODES.has(heading))
     return undefined;
-  const areas = new Set(
-    query.partners.map(
-      (code) => countries.find((country) => country.code === code)?.trade_area ?? code,
-    ),
-  );
+  const areas = new Set(query.partners.map(areaOf));
   const [area] = areas;
   const partners = areas.size === 1 && (area === 'extra_eu' || area === 'intra_eu') ? area : 'all';
   const asked = new Set(detailedCodes(query.products));

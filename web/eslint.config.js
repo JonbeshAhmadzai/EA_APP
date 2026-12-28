@@ -29,9 +29,12 @@ const noFigures = {
           checker.getTypeAtLocation(esTreeNodeToTSNodeMap.get(node)),
         ),
       );
-      return Boolean(type.flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.Any));
+      return Boolean(
+        type.flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BigIntLike | ts.TypeFlags.Any),
+      );
     };
-    const isCount = (node) => node.type === 'Literal' && Number.isInteger(node.value);
+    const isCount = (node) =>
+      node.type === 'Literal' && Number.isInteger(node.value) && node.value <= 12;
     const check = (node) => {
       const operator = node.operator.replace(/=$/, '');
       if (!['+', '-', '*', '/', '%', '**'].includes(operator)) return;
@@ -39,7 +42,19 @@ const noFigures = {
       if (isNumber(node.left) && isNumber(node.right))
         context.report({ node, messageId: 'arithmetic' });
     };
+    const checkSql = (node, text) => {
+      if (/\b(sum|avg)\s*\(/i.test(text)) context.report({ node, messageId: 'arithmetic' });
+    };
     return {
+      Literal: (node) => {
+        checkSql(node, String(node.value));
+      },
+      TemplateElement: (node) => {
+        checkSql(node, node.value.raw);
+      },
+      'MemberExpression[object.name="Math"][property.name=/^(hypot|sumPrecise)$/]': (node) => {
+        context.report({ node, messageId: 'arithmetic' });
+      },
       BinaryExpression: check,
       AssignmentExpression: (node) => {
         if (node.operator !== '=') check(node);

@@ -1,5 +1,6 @@
 /** What people keep in their browser: after a restart, from a backup, without a connection and in a second tab. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import { preview } from 'vite';
 import {
@@ -10,6 +11,7 @@ import {
   here,
   open,
   prepare,
+  python,
   ready,
   saved,
   shown,
@@ -45,6 +47,13 @@ async function savePreset(page: Page, name: string) {
   await page.getByRole('dialog').getByLabel('Name').fill(name);
   await page.getByRole('button', { name: 'Save preset' }).click();
   await expectMessage(page, 'Preset saved.');
+}
+
+async function restore(page: Page, path: string) {
+  await page.getByRole('button', { name: 'Restore a backup' }).click();
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a backup file' }).click();
+  await (await choosing).setFiles(path);
 }
 
 async function writeNote(page: Page, text: string) {
@@ -172,13 +181,7 @@ test('a backup brings everything back after the browser is cleared', async ({
   await expect(page.getByText('Nothing extracted yet')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('');
 
-  const restore = async (path: string) => {
-    await page.getByRole('button', { name: 'Restore a backup' }).click();
-    const choosing = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Choose a backup file' }).click();
-    await (await choosing).setFiles(path);
-  };
-  await restore(file);
+  await restore(page, file);
   await expectMessage(page, 'Your workspace is restored.');
   const everything = async () => {
     await expect(page.getByRole('row', { name: PULL_NAME })).toContainText('My pull');
@@ -207,7 +210,7 @@ test('a backup brings everything back after the browser is cleared', async ({
   ] as const) {
     const wrong = info.outputPath(name);
     writeFileSync(wrong, content);
-    await restore(wrong);
+    await restore(page, wrong);
     await expectMessage(page, /This is not a backup of this app.*Nothing was changed/);
     await everything();
   }
@@ -264,13 +267,24 @@ test('without a connection, everything that was opened before still works', asyn
   }
 });
 
-test('a second tab leaves the workspace alone, and says so', async ({ page, context }) => {
+test('a second tab leaves the workspace alone, and says so', async ({ page, context }, info) => {
+  test.setTimeout(90_000);
   await open(page, '/analysis/extra_intra');
   await savePreset(page, 'From the first tab');
   const second = await context.newPage();
   await open(second, '/presets');
   await expect(second.getByText('The app is already open in another tab')).toBeVisible();
   await expect(second.getByText('No presets yet')).toBeVisible();
+  // What was made here can be kept in a file, more than once.
+  await open(second, '/analysis/monthly_trend');
+  await savePreset(second, 'From the second tab');
+  await second.getByRole('link', { name: 'Workspace' }).click();
+  let file = '';
+  for (let time = 0; time < 2; time += 1) {
+    const waiting = second.waitForEvent('download');
+    await second.getByRole('button', { name: 'Back up' }).click();
+    file = await saved(waiting, info);
+  }
   await open(second, '/analysis/extra_intra');
   await expect(second.getByRole('table').first()).toBeVisible();
   await second.close();
@@ -278,6 +292,79 @@ test('a second tab leaves the workspace alone, and says so', async ({ page, cont
   await ready(page);
   await page.getByRole('link', { name: 'Presets' }).click();
   await expect(page.getByRole('link', { name: 'From the first tab' })).toBeVisible();
+  // The backup of the other tab is a real one.
+  await page.getByRole('link', { name: 'Workspace' }).click();
+  await restore(page, file);
+  await expectMessage(page, 'Your workspace is restored.');
+  await page.getByRole('link', { name: 'Presets' }).click();
+  await expect(page.getByRole('link', { name: 'From the second tab' })).toBeVisible();
+});
+
+test('months newer than the shared base come with a warning, also in the files', async ({
+  page,
+  context,
+}, info) => {
+  // An answer with October, but nothing for November yet.
+  const answer = readFileSync(ANSWER, 'utf8')
+    .replace(/^.*,20(?!20-1[01]).*\r?\n/gm, '')
+    .replaceAll('2020-10', '2026-09')
+    .replaceAll('2020-11', '2026-10');
+  await context.route(EUROSTAT, (route) =>
+    route.fulfill({ body: answer, headers: { 'access-control-allow-origin': '*' } }),
+  );
+  const newest = '/explorer?products=76042910&partners=CN&from=2026-09&to=2026-11';
+  await open(page, newest);
+  await page.getByRole('button', { name: 'Extract from Eurostat' }).click();
+  await page.getByRole('button', { name: 'Extract', exact: true }).click();
+  await expect(page.getByText('Incomplete months')).toBeVisible();
+  await expect(page.getByText(/no figures yet after Oct 2026/)).toBeVisible();
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Excel', exact: true }).click();
+  const file = await saved(waiting, info);
+  expect(file).toContain('2026-11-incomplete.xlsx');
+  expect(python('metadata.py', file)).toContain('Months after Sep 2026 are not complete');
+  // November is still missing, October is not.
+  await open(page, newest);
+  await expect(page.getByText('Some of these months are not in the app')).toBeVisible();
+  await open(page, newest.replace('2026-11', '2026-10'));
+  await expect(page.getByText('Incomplete months')).toBeVisible();
+  await expect(page.getByText('2 rows')).toBeVisible();
+});
+
+test('a tab that is still open works after a new version', async ({ page, context }, info) => {
+  const root = info.outputPath('version');
+  cpSync(here('../dist'), join(root, 'dist'), { recursive: true });
+  const server = await preview({
+    root,
+    configFile: false,
+    preview: { port: 4179, strictPort: true },
+    logLevel: 'error',
+  });
+  const url = 'http://localhost:4179';
+  try {
+    await open(page, `${url}/help`);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    // The new version has no file of the old Data explorer.
+    const worker = join(root, 'dist/sw.js');
+    const [old = ''] = /\/assets\/Explorer-[^"]+\.js/.exec(readFileSync(worker, 'utf8')) ?? [];
+    expect(old).not.toBe('');
+    rmSync(join(root, 'dist', old));
+    writeFileSync(
+      worker,
+      readFileSync(worker, 'utf8').replace(`"${old}",`, '').replace('const CACHE = `app-', '$&2'),
+    );
+    const second = await context.newPage();
+    await second.goto(`${url}/help`);
+    await second.waitForFunction(
+      async () => (await caches.keys()).filter((name) => name.startsWith('app-')).length === 2,
+    );
+    await second.waitForTimeout(500);
+    await second.close();
+    await page.getByRole('link', { name: 'Data explorer' }).first().click();
+    await expect(page.getByRole('gridcell').first()).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await server.close();
+  }
 });
 
 test.describe('directly from Eurostat', () => {

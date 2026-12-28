@@ -11,6 +11,7 @@ export function Tabs({ tabs }: Props) {
 
   useEffect(() => {
     const follow = () => {
+      // eslint-disable-next-line app/no-figures -- pixels
       const under = (list.current?.getBoundingClientRect().bottom ?? 0) + 40;
       const { scrollHeight } = document.documentElement;
       // eslint-disable-next-line app/no-figures -- pixels

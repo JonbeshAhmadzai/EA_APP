@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
-import { countLabel, dateLabel, manifest, sizeLabel } from '../data/codes';
+import { countLabel, dateLabel, manifest, sizeLabel, LATEST } from '../data/codes';
 import { Badge, Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
@@ -78,15 +78,17 @@ export function DataStatus() {
             Refreshes
           </h2>
           <p className="mb-2 text-muted">
-            Eurostat corrects earlier months. Every refresh will list what changed.
+            Eurostat corrects earlier months. This is the newest version.
           </p>
           <Table
             caption="Refreshes"
-            rows={[{ date: dateLabel(manifest.built_at), text: 'First version, all months' }]}
+            rows={[
+              { date: dateLabel(manifest.built_at), text: `Figures up to ${monthLabel(LATEST)}` },
+            ]}
             rowKey={(refresh) => refresh.date}
             columns={[
               { header: 'Date', cell: ({ date }) => date },
-              { header: 'What changed', cell: ({ text }) => text },
+              { header: 'Contents', cell: ({ text }) => text },
               {
                 header: 'Check',
                 cell: () =>

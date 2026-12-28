@@ -33,6 +33,10 @@ export const detailedCodes = (prefixes: string[]) =>
     )
     .map(({ code }) => code);
 
+/** "extra_eu" or "intra_eu". */
+export const areaOf = (code: string) =>
+  countries.find((country) => country.code === code)?.trade_area ?? code;
+
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 export const dateLabel = (iso: string) => dates.format(new Date(iso));
 export const EXTRACTED = dateLabel(manifest.eurostat_extracted_at);

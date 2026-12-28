@@ -4,7 +4,15 @@ import { filesFor } from '../data/engine';
 import { requestsFor, tooLarge } from '../data/eurostat';
 import type { Pull } from '../data/workspace';
 import { nameParts, settingsText, usedChoice } from './blocks';
-import { explorerStep, missingMonths, monthsOf, pullsFor, stepsOf } from './load';
+import {
+  covers,
+  explorerStep,
+  incomplete,
+  missingMonths,
+  monthsOf,
+  pullsFor,
+  stepsOf,
+} from './load';
 import {
   breakdownOf,
   describe as say,
@@ -148,6 +156,11 @@ describe('a query of Data explorer', () => {
     });
   });
 
+  it('doesn’t turn unknown partners into all partners', () => {
+    expect(toQuery({ partners: 'QQ,abc' }).partners).toEqual(START.partners);
+    expect(toQuery({ partners: '' }).partners).toEqual([]);
+  });
+
   it('knows valid months, and months outside the shared base', () => {
     expect(isValid({ ...START, from: '2024-13' })).toBe(false);
     expect(isValid({ ...START, from: '2026-10' })).toBe(false);
@@ -241,6 +254,7 @@ describe('months outside the shared base', () => {
     partners: [],
     first: '2017-01',
     last: '2017-12',
+    newest: '2017-12',
     extracted: '',
     rows: 1,
     ...more,
@@ -270,6 +284,42 @@ describe('months outside the shared base', () => {
       missingMonths(query, [pull({ last: '2017-11' }), pull({ id: 2, first: '2017-12' })]),
     ).toEqual([]);
     expect(missingMonths({ ...query, from: '2026-01', to: '2026-10' }, [])).toEqual(['2026-10']);
+  });
+
+  it('that Eurostat had not published are still missing', () => {
+    const newest = { ...query, from: '2026-09', to: '2026-11' };
+    const early = pull({ first: '2026-09', last: '2026-11', newest: '2026-10' });
+    expect(missingMonths(newest, [early])).toEqual(['2026-11']);
+    expect(missingMonths(newest, [pull({ ...early, newest: '' })])).toEqual(['2026-10', '2026-11']);
+    // Its own figures can be seen, with a warning.
+    expect(covers(early, newest)).toBe(true);
+    expect(incomplete(newest, [early])).toMatch(/after Sep 2026.*too low.*after Oct 2026/);
+    expect(incomplete({ ...newest, to: '2026-10' }, [early])).not.toMatch(/no figures/);
+    expect(incomplete(query, [pull({})])).toBeUndefined();
+  });
+
+  it('come from the newest pull that has them, and from no other', () => {
+    const other = pull({ id: 2, products: ['76011010'] });
+    const ids = (some: Pull[], more: Partial<Query> = {}) =>
+      pullsFor({ ...query, ...more }, some).map(({ id }) => id);
+    expect(ids([pull({}), other])).toEqual([1]);
+    expect(ids([pull({}), pull({ id: 3 })])).toEqual([3]);
+    expect(ids([pull({}), pull({ id: 3, partners: ['CN'] })])).toEqual([3]);
+    expect(ids([pull({}), pull({ id: 3, partners: ['TR'] })])).toEqual([1]);
+    // For all countries outside the EU, both have a part.
+    expect(ids([pull({}), pull({ id: 3, partners: ['TR'] })], { partners: ['extra_eu'] })).toEqual([
+      1, 3,
+    ]);
+    expect(ids([pull({}), pull({ id: 3, partners: ['DE'] })], { partners: ['extra_eu'] })).toEqual([
+      1,
+    ]);
+  });
+
+  it('are refused when a pull in the address has only a part', () => {
+    expect(covers(pull({}), { ...query, to: '2017-12' })).toBe(true);
+    expect(covers(pull({}), { ...query, to: '2018-01' })).toBe(false);
+    expect(covers(pull({ products: ['76042910'] }), { ...query, to: '2017-12' })).toBe(false);
+    expect(covers(pull({ partners: ['TR'] }), { ...query, to: '2017-12' })).toBe(false);
   });
 
   it('are the only months that use pulls', () => {

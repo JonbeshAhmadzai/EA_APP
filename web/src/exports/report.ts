@@ -5,7 +5,14 @@ import { countryName, dateLabel, EXTRACTED, LATEST, reporterName } from '../data
 import { logExport, type Pull } from '../data/workspace';
 import type { ReportBlock } from '../report/build';
 import { nameParts, settingsText } from '../reports/blocks';
-import { countRows, loadRows, MOST_ROWS, stepsOf, type ExplorerRow } from '../reports/load';
+import {
+  countRows,
+  incomplete,
+  loadRows,
+  MOST_ROWS,
+  stepsOf,
+  type ExplorerRow,
+} from '../reports/load';
 import { describe, MEMBERS, queryOf, type Query } from '../reports/query';
 import { MIRROR, WATCH_LIST, type Choice, type ReportDefinition } from '../reports/reports';
 import { csvOf, workbookOf } from './excel';
@@ -109,6 +116,7 @@ export async function exportQuery(
   pulls: Pull[],
   kind: 'csv' | 'xlsx',
 ): Promise<string> {
+  const warning = incomplete(query, pulls);
   const name = fileName(
     [
       'Data',
@@ -119,7 +127,7 @@ export async function exportQuery(
       query.flow === 'import' ? 'Imports' : 'Exports',
     ],
     kind,
-    query.to,
+    warning ? `${query.to}-incomplete` : query.to,
   );
   const metadata = about(
     [
@@ -127,6 +135,7 @@ export async function exportQuery(
       ['Products', query.products.join(', ')],
       ['Partners', query.partners.map(countryName).join(', ') || 'All partners'],
       ['Units', 'value_eur in euros, qty_tonnes in tonnes'],
+      ...(warning ? [['Incomplete months', warning] as [string, string]] : []),
     ],
     pulls,
   );

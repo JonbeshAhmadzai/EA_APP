@@ -1,6 +1,15 @@
 /** Runs the queries behind a report. */
 import type { Row, Value, ViewName } from '../analysis/queries';
-import { detailedCodes, FIRST, LATEST, manifest, prefixesOf } from '../data/codes';
+import { monthLabel } from '../analysis/labels';
+import {
+  areaOf,
+  dateLabel,
+  detailedCodes,
+  FIRST,
+  LATEST,
+  manifest,
+  prefixesOf,
+} from '../data/codes';
 import { answer, type Need } from '../data/engine';
 import type { Pull } from '../data/workspace';
 import type { Query } from './query';
@@ -160,44 +169,98 @@ export function monthsOf(first: string, last: string): string[] {
   return months;
 }
 
-/**
- * The months of a query that neither the shared base nor a pull has completely. Without this check, a total
- * over such months would look right but be too low.
- */
-export function missingMonths(
-  query: Pick<Query, 'products' | 'partners' | 'reporter' | 'flow' | 'from' | 'to'>,
+type Asked = Pick<Query, 'products' | 'partners' | 'reporter' | 'flow'>;
+
+const sameSide = (pull: Pull, { reporter, flow }: Asked) =>
+  pull.reporter === reporter && pull.flow === FLOWS[flow];
+/** No partners means all of them. A trade area needs all of them too. */
+const hasPartner = (pull: Pull, partner: string) =>
+  !pull.partners.length || pull.partners.includes(partner);
+/** Eurostat may not have published the newest months yet. Without any figures, a pull doesn't have them. */
+const hasMonth = (pull: Pull, month: string) =>
+  pull.first <= month && month <= pull.last && (month <= LATEST || month <= pull.newest);
+const outsideOf = ({ from, to }: Query) =>
+  monthsOf(from, to).filter((month) => month < FIRST || month > LATEST);
+
+function lacking(
+  query: Asked,
+  months: string[],
   pulls: Pull[],
+  has: (pull: Pull, month: string) => boolean,
 ): string[] {
-  const outside = monthsOf(query.from, query.to).filter((month) => month < FIRST || month > LATEST);
-  if (!outside.length) return [];
+  if (!months.length) return [];
   const codes = detailedCodes(query.products);
-  const useful = pulls.filter(
-    ({ reporter, flow }) => reporter === query.reporter && flow === FLOWS[query.flow],
-  );
-  // No partners means all of them. A trade area needs all of them too.
+  const useful = pulls.filter((pull) => sameSide(pull, query));
   const partners = query.partners.length ? query.partners : [''];
-  return outside.filter((month) => {
-    const now = useful.filter(({ first, last }) => first <= month && month <= last);
+  return months.filter((month) => {
+    const now = useful.filter((pull) => has(pull, month));
     return !codes.every((code) =>
       partners.every((partner) =>
-        now.some(
-          (pull) =>
-            pull.products.includes(code) &&
-            (!pull.partners.length || pull.partners.includes(partner)),
-        ),
+        now.some((pull) => pull.products.includes(code) && hasPartner(pull, partner)),
       ),
     );
   });
 }
 
-/** The pulls that a query with months outside the shared base uses. */
-export const pullsFor = (query: Query, pulls: Pull[]) =>
-  pulls.filter(
-    ({ id, reporter, flow, first, last }) =>
-      id === query.pull ||
-      (query.pull === undefined &&
-        reporter === query.reporter &&
-        flow === FLOWS[query.flow] &&
-        ((query.from < FIRST && first < FIRST && first <= query.to && last >= query.from) ||
-          (query.to > LATEST && last > LATEST && first <= query.to && last >= query.from))),
+/**
+ * The months of a query that neither the shared base nor a pull has completely. Without this check, a total
+ * over such months would look right but be too low.
+ */
+export const missingMonths = (query: Query, pulls: Pull[]) =>
+  lacking(query, outsideOf(query), pulls, hasMonth);
+
+/** Whether a pull was extracted for all of a query. */
+export const covers = (pull: Pull, query: Query) =>
+  !lacking(
+    query,
+    monthsOf(query.from, query.to),
+    [pull],
+    ({ first, last }, month) => first <= month && month <= last,
+  ).length;
+
+/** The pulls that give figures to a query. For each month, code and partner, that is the newest that has it. */
+export function pullsFor(query: Query, pulls: Pull[]): Pull[] {
+  if (query.pull !== undefined) return pulls.filter(({ id }) => id === query.pull);
+  const codes = detailedCodes(query.products);
+  const { partners } = query;
+  const asked = (partner: string) =>
+    !partners.length || partners.includes(partner) || partners.includes(areaOf(partner));
+  const useful = pulls
+    .filter((pull) => sameSide(pull, query) && (!pull.partners.length || pull.partners.some(asked)))
+    .toSorted((a, b) => (a.id < b.id ? 1 : -1));
+  const used = new Set<Pull>();
+  for (const month of outsideOf(query)) {
+    const now = useful.filter((pull) => hasMonth(pull, month));
+    for (const code of codes)
+      for (const pull of now) {
+        if (!pull.products.includes(code)) continue;
+        used.add(pull);
+        // Older ones have nothing to add.
+        if (
+          !pull.partners.length ||
+          (partners.length && partners.every((one) => hasPartner(pull, one)))
+        )
+          break;
+      }
+  }
+  return pulls.filter((pull) => used.has(pull));
+}
+
+/** What to know about months that are newer than the shared base. */
+export function incomplete({ to }: Query, used: Pull[]): string | undefined {
+  if (to <= LATEST) return undefined;
+  const newest =
+    used
+      .map((pull) => pull.newest)
+      .toSorted()
+      .at(-1) ?? '';
+  const from = newest > LATEST ? newest : LATEST;
+  return (
+    `Months after ${monthLabel(LATEST)} are not complete. EU countries report their trade with each other later, so totals are too low.` +
+    (from < to ? ` Eurostat had no figures yet after ${monthLabel(from)}.` : '')
   );
+}
+
+/** The dates of pulls, for a badge or a sentence. */
+export const extractedText = (pulls: Pull[]) =>
+  [...new Set(pulls.map(({ extracted }) => dateLabel(extracted)))].join(', ');
