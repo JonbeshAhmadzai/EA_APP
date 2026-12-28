@@ -39,7 +39,8 @@ The YTD label is `Jan` when the latest month is January, `H1` when it is June, a
 | `share_ytd` | `ytd_current` / the block's total `ytd_current` | `Share Jan–Sep 2026 %` |
 | `eur_per_tonne` | value in EUR / tonnes | `€/t` |
 
-- Percentages use the unrounded figures.
+- Sums are rounded to 3 decimals, as precise as Eurostat's own figures. Percentages use these, not the displayed
+  figures.
 - A change is blank when either figure is missing, or when the earlier one is displayed as 0. Otherwise 0.001 t
   growing to 24 t would show as +2,429,200%.
 - €/t is blank when the tonnes are missing or displayed as 0.
@@ -114,6 +115,7 @@ they apply, it also shows notes on:
 - **Number format:** as above.
 - **Chart:** columns per month for the chosen measure, and a line with the 12-month average: the month and the 11
   before it, in the same unit and on the same axis. Months without trade count as 0 in the average.
+  The average for early 2022 also uses months of 2021, which are not shown.
 - **SQL:** `partner_product_detail.sql` (Phase 8).
 
 ### D. CN8 breakdown with market share
@@ -128,8 +130,9 @@ they apply, it also shows notes on:
 - **Watch list:** Switzerland, Norway, United Kingdom, Bahrain, Oman. Marked with ★ everywhere in this report, and
   shown even without trade. Those outside the chosen partners, for example with Intra-EU, are left out.
 - **Number format:** as above.
-- **Chart:** per block, two 100% bars, for `share_y` and `share_ytd`. It names the first seven partners that reach
-  1% in either period. The others share one grey part.
+- **Chart:** per block, two 100% bars, for `share_y` and `share_ytd`. It names the seven partners with the
+  largest share in either period, if that is at least 1%, in the order of the table. This includes watch-list
+  partners outside the top 10. The others share one grey part.
 - **SQL:** `cn8_breakdown.sql`.
 
 ### E. Top EU destinations for a supplier

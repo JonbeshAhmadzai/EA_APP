@@ -204,6 +204,9 @@ def test_golden_values_are_checked_before_the_switch(site: Site) -> None:
     site.golden = [right.model_copy(update={"period": "2020-01"})]
     with pytest.raises(PublishError, match="has no 2020-01"):
         site.publish("b1")
+    site.golden = [right.model_copy(update={"product": "87"})]
+    with pytest.raises(PublishError, match="87 is not fully in scope"):
+        site.publish("b1")
     site.golden = [right]
     assert site.publish("b1").golden_check == "pass"
 
@@ -421,6 +424,8 @@ def test_the_size_includes_files_that_stay_online(site: Site) -> None:
 
 
 def test_the_real_limits(settings: Settings) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "deploy_pages.sh"
+    assert "${PAGES_LIMIT_MB:-900}" in script.read_text()
     assert {prefix[:2] for prefix in settings.scope.product_prefixes} == module.HS2
     storage = settings.storage
     assert (storage.limit_mb, storage.max_file_mb) == (1000, 100)
@@ -571,7 +576,16 @@ def test_deploy_repairs_a_damaged_live_base(site: Site, remote: Remote, damage: 
     manifest = site.publish("b1")
     broken = remote.site.store.root / "first" / BASE
     broken.mkdir(parents=True)
-    listing = "{" if damage == "manifest" else manifest.model_dump_json()
+    listing = "{"
+    if damage == "file":
+        # One of the listed files is there, the others are missing.
+        geo = manifest.dimensions["geo"].model_copy(update={"path": "dims/geo-old.parquet"})
+        dimensions = {"geo": geo, **{k: v for k, v in manifest.dimensions.items() if k != "geo"}}
+        listing = manifest.model_copy(
+            update={"dimensions": dimensions, "facts": manifest.facts[::-1]}
+        ).model_dump_json()
+        (broken / "dims").mkdir()
+        (broken / "dims/geo-old.parquet").write_text("old")
     (broken / "manifest.json").write_text(listing)
     work = str(broken.parents[1])
     remote.git("-C", work, "add", "-A")

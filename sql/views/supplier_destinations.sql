@@ -1,5 +1,6 @@
 -- Report E: the member states that trade most with one partner, the rest of the EU, and the EU27.
 -- $codes is a comma-separated list of code beginnings, such as '7604,7608'.
+-- Sums are rounded to Eurostat's 3 decimals, so that equal amounts are exactly equal.
 WITH params AS (
     SELECT $latest::DATE AS latest, year($latest::DATE) - 1 AS y,
         CASE $measure WHEN 'value_eur' THEN 1000 ELSE 1 END AS unit -- shown in € thousand, or tonnes
@@ -11,7 +12,8 @@ codes AS (
 ),
 rows_in_scope AS (
     -- Without Eurostat's notes on history, such as "(incl. Liechtenstein 'LI' -> 1994)".
-    SELECT facts.reporter, regexp_replace(geo.name, ' \(.*', '') AS name, facts.year, month(facts.period) AS month,
+    SELECT facts.reporter, regexp_replace(geo.name, '\s*\(.*', '') AS name,
+        facts.year, month(facts.period) AS month,
         CASE $measure WHEN 'qty_tonnes' THEN facts.qty_tonnes WHEN 'value_eur' THEN facts.value_eur
         END AS amount
     FROM facts
@@ -23,11 +25,11 @@ rows_in_scope AS (
 ),
 reporters AS (
     SELECT reporter, name,
-        sum(amount) FILTER (year = y - 2) AS y2,
-        sum(amount) FILTER (year = y - 1) AS y1,
-        sum(amount) FILTER (year = y) AS y,
-        sum(amount) FILTER (year = y AND month <= month(latest)) AS ytd_prior,
-        sum(amount) FILTER (year = y + 1) AS ytd_current
+        round(sum(amount) FILTER (year = y - 2), 3) AS y2,
+        round(sum(amount) FILTER (year = y - 1), 3) AS y1,
+        round(sum(amount) FILTER (year = y), 3) AS y,
+        round(sum(amount) FILTER (year = y AND month <= month(latest)), 3) AS ytd_prior,
+        round(sum(amount) FILTER (year = y + 1), 3) AS ytd_current
     FROM rows_in_scope, params
     WHERE year BETWEEN y - 2 AND y + 1
     GROUP BY reporter, name
@@ -45,12 +47,14 @@ lines AS (
     WHERE place <= $top_n
     UNION ALL
     SELECT 2, 0, 'rest', NULL, 'Rest of EU',
-        sum(y2), sum(y1), sum(y), sum(ytd_prior), sum(ytd_current)
+        round(sum(y2), 3), round(sum(y1), 3), round(sum(y), 3), round(sum(ytd_prior), 3),
+        round(sum(ytd_current), 3)
     FROM ranked
     WHERE place > $top_n
     UNION ALL
     SELECT 3, 0, 'total', NULL, 'EU27 total',
-        sum(y2), sum(y1), sum(y), sum(ytd_prior), sum(ytd_current)
+        round(sum(y2), 3), round(sum(y1), 3), round(sum(y), 3), round(sum(ytd_prior), 3),
+        round(sum(ytd_current), 3)
     FROM ranked
 )
 -- A change is left out when the earlier figure is shown as 0.

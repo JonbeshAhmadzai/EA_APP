@@ -115,7 +115,12 @@ def draw_chart(axes: Axes, pack: Pack, block: Block, headers: dict[str, str]) ->
     axes.set_axisbelow(True)
     if kind == "stacked_shares":
         # More colours can't be told apart, and slivers can't be seen, so the others share one.
-        named = [row for row in top if max(row[c] or 0 for c in series) >= 0.01][: len(COLORS)]
+        def largest(row: Row) -> float:
+            return max(row[column] or 0 for column in series)
+
+        partners = [row for row in block.rows if row["kind"] in ("partner", "watch")]
+        chosen = sorted(partners, key=largest, reverse=True)[: len(COLORS)]
+        named = [row for row in partners if row in chosen and largest(row) >= 0.01]
         for position, column in enumerate(reversed(series)):
             left = 0.0
             for row, color in zip(named, COLORS, strict=False):
@@ -281,7 +286,18 @@ def main() -> None:
         "Rest of world includes high seas, stores and provisions, and partners that Eurostat "
         "doesn't name. They are never ranked."
     )
-    signs = "–: no trade recorded. A change is blank when the earlier figure is missing or 0."
+    signs = (
+        "– (in Excel an empty cell): no trade recorded. A change is blank when a figure is missing "
+        "or the earlier one is 0."
+    )
+    mirror = (
+        "The United Kingdom, Switzerland, Norway, Iceland, Liechtenstein and Türkiye don't report "
+        "to Comext. Their figures are what EU countries declare."
+    )
+    hidden = (
+        "Confidential trade: products that countries don't disclose are in codes ending in XX, "
+        "undisclosed partners in the rest."
+    )
     subtitle = f"EU27 imports from outside the EU, tonnes, data to {period}"
 
     reports = views.reports
@@ -290,7 +306,7 @@ def main() -> None:
         report=reports["A"],
         subtitle=subtitle,
         parameters={**of_eu, "codes": extrusions},
-        notes=[source, rest, signs],
+        notes=[source, rest, hidden, mirror, signs],
         first_column="Partner",
         blocks=[],
     )
@@ -307,7 +323,14 @@ def main() -> None:
         report=reports["D"],
         subtitle=subtitle,
         parameters={**of_eu, "hs4": "7606", "watch": ",".join(views.watch_list)},
-        notes=[source, f"{STAR} Watch list: always shown, also outside the top 10.", rest, signs],
+        notes=[
+            source,
+            f"{STAR} Watch list: always shown, also outside the top 10.",
+            rest,
+            hidden,
+            mirror,
+            signs,
+        ],
         first_column="Partner",
         blocks=[],
     )

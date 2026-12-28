@@ -230,7 +230,10 @@ def _require_golden(
         if path is None:
             raise PublishError(f"The base has no {value.period}, needed for a golden value")
         facts = pl.read_parquet(path, hive_partitioning=False)
-        result = check_golden_facts(facts, geo, scope, value)
+        try:
+            result = check_golden_facts(facts, geo, scope, value)
+        except ValueError as error:
+            raise PublishError(f"A golden value can't be checked: {error}") from error
         if not result.matches:
             wrong.append(
                 f"  {value.product} {value.reporter} {value.partner} {value.flow} {value.period} "

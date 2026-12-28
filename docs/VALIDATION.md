@@ -512,6 +512,7 @@ deliberate breaks from the review's list each fail a test.
 **Specification.** `test_every_report_is_fully_specified` checks for each report that all nine parts are there:
 question, inputs, filters, rows, columns, sort and top N, number format, chart, SQL. It also checks that
 `config/views.yaml`, the specification and the columns named in section 6.3 of the brief are the same.
+`test_settings_are_those_of_the_specification` does this for the defaults, units, watch list and charts.
 
 **Sample pack,** built from the live base:
 ```
@@ -536,8 +537,11 @@ $ uv run pytest -m live pipeline/tests/test_golden.py
 1 passed, 8 deselected
 ```
 
-**Do the tests notice broken SQL?** 16 deliberate breaks in the three queries, such as a reversed sort or a wrong
-period, each fail a test.
+**Do the tests notice broken SQL?** 35 deliberate breaks, such as a reversed sort, a wrong period or another
+default, each fail a test. They include the ones that the review found to pass.
+
+**After the review,** all seven findings are fixed. The pack was built again: two charts of report D now name
+Bahrain and Oman, and the footers are complete. The displayed numbers are the same.
 
 **From the Phase 6 re-check:** findings 8 to 11 are fixed and tested.
 
