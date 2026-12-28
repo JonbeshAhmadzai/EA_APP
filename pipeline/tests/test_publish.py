@@ -616,6 +616,16 @@ def test_deploy_never_replaces_newer_figures(
     assert "newer figures for 2 months, such as 2024-12" in result.stderr
     shown = remote.git("-C", str(remote.folder), "show", f"gh-pages:{BASE}/manifest.json")
     assert Manifest.model_validate_json(shown) == live
+    # Also when a file of the live base is damaged, and only with exactly this option.
+    work = remote.site.store.root / "first"
+    remote.git(
+        "-C", str(work), "pull", "-q", "--rebase", "-X", "theirs", str(remote.folder), "gh-pages"
+    )
+    (work / BASE / live.facts[0].path).unlink()
+    remote.git("-C", str(work), "commit", "-qam", "damaged")
+    remote.git("-C", str(work), "push", "-qf", str(remote.folder), "gh-pages")
+    monkeypatch.setenv("ALLOW_OLDER", "0")
+    assert "newer figures for 2 months" in remote.deploy().stderr
     monkeypatch.setenv("ALLOW_OLDER", "1")
     assert remote.deploy().returncode == 0
 

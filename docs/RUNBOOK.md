@@ -45,7 +45,9 @@ shows the old figures until then.
 GitHub Pages allows 1 GB for a site. The base has 95 MB and grows by about 11 MB a year. While a new version is published, the changed files of the
 version before stay too. A publish warns at 700 MB and stops at 900 MB. One file may have 100 MB; the largest has less than 8 MB.
 If it ever gets full, raise `scope.start` in `config/settings.yaml`, then follow "Publish everything from a computer" below, with
-`ALLOW_OLDER=1` before the last command, because months are missing on purpose.
+`ALLOW_OLDER=1` before the last command, because months are missing on purpose. Start
+the downloads at the new first month. `ALLOW_OLDER=1` also hides a refresh that ran in the meantime, so look at Actions again just before. Merge
+the changed settings before the next refresh.
 
 **Traffic on Render:** the free plan has 5 GB and 500 build minutes a month. A first visit takes roughly 10 MB, so that is enough for about 500 new visitors.
 Above it, Render stops the site until the next month. **Don't add a payment method:** with one, Render charges for more traffic instead. The figures
@@ -110,7 +112,8 @@ What needs protection are the two accounts, GitHub and Render: use two-factor au
    ```bash
    cd web && APP_URL=https://ADDRESS pnpm exec playwright test
    ```
-   A computer with 8 GB may run out of memory. Then run it in parts: add `--project=chromium` and one of `site`, `analysis`, `flows`, `workspace` or `screens`.
+   A computer with 8 GB may run out of memory. Then run it in parts: add `--project=chromium` and one of `site`, `analysis`, `flows`, `workspace`, `screens` or `real`. `real` is the only one with
+   real figures. The last part is `--project=performance --no-deps`.
 4. People get the new version at their next visit with a connection. Open tabs keep the old one until they are reloaded.
 
 **Go back:** in Render, open the site, "Deploys", and "Rollback" next to the last good one. **This switches automatic publishing off.** When

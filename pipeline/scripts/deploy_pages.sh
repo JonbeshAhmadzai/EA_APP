@@ -41,18 +41,16 @@ git -C "$work" checkout -q "$old" -- .
 live="$work/.git/live"
 mkdir "$live"
 if [[ -e "$work/base" ]]; then mv "$work/base" "$live/base"; fi
-mkdir -p "$work/base/v1"
-if [[ -e "$live/base/v1/manifest.json" ]] && ! copy_base "$live/base/v1" "$work/base/v1"; then
-  echo "Warning: the live base is damaged. Replacing it without keeping its files" >&2
-  rm -rf "$work/base/v1"
-  mkdir "$work/base/v1"
-fi
-# At this point, $work has the live base, unless that is damaged.
-if [[ -e "$work/base/v1/manifest.json" && -z "${ALLOW_OLDER:-}" ]]; then
+if [[ -e "$live/base/v1/manifest.json" && "${ALLOW_OLDER:-}" != 1 ]]; then
   uv run --project "$root" --no-sync python -c '
 import json, sys
 from datetime import datetime
-new, live = (json.load(open(path))["months_extracted_at"] for path in sys.argv[1:])
+new, live = sys.argv[1:]
+try:
+    live = json.load(open(live))["months_extracted_at"]
+except (ValueError, KeyError):
+    sys.exit()  # Damaged: there is nothing to compare with.
+new = json.load(open(new))["months_extracted_at"]
 older = [
     month
     for month, at in live.items()
@@ -60,7 +58,13 @@ older = [
 ]
 if older:
     sys.exit(f"The live base has newer figures for {len(older)} months, such as {older[0]}")' \
-    "$site/base/v1/manifest.json" "$work/base/v1/manifest.json"
+    "$site/base/v1/manifest.json" "$live/base/v1/manifest.json"
+fi
+mkdir -p "$work/base/v1"
+if [[ -e "$live/base/v1/manifest.json" ]] && ! copy_base "$live/base/v1" "$work/base/v1"; then
+  echo "Warning: the live base is damaged. Replacing it without keeping its files" >&2
+  rm -rf "$work/base/v1"
+  mkdir "$work/base/v1"
 fi
 copy_base "$site/base/v1" "$work/base/v1"
 

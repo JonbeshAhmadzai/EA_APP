@@ -29,4 +29,13 @@ Not checked: Render itself, the performance tests, GitHub's statements in the ru
 
 ## After the review, by the builder
 1: a build filter. 2, 4, 8: the runbook. 3: `deploy_pages.sh` refuses older figures, with a test, and the runbook downloads everything again. 5: the sentence is corrected,
-and both tests check it. 6 and 7: `web/e2e/real.spec.ts`, only for the real site.
+and both tests check it. 6: `web/e2e/real.spec.ts`, only for the real site. **7 is still open:** that
+test will probably fail until we see what Render does.
+
+# Re-check
+
+Commit: `a5e5d40`. Date: 2026-12-28. Findings 1 to 5 and 8 are fixed, 6 mostly, 7 is open on purpose. Seven of nine attempts to publish an older base behaved as
+they should. `ALLOW_OLDER=0` and a damaged live base got past the protection; both are fixed in the next commit, with a test. Three more small
+points in the documents are corrected.
+
+**Verdict on merging: APPROVED.** Whether Render follows the build filter must be tried once, with a change in `config/` only.

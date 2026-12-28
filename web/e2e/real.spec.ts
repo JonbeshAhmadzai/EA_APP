@@ -36,7 +36,7 @@ test('files are small, kept for long, and never the start page', async ({ page, 
   const file = await request.get(APP + script);
   expect(file.headers()['cache-control']).toContain('immutable');
   const missing = await request.get(`${APP}/assets/none.js`);
-  expect(missing.headers()['cache-control'] ?? '').not.toContain('immutable');
+  expect.soft(missing.headers()['cache-control'] ?? '').not.toContain('immutable');
 
   // The database is 34 MB, and must arrive compressed.
   const database = page.waitForResponse((response) => /duckdb-eh.*\.wasm$/.test(response.url()));
