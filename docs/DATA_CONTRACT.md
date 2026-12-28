@@ -232,7 +232,7 @@ Summed by reporter, partner, flow and heading, they match the API.
 - **`EU27_2020` and the member states are both in `reporter`.** Always pick one or the other.
 
 ### Reconciliation
-Facts are written only if nothing is missing and they match the totals Eurostat publishes, for each month, partner and measure:
+Facts are written only if they are complete, as described below, and match the totals Eurostat publishes, for each month, partner and measure:
 
 1. **Products:** 8-character codes add up to every HS2, HS4 and HS6 total. This leaves out 26, 28, 2818
    and 87, which are only partly in scope.
@@ -240,11 +240,33 @@ Facts are written only if nothing is missing and they match the totals Eurostat 
 3. **Members:** the 27 member states add up to `EU27_2020`.
 
 **Completeness:** the EU27 must have every month of the batch, with both flows, both trade areas, and EUR and
-tonnes for each of 76, 8708, 281820 and 2606. A slice missing everywhere, totals included, would otherwise
-leave nothing to compare. The partial latest month (section 7) therefore fails: end the batch at the
+tonnes for each of 76, 8708, 281820 and 2606. 76 and 8708 also need a supplementary quantity. A slice missing
+everywhere, totals included, would otherwise leave nothing to compare. One limit remains: a
+supplementary quantity missing for a single code, everywhere, can't be noticed, because Eurostat
+publishes no HS totals for it. The partial latest month (section 7) therefore fails: end the batch at the
 latest complete month.
 
 **Tolerance: none in practice.** Eurostat's own figures match to the last unit, so the limits only absorb
 floating-point noise: 0.5 EUR, 0.001 tonnes, 0.5 supplementary units. A total missing on either side
 is a failure, even if the other side is 0. Residual codes must be included for the products to match.
 Supplementary quantity has no HS totals, so only checks 2 and 3 cover it.
+
+## 11. Shared base
+
+`publish BATCH_ID...` adds checked facts to `data/site/base/v1/`, and `pipeline/scripts/deploy_pages.sh` puts that
+folder on GitHub Pages at `https://jonbeshahmadzai.github.io/EA_APP/base/v1/`.
+
+```
+manifest.json
+fact_trade/hs2=76/year=2025/part-{hash}.parquet     also hs2=87 (8708), 28 (281820) and 26 (2606)
+dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
+```
+
+- **Always start from `manifest.json`.** It lists every file with its rows, bytes and SHA-256, and the first
+  and last month (`data_from`, `data_as_of`). File names change with their content, so never guess them.
+- **A publish replaces whole months.** A month missing between the first and the last is refused.
+- **The manifest is replaced last.** Files of the previous version are kept for one more publish, for
+  pages that are still open.
+- `golden_check` is `not run` until Phase 7 connects the golden values.
+- Files are sorted by reporter, code, partner, month and flow.
+- `verify [FOLDER or URL]` compares every file with the manifest.

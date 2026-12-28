@@ -405,3 +405,19 @@ missing total of 0.
 ### Date / commit SHA
 2026-12-28 / approved at `0045dee`. The completeness check and more tests were added after the approval,
 for the review's findings.
+
+---
+
+## Phase 6 — Publish the shared base   Status: IN PROGRESS
+
+**Goal:** put the checked data online, so that a failed or interrupted update can never break the app.
+
+### Size projection, made before the full download
+
+| Month | Rows | Published size | 105 months (2018-01 to 2026-09) |
+|---|---|---|---|
+| 2019-06 | 112,335 | 0.90 MB | 95 MB |
+| 2025-03 | 127,008 | 1.01 MB | 106 MB |
+
+About 100 MB, or 10% of the 1 GB limit. Approved on 2026-12-28 by the builder, to whom Jonbesh had delegated
+this decision.
