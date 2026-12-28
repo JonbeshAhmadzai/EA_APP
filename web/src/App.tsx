@@ -1,11 +1,6 @@
-import { FeasibilityPage } from './feasibility/FeasibilityPage';
+import { RouterProvider } from '@tanstack/react-router';
+import { router } from './router';
 
 export function App() {
-  return (
-    <main>
-      <h1>Comext Aluminium Trade</h1>
-      <FeasibilityPage />
-      <footer>Version {__APP_VERSION__}</footer>
-    </main>
-  );
+  return <RouterProvider router={router} />;
 }

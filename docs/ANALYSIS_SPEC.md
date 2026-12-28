@@ -119,7 +119,7 @@ they apply, it also shows notes on:
 - **SQL:** `partner_product_detail.sql`.
 
 ### D. CN8 breakdown with market share
-- **Question:** who supplies each detailed product, and with what share?
+- **Question:** who are the main partners for each detailed product, and what is their share?
 - **Inputs:** one heading (HS4), such as 7606 or 7607.
 - **Filters:** reporter, flow, partners, heading, `y` to `ytd_current`.
 - **Rows:** one block per CN8 code with trade in these periods, in the order of the codes. All `XX` codes of the
@@ -173,10 +173,11 @@ they apply, it also shows notes on:
 
 ## Findings
 
-A report can show up to 5 sentences made from templates, such as "Türkiye was the largest supplier outside the EU in
-2025 with 222,655 t".
+A report can show up to 5 sentences made from templates, such as "Türkiye was the largest named supplier outside
+the EU in 2025 with 222,655 t".
 - **Every number in a sentence is a cell of the report, as displayed.** A test compares each sentence with its
   own cells, and with their periods and names. Clicking a sentence shows the cell.
+- "Named", because a partner that Eurostat doesn't name can be larger. It counts in the rest row.
 - A sentence says which trade it is about: "total imports from countries outside the EU", not "total imports".
 - No sentence is made about an amount displayed as 0, or about the largest or highest when two look the same.
 - Report G says "of the percentage changes shown". Trade that stopped has no percentage, so it gets its own

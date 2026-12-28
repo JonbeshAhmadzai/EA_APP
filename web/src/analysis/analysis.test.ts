@@ -88,7 +88,7 @@ describe('findings', () => {
   test('of a block of partners', () => {
     const findings = blockFindings(block, context);
     expect(texts(findings)).toEqual([
-      'Türkiye was the largest supplier outside the EU in 2025 with 222,655 t.',
+      'Türkiye was the largest named supplier outside the EU in 2025 with 222,655 t.',
       'Imports from Türkiye in Jan–Sep 2026 changed by -5.4% compared with Jan–Sep 2025.',
       'Total imports from countries outside the EU in 2025 were 1,122,655 t, a change of -0.7% compared with 2024.',
       'Total imports from countries outside the EU in Jan–Sep 2026 were 162,135 t.',
@@ -119,12 +119,12 @@ describe('findings', () => {
     ];
     const say = (more: Partial<Context>) => texts(blockFindings(rows, { ...context, ...more }));
     expect(say({ trade: { partners: 'intra_eu' }, flow: 'export' })).toEqual([
-      'France was the largest destination in the EU in 2025 with 5 t.',
+      'France was the largest named destination in the EU in 2025 with 5 t.',
       'Exports to France in Jan–Sep 2026 changed by 10.0% compared with Jan–Sep 2025.',
       'Total exports to EU countries in 2025 were 8 t.',
     ]);
     expect(say({ trade: { partners: 'all' } })).toEqual([
-      'France was the largest supplier in 2025 with 5 t.',
+      'France was the largest named supplier in 2025 with 5 t.',
       'Imports from France in Jan–Sep 2026 changed by 10.0% compared with Jan–Sep 2025.',
       'Total imports in 2025 were 8 t.',
     ]);
@@ -158,7 +158,7 @@ describe('findings', () => {
     expect(
       texts(blockFindings(rows, { ...context, measure: 'value_eur', flow: 'export' })),
     ).toEqual([
-      'China was the largest destination outside the EU in 2025 with €5,000 thousand.',
+      'China was the largest named destination outside the EU in 2025 with €5,000 thousand.',
       'The share of China was 97.1% in 2025 and 50.0% in Jan–Sep 2026.',
       'Exports to China in Jan–Sep 2026 changed by 100.0% compared with Jan–Sep 2025.',
       'Total exports to countries outside the EU in 2025 were €14,000 thousand.',
@@ -176,8 +176,13 @@ describe('findings', () => {
     // Two equal amounts further down don't matter.
     const rows = [partner('A', { y: 1 }), partner('B', { y: 1 }), partner('C', { y: 9 })];
     expect(texts(blockFindings(rows, context))).toEqual([
-      'C was the largest supplier outside the EU in 2025 with 9 t.',
+      'C was the largest named supplier outside the EU in 2025 with 9 t.',
     ]);
+  });
+
+  test('of shares need both shares', () => {
+    const rows = [partner('China', { y: 5, share_y: 1, share_ytd: null })];
+    expect(blockFindings(rows, context)).toHaveLength(1);
   });
 
   test('are left out without trade', () => {

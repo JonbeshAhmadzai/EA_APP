@@ -42,6 +42,13 @@ async function expectPass(page: Page, id: string, detail: string | RegExp) {
   await expect(line).toHaveAttribute('data-status', 'pass');
 }
 
+test.beforeEach(async ({ context }) => {
+  // Not a first visit: the guide would cover the page.
+  await context.addInitScript(() => {
+    localStorage.setItem('onboarded', 'yes');
+  });
+});
+
 test('every check passes, using only our own origin, the data host and Eurostat', async ({
   page,
   context,
@@ -54,7 +61,7 @@ test('every check passes, using only our own origin, the data host and Eurostat'
   });
   await mockComext(context);
 
-  await page.goto('/');
+  await page.goto('/checks');
 
   await expectPass(page, 'workspace', 'Earlier visits found: 0');
   await expectPass(page, 'parquet', 'Read 1,000 matching rows');
@@ -66,7 +73,7 @@ test('every check passes, using only our own origin, the data host and Eurostat'
 
 test('Parquet is read with range requests, not a full download', async ({ page, context }) => {
   await mockComext(context);
-  await page.goto('/');
+  await page.goto('/checks');
   await expectPass(page, 'parquet', 'Read 1,000 matching rows');
 
   const gets = rangeServer.log.filter((r) => r.method === 'GET');
@@ -86,7 +93,7 @@ test('workspace data survives a reload and a browser restart', async ({ baseURL 
     const context = await chromium.launchPersistentContext(profile, { baseURL });
     await mockComext(context);
     const page = context.pages()[0] ?? (await context.newPage());
-    await page.goto('/');
+    await page.goto('/checks');
     return { context, page };
   };
 
@@ -106,11 +113,11 @@ test('a second tab reports that the workspace is in use and leaves it intact', a
   context,
 }) => {
   await mockComext(context);
-  await page.goto('/');
+  await page.goto('/checks');
   await expectPass(page, 'workspace', 'Earlier visits found: 0');
 
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/checks');
   const line = second.getByTestId('workspace');
   await expect(line).toHaveAttribute('data-status', 'fail', { timeout: 30_000 });
   console.log(await line.innerText());
@@ -125,7 +132,7 @@ test('the exported workbook opens in openpyxl with styles, formats and image', a
   context,
 }, testInfo) => {
   await mockComext(context);
-  await page.goto('/');
+  await page.goto('/checks');
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download the sample Excel file' }).click();
   const file = testInfo.outputPath('sample.xlsx');
@@ -140,7 +147,7 @@ test('the exported workbook opens in openpyxl with styles, formats and image', a
 
 test('Eurostat accepts a direct browser request', { tag: '@live' }, async ({ page }) => {
   const response = page.waitForResponse(COMEXT);
-  await page.goto('/');
+  await page.goto('/checks');
   await expectPass(page, 'comext', 'Direct request allowed');
   const headers = await (await response).allHeaders();
   console.log(`access-control-allow-origin: ${String(headers['access-control-allow-origin'])}`);

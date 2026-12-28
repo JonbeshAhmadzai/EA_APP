@@ -332,6 +332,15 @@ def test_breakdown_ranks_new_partners_and_skips_old_blocks() -> None:
     assert {row["block"] for row in rows} == {"76061130", "7606 XX"}
 
 
+def test_breakdown_breaks_ties_by_code_and_keeps_three_decimals() -> None:
+    sheet: Any = {"product": "76061130"}
+    facts = [eu(code, year, 1.234, **sheet) for code in ("C02", "C01") for year in (2025, 2026)]
+    rows = breakdown(tables(*facts), watch="", top_n=1)
+    assert [(row["code"], row["y"], row["ytd_prior"], row["ytd_current"]) for row in rows] == [
+        ("C01", 1.234, 1.234, 1.234), (None, 1.234, 1.234, 1.234), (None, 2.468, 2.468, 2.468),
+    ]  # fmt: skip
+
+
 def test_a_total_of_zero_has_no_shares() -> None:
     zeros = [eu("C01", year, 0, product="76061130") for year in (2025, 2026)]
     rows = breakdown(tables(*zeros), watch="")

@@ -623,3 +623,73 @@ All five findings are fixed:
 
 ### Date / commit SHA
 2026-12-28 / approved at `ff0dcb5`. The re-check's findings 6 to 8 are handled in Phase 9.
+
+---
+
+## Phase 9 — Design system and clickable prototype   Status: APPROVED
+
+**Goal:** show how the whole app will look and work, before it is connected to the data.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | A gallery page for every core component, in light and dark | **PASS**, 15 pages |
+| 2 | Pictures of every screen in both themes, in `docs/handover/phase-9/` | **PASS**, 48 pictures: 15 screens and 9 states |
+| 3 | No serious or critical `axe` violations on any screen | **PASS**, also for every state and gallery page |
+
+### Evidence
+
+```
+$ pnpm test:e2e
+  ✓  every screen is accessible, light
+  ✓  every state is accessible, light
+  ✓  every screen is accessible, dark
+  ✓  every state is accessible, dark
+  ✓  the prototype can be clicked through
+  ✓  the core flow works with the keyboard alone
+  ✓  from a country to one of its products
+  ✓  extracting asks first, and says where the figures come from
+  ✓  component gallery › every component is accessible, light
+  ✓  component gallery › every component is accessible, dark
+  ✓  results always say which query they answer, and presets keep theirs
+  ✓  every report shows the figures of its flow and measure, with its notes
+  ✓  no report cuts off a column on a computer screen
+  ✓  the keyboard keeps its place after dialogs and editing
+  22 passed (at `e76fa36`; seven later tests make it 29)
+```
+The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renews the pictures.
+
+**Does the accessibility check notice problems?** With a lighter grey for secondary text, it fails with `color-contrast`.
+
+**What the tests found:** a saved preset forgot its settings. Fixed.
+
+**From the Phase 8 re-check:** findings 6 and 8 are fixed. Each of the three code changes that finding 8 describes now fails a
+test. Finding 7 is decided in `docs/DECISIONS.md`.
+
+**After the review** (`docs/reviews/phase-9.md`). The review recalculated 15,055 table values on the rendered pages: 0 different.
+All eight findings are fixed:
+- 1: Data explorer says which query its results answer, and presets keep their query.
+- 2: below 1440 px, the findings move below the table. A test checks every report at 1280 and 1440 px.
+- 3: the results grid has a gallery page.
+- 4: the focus returns to the button that opened a dialog or an edit.
+- 5: `build.test.ts` and `query.test.ts` check every report with invented rows. Nine deliberate breaks each fail a test.
+- 6: Home shows what was opened recently, report B can show 3 to 10 partners, and the settings move along between Data
+  explorer and the reports.
+- 7 and 8: the wording and the colour of 2025.
+
+**After Jonbesh's first looks:** the app uses the organisation's colours, and looks like a desktop app (`docs/DESIGN.md`): sections
+on the left, a search, a status line, a dashboard as Home, and tables next to their charts. New tests compare the figures on Home
+with the stored rows for both flows and measures, and try the search and the tabs. All 29 browser tests and 41 unit tests pass,
+and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change "and then
+continue", which is taken as the approval of the design.
+
+### Known limitations
+- Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.
+- Presets, notes and edited sentences are lost when the page closes. Phase 10 saves them.
+- `axe` finds only part of all accessibility problems. Nobody has tried a screen reader.
+- Designed for computers, not phones.
+
+### Date / commit SHA
+2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
+Phase 10.
