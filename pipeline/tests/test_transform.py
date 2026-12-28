@@ -8,11 +8,11 @@ import polars as pl
 import pytest
 import yaml
 
-from comext_pipeline.__main__ import build_facts
-from comext_pipeline.eurostat import EurostatClient, Query
+from comext_pipeline.__main__ import main
+from comext_pipeline.eurostat import EurostatClient, Query, Route
 from comext_pipeline.eurostat.parse import CSV_COLUMNS, is_xml, parse_csv
 from comext_pipeline.eurostat.structure import parse_codelist, parse_constraint
-from comext_pipeline.extract import Batch, BatchStore, Status
+from comext_pipeline.extract import Batch, BatchStore, Chunk, Status
 from comext_pipeline.golden import GoldenValue, check_golden_facts
 from comext_pipeline.quality import (
     FACT_TABLE,
@@ -338,62 +338,193 @@ def test_golden_values_after_the_transform(
         check("TR", "2818", "value_eur", 1)
 
 
-@pytest.fixture
-def complete_batch(
-    tmp_path: Path, products: pl.DataFrame, geo: pl.DataFrame
-) -> Callable[[str], BatchStore]:
-    """A small batch in which every total is published. The argument is the EU27's CN8 value."""
+Change = Callable[[pl.DataFrame], pl.DataFrame]
 
-    def build(eu_value: str) -> BatchStore:
-        rows = [
-            (reporter, partner, product, VALUE, value)
-            for reporter, value in (("DE", "5"), ("EU27_2020", eu_value))
-            for partner in ("TR", "EXT_EU27_2020")
-            for product in ("76", "7604", "760421", "76042100")
-        ]
-        raw = observations(*rows)
-        store = BatchStore(tmp_path)
+
+class SmallBatch:
+    """A complete batch covering each part of the scope, with every total published."""
+
+    def __init__(self, root: Path, products: pl.DataFrame, geo: pl.DataFrame) -> None:
+        self.root = root
+        self.store = BatchStore(root)
+        self.products = products
+        lines = []
+        for reporter in ("DE", "EU27_2020"):
+            for partner in ("TR", "FR", "EXT_EU27_2020", "INT_EU27_2020"):
+                for flow in ("1", "2"):
+                    for code in (
+                        *("76", "7604", "760421", "76042100", "8708", "870810", "87081010"),
+                        *("281820", "28182000", "2606", "260600", "26060000"),
+                    ):
+                        indicators = [VALUE, QUANTITY]
+                        if code in ("76042100", "87081010"):
+                            indicators.append(SUPPLEMENTARY)
+                        lines += [
+                            f"X,16/12/26 11:00:00,M,{reporter},{partner},{code},{flow},{i},"
+                            "2025-03,5"
+                            for i in indicators
+                        ]
+        self.raw = parse_csv("\n".join([",".join(CSV_COLUMNS), *lines]).encode())
+        (root / "reference").mkdir()
+        geo.write_parquet(root / "reference/geo.parquet")
+
+    @property
+    def facts(self) -> Path:
+        return self.root / "facts/b.parquet"
+
+    def write(self, end: str = "2025-03", status: Status = Status.COMPLETE) -> None:
+        query = Query(
+            reporters=("DE",),
+            products=("76",),
+            flows=("1",),
+            indicators=(VALUE,),
+            start="2025-03",
+            end=end,
+        )
         batch = Batch(
             batch_id="b",
             dataset="DS-045409",
             created_at=datetime(2026, 12, 28, tzinfo=UTC),
-            chunks=[],
+            status=status,
+            chunks=[Chunk(query=query, route=Route.SYNC, status=status)],
         )
-        batch.status = Status.COMPLETE
-        store.save(batch)
-        store.raw_path(batch).parent.mkdir(parents=True, exist_ok=True)
-        raw.write_parquet(store.raw_path(batch))
-        (tmp_path / "reference").mkdir()
-        products.write_parquet(tmp_path / "reference/products.parquet")
-        geo.write_parquet(tmp_path / "reference/geo.parquet")
-        return store
+        self.store.save(batch)
+        path = self.store.raw_path(batch)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.raw.write_parquet(path)
+        self.products.write_parquet(self.root / "reference/products.parquet")
 
-    return build
+    def run(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Run the command as a user would."""
+        arguments = ["comext_pipeline", "--data", str(self.root), "transform", "b"]
+        monkeypatch.setattr("sys.argv", arguments)
+        main()
 
 
-def test_facts_are_written_only_when_every_check_passes(
-    complete_batch: Callable[[str], BatchStore], settings: Settings, tmp_path: Path
+@pytest.fixture
+def batch(tmp_path: Path, products: pl.DataFrame, geo: pl.DataFrame) -> SmallBatch:
+    return SmallBatch(tmp_path, products, geo)
+
+
+def test_command_writes_facts_when_every_check_passes(
+    batch: SmallBatch, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    store = complete_batch("5")
-    path = build_facts(settings, store, tmp_path / "reference", "b")
-    assert pl.read_parquet(path)["value_eur"].to_list() == [5, 5]
+    batch.write()
+    batch.run(monkeypatch)
+    facts = pl.read_parquet(batch.facts)
+    assert facts.height == 2 * 2 * 2 * 4  # reporters, partners, flows, 8-character codes
+    assert set(facts["value_eur"]) == {5}
+    assert "products: " in capsys.readouterr().out
 
 
-def test_no_facts_are_written_when_a_check_fails(
-    complete_batch: Callable[[str], BatchStore], settings: Settings, tmp_path: Path
+def where(**equal: str) -> pl.Expr:
+    return pl.all_horizontal(pl.col(name) == value for name, value in equal.items())
+
+
+def set_value(value: float, **equal: str) -> Change:
+    new = pl.when(where(**equal)).then(value).otherwise("value")
+    return lambda raw: raw.with_columns(value=new)
+
+
+def without(**equal: str) -> Change:
+    return lambda raw: raw.filter(~where(**equal))
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (set_value(-1, reporter="DE", product="76042100"), "The raw table is not valid"),
+        (set_value(float("nan"), product="76042100"), "must be a finite number"),
+        (set_value(float("inf"), product="76042100"), "must be a finite number"),
+        # Totals of each kind, with an error of the smallest size that matters.
+        (set_value(6, partner="TR", product="76", indicator=VALUE), "products totals"),
+        (set_value(6, partner="TR", product="7604", indicator=VALUE), "products totals"),
+        (set_value(6, partner="TR", product="760421", indicator=VALUE), "products totals"),
+        (set_value(5.02, partner="TR", product="7604", indicator=QUANTITY), "products totals"),
+        (set_value(6, partner="EXT_EU27_2020", product="76042100"), "partners totals"),
+        (set_value(6, partner="INT_EU27_2020", indicator=SUPPLEMENTARY), "partners totals"),
+        (set_value(6, reporter="EU27_2020"), "members totals"),
+        (without(reporter="DE"), "members totals"),
+        # Whole slices, missing from the totals too.
+        (without(indicator=VALUE), "2025-03 flow 1 extra_eu 2606 value_eur"),
+        (without(indicator=QUANTITY), "qty_tonnes"),
+        (without(indicator=SUPPLEMENTARY), "supp_qty"),
+        (without(flow="1"), "24 parts .* missing"),
+        (lambda raw: raw.filter(~pl.col("product").str.starts_with("8708")), "8708 value_eur"),
+        (
+            lambda raw: raw.filter(~pl.col("partner").is_in(["FR", "INT_EU27_2020"])),
+            "flow 1 intra_eu",
+        ),
+    ],
+)
+def test_command_refuses_bad_data(
+    batch: SmallBatch, monkeypatch: pytest.MonkeyPatch, change: Change, message: str
 ) -> None:
-    store = complete_batch("6")
-    with pytest.raises(QualityError, match="members"):
-        build_facts(settings, store, tmp_path / "reference", "b")
-    assert not (tmp_path / "facts").exists()
+    batch.raw = change(batch.raw)
+    batch.write()
+    with pytest.raises(SystemExit, match=message):  # A message means exit code 1.
+        batch.run(monkeypatch)
+    assert not batch.facts.exists()
 
 
-def test_an_unfinished_batch_is_refused(
-    complete_batch: Callable[[str], BatchStore], settings: Settings, tmp_path: Path
+def test_command_refuses_a_missing_month(
+    batch: SmallBatch, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store = complete_batch("5")
-    batch = store.load("b")
-    batch.status = Status.PARTIAL
-    store.save(batch)
-    with pytest.raises(TransformError, match="partial"):
-        build_facts(settings, store, tmp_path / "reference", "b")
+    batch.write(end="2025-04")
+    with pytest.raises(SystemExit, match="2025-04 flow 1"):
+        batch.run(monkeypatch)
+
+
+def test_command_refuses_invalid_facts(batch: SmallBatch, monkeypatch: pytest.MonkeyPatch) -> None:
+    batch.products = batch.products.with_columns(division=pl.lit(None, pl.String))
+    batch.write()
+    with pytest.raises(SystemExit, match="The fact table is not valid"):
+        batch.run(monkeypatch)
+
+
+def test_command_refuses_an_unfinished_batch(
+    batch: SmallBatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batch.write(status=Status.PARTIAL)
+    with pytest.raises(SystemExit, match="partial"):
+        batch.run(monkeypatch)
+
+
+def test_raw_table_refuses_repeated_rows_and_new_columns() -> None:
+    raw = observations(("DE", "TR", "76042100", VALUE, "1"))
+    validate(RAW_TABLE, raw, "raw")
+    with pytest.raises(QualityError, match=r"duplicate|unique"):
+        validate(RAW_TABLE, pl.concat([raw, raw]), "raw")
+    with pytest.raises(QualityError, match="extra"):
+        validate(RAW_TABLE, raw.with_columns(extra=1), "raw")
+
+
+@pytest.mark.parametrize("partner", ["QX", "QY", "QZ"])
+def test_hidden_partners_are_flagged(
+    products: pl.DataFrame, geo: pl.DataFrame, partner: str
+) -> None:
+    facts = to_facts(observations(("DE", partner, "76042100", VALUE, "1")), products, geo)
+    assert facts["flags"].to_list() == ["hidden_partner"]
+
+
+def test_golden_lookup_uses_the_exact_month_reporter_and_flow(
+    geo: pl.DataFrame, settings: Settings
+) -> None:
+    rows = [
+        FACT,
+        FACT | {"reporter": "FR", "value_eur": 100},
+        FACT | {"flow": "2", "value_eur": 1000},
+        FACT | {"period": date(2025, 4, 1), "value_eur": 10000},
+    ]
+    golden = GoldenValue(
+        product="7604",
+        reporter="DE",
+        partner="TR",
+        flow="import",
+        period="2025-03",
+        indicator="value_eur",
+        value=5,
+        source_note="invented for this test",
+    )
+    facts = pl.DataFrame(rows, schema=FACT_SCHEMA)
+    assert check_golden_facts(facts, geo, settings.scope, golden).actual == 5

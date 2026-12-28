@@ -324,7 +324,7 @@ Findings 6 and 7 of the re-review were fixed after the approval.
 
 ---
 
-## Phase 5 — Transform, quality and reconciliation   Status: criteria 1–4 met; criterion 5 postponed to Phase 7
+## Phase 5 — Transform, quality and reconciliation   Status: criteria 1–4 met (builder and reviewer); criterion 5 postponed to Phase 7
 
 **Goal:** turn raw data into the fact table, and prove that nothing was lost, doubled or invented.
 
@@ -340,7 +340,7 @@ Findings 6 and 7 of the re-review were fixed after the approval.
 
 ```
 $ uv run pytest -q
-108 passed, 3 deselected
+131 passed, 3 deselected
 ```
 All in `pipeline/tests/test_transform.py`.
 
@@ -371,6 +371,14 @@ members: 35753 totals match
 data/facts/2025-03_2025-03_20261228T020559.parquet: 127008 rows
 ```
 
+**The full scope of 2019-06,** when all hidden chapter 76 trade was under `76XXXXXX`:
+```
+products: 202188 totals match
+partners: 20501 totals match
+members: 32839 totals match
+data/facts/2019-06_2019-06_20261228T030526.parquet: 112335 rows
+```
+
 **Against Eurostat's bulk file,** a separate download channel, at CN8 x partner x reporter level:
 ```
 $ uv run python pipeline/scripts/compare_facts_with_bulk.py FACTS full_202503.dat
@@ -389,8 +397,11 @@ missing total of 0.
 
 ### Known limitations
 - Reconciliation needs the full scope. A batch without all member states fails check 3.
-- Memory use was only tried on one month. Phase 6 must process the backfill in parts.
-- The partial latest month (`docs/DATA_CONTRACT.md`, section 7) is left out in Phase 6, not here.
+- Criterion 5 won't run by itself once `golden_values.csv` is filled: Phase 7 must connect
+  `check_golden_facts` to the published data.
+- Memory use was only tried on one month at a time. Phase 6 must process the backfill in parts.
+- A batch that includes the partial latest month is refused (`docs/DATA_CONTRACT.md`, section 7).
 
 ### Date / commit SHA
-2026-12-28 / see `docs/reviews/phase-5.md`.
+2026-12-28 / approved at `0045dee`. The completeness check and more tests were added after the approval,
+for the review's findings.

@@ -232,12 +232,17 @@ Summed by reporter, partner, flow and heading, they match the API.
 - **`EU27_2020` and the member states are both in `reporter`.** Always pick one or the other.
 
 ### Reconciliation
-Facts are written only if they match the totals Eurostat publishes, for each month, partner and measure:
+Facts are written only if nothing is missing and they match the totals Eurostat publishes, for each month, partner and measure:
 
 1. **Products:** 8-character codes add up to every HS2, HS4 and HS6 total. This leaves out 26, 28, 2818
    and 87, which are only partly in scope.
 2. **Partners:** partners add up to `EXT_EU27_2020` and `INT_EU27_2020`.
 3. **Members:** the 27 member states add up to `EU27_2020`.
+
+**Completeness:** the EU27 must have every month of the batch, with both flows, both trade areas, and EUR and
+tonnes for each of 76, 8708, 281820 and 2606. A slice missing everywhere, totals included, would otherwise
+leave nothing to compare. The partial latest month (section 7) therefore fails: end the batch at the
+latest complete month.
 
 **Tolerance: none in practice.** Eurostat's own figures match to the last unit, so the limits only absorb
 floating-point noise: 0.5 EUR, 0.001 tonnes, 0.5 supplementary units. A total missing on either side

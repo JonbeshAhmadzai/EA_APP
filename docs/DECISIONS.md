@@ -114,9 +114,10 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 
 ## Phase 5
 
-1. **The fact table leaves out Eurostat's nine partner totals and the HS2 to HS6 totals.** They can be
-   added up exactly from the rows that are kept, and leaving them out makes double counting impossible.
-   They stay in the raw files. All country and 8-character codes are kept as published.
+1. **The fact table leaves out Eurostat's nine partner totals and the HS2 to HS6 totals.** Leaving
+   them out makes double counting impossible. `WORLD`, `EXT_EU27_2020`, `INT_EU27_2020` and the HS totals of
+   products fully in scope can be added up from the rows that are kept. The euro-area totals, `EXT_EU` and
+   `INT_EU` can't, because the geography table has no such groups. All of them stay in the raw files. All country and 8-character codes are kept as published.
 2. **`flags` holds our own markers,** because this dataset has no flags. They only say what the code itself
    shows: `hidden_product` and `hidden_partner`.
 3. **Reconciliation covers more than the brief asks:** all headings instead of three, plus partners and

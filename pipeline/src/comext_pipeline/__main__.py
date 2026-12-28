@@ -3,7 +3,7 @@
 import argparse
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -18,6 +18,7 @@ from comext_pipeline.quality import (
     check_members,
     check_partners,
     check_products,
+    require_complete,
     require_match,
     validate,
 )
@@ -75,6 +76,10 @@ def build_facts(settings: Settings, store: BatchStore, reference: Path, batch_id
     validate(RAW_TABLE, raw, "raw")
     facts = to_facts(raw, products, geo)
     validate(FACT_TABLE, facts, "fact")
+    first = date.fromisoformat(min(chunk.query.start for chunk in batch.chunks) + "-01")
+    last = date.fromisoformat(max(chunk.query.end for chunk in batch.chunks) + "-01")
+    months = pl.date_range(first, last, "1mo", eager=True).to_list()
+    require_complete(facts, geo, months, settings.scope.product_prefixes)
     checks = [
         check_products(raw, facts, products),
         check_partners(raw, facts, geo, settings.scope.partner_aggregates),

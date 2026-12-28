@@ -1,6 +1,7 @@
 """Checks a batch must pass before it is published: table schemas, and Eurostat's own totals."""
 
 from collections.abc import Sequence
+from datetime import date
 
 import pandera.polars as pa
 import polars as pl
@@ -27,6 +28,13 @@ def _is_month() -> pa.Check:
     return pa.Check(
         lambda data: data.lazyframe.select(pl.col(data.key).dt.day() == 1),
         error="must be the first day of a month",
+    )
+
+
+def _is_finite() -> pa.Check:
+    return pa.Check(
+        lambda data: data.lazyframe.select(pl.col(data.key).is_finite()),
+        error="must be a finite number",
     )
 
 
@@ -59,7 +67,7 @@ RAW_TABLE = pa.DataFrameSchema(
         "indicator": pa.Column(
             pl.String, pa.Check.isin([i.comext_code for i in INDICATORS.values()])
         ),
-        "value": _amount(pl.Float64),
+        "value": pa.Column(pl.Float64, [_is_finite(), pa.Check.ge(0)], nullable=True),
         "source_updated": pa.Column(pl.Datetime("us")),
     },
     unique=["period", "reporter", "partner", "product", "flow", "indicator"],
@@ -104,6 +112,50 @@ def validate(schema: pa.DataFrameSchema, table: pl.DataFrame, name: str) -> None
             examples = group["failure_case"].unique(maintain_order=True).head(EXAMPLES).to_list()
             lines.append(f"  {column or 'row'}: {check}. {group.height} found, such as {examples}")
         raise QualityError(f"The {name} table is not valid:\n" + "\n".join(lines)) from error
+
+
+def require_complete(
+    facts: pl.DataFrame, geo: pl.DataFrame, months: Sequence[date], products: Sequence[str]
+) -> None:
+    """Raise if a whole slice of the EU27's trade is missing.
+
+    The totals can't show this: when a slice is missing everywhere, there is nothing to compare.
+    Every month needs both flows and trade areas, with EUR and tonnes for each start of a product
+    code in ``products``. Supplementary quantity must appear, but not for every product.
+    """
+    areas = ["extra_eu", "intra_eu"]
+    expected = (
+        pl.DataFrame({"period": months}, schema={"period": pl.Date})
+        .join(pl.DataFrame({"flow": ["1", "2"]}), how="cross")
+        .join(pl.DataFrame({"trade_area": areas}), how="cross")
+        .join(pl.DataFrame({"product": products}), how="cross")
+    )
+    start = pl.coalesce(
+        pl.when(pl.col("product_cn8").str.starts_with(p)).then(pl.lit(p)) for p in products
+    )
+    slices = ["period", "flow", "trade_area", "product"]
+    found = (
+        facts.filter(pl.col("reporter") == "EU27_2020")
+        .join(geo.select("trade_area", partner="code"), on="partner", how="left")
+        .with_columns(product=start)
+        .group_by(slices)
+        .agg(pl.col(m).count() for m in MEASURES)
+    )
+    counts = expected.join(found, on=slices, how="left").with_columns(
+        pl.col("supp_qty").sum().over("period", "flow", "trade_area")
+    )
+    missing = counts.unpivot(MEASURES, index=slices, variable_name="measure").filter(
+        pl.col("value").fill_null(0) == 0
+    )
+    if not missing.is_empty():
+        examples = [
+            f"  {r['period']:%Y-%m} flow {r['flow']} {r['trade_area']} "
+            f"{r['product']} {r['measure']}"
+            for r in missing.sort(slices).head(EXAMPLES).iter_rows(named=True)
+        ]
+        raise QualityError(
+            f"{missing.height} parts of the EU27's trade are missing:\n" + "\n".join(examples)
+        )
 
 
 def check_products(raw: pl.DataFrame, facts: pl.DataFrame, products: pl.DataFrame) -> pl.DataFrame:
