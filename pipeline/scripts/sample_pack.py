@@ -348,6 +348,8 @@ def main() -> None:
         notes=[
             source,
             "Türkiye doesn't report to Comext. These are the imports that EU countries declare.",
+            "Confidential trade: products that countries don't disclose are in codes ending in XX, "
+            "which count here.",
             signs,
         ],
         first_column="Member state",

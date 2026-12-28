@@ -8,12 +8,14 @@ import duckdb
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from comext_pipeline.publish import BaseFile, verify
+from comext_pipeline.publish import DIMENSIONS, BaseFile, verify
 from comext_pipeline.settings import DEFAULT_PATH
 
 ROOT = DEFAULT_PATH.parents[1]
 VIEWS = ROOT / "config" / "views.yaml"
 SQL = ROOT / "sql" / "views"
+# A small part of the shared base, for tests.
+FIXTURE = ROOT / "sql" / "tests" / "fixture"
 
 Measure = Literal["qty_tonnes", "value_eur"]
 Partners = Literal["extra_eu", "intra_eu", "all"]
@@ -59,6 +61,7 @@ class Report(Model):
     id: str
     title: str
     sql: str
+    totals_sql: str | None = None
     inputs: tuple[Input, ...]
     blocks: tuple[str, ...] = ()
     columns: tuple[Column, ...] = Field(min_length=1)
@@ -82,7 +85,7 @@ def load_views(path: Path = VIEWS) -> Views:
 
 
 def connect(base: str) -> duckdb.DuckDBPyConnection:
-    """The shared base as the tables ``facts``, ``geo`` and ``products``, after checking it."""
+    """The shared base as the tables facts, geo, products and divisions, after checking it."""
     manifest = verify(base)
     connection = duckdb.connect()
 
@@ -93,9 +96,18 @@ def connect(base: str) -> duckdb.DuckDBPyConnection:
         f"CREATE VIEW facts AS FROM read_parquet([{', '.join(map(quoted, manifest.facts))}], "
         "hive_partitioning = true, hive_types = {'hs2': VARCHAR, 'year': INTEGER})"
     )
-    for name in ("geo", "products"):
+    for name in DIMENSIONS:
         file = quoted(manifest.dimensions[name])
         connection.execute(f"CREATE VIEW {name} AS FROM read_parquet({file})")
+    return connection
+
+
+def connect_files(folder: Path) -> duckdb.DuckDBPyConnection:
+    """The same tables, each from one Parquet file."""
+    connection = duckdb.connect()
+    for name in ("facts", *DIMENSIONS):
+        table = connection.read_parquet(str(folder / f"{name}.parquet"))
+        table.create_view(name)
     return connection
 
 
