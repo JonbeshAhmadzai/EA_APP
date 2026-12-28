@@ -626,7 +626,7 @@ All five findings are fixed:
 
 ---
 
-## Phase 9 — Design system and clickable prototype   Status: REVIEW APPROVED, AWAITING JONBESH'S APPROVAL OF THE DESIGN
+## Phase 9 — Design system and clickable prototype   Status: NEW LOOK IN REVIEW
 
 **Goal:** show how the whole app will look and work, before it is connected to the data.
 
@@ -635,7 +635,7 @@ All five findings are fixed:
 | # | Criterion | Result |
 |---|---|---|
 | 1 | A gallery page for every core component, in light and dark | **PASS**, 15 pages |
-| 2 | Pictures of every screen in both themes, in `docs/handover/phase-9/` | **PASS**, 46 pictures: 15 screens and 8 states |
+| 2 | Pictures of every screen in both themes, in `docs/handover/phase-9/` | **PASS**, 48 pictures: 15 screens and 9 states |
 | 3 | No serious or critical `axe` violations on any screen | **PASS**, also for every state and gallery page |
 
 ### Evidence
@@ -656,7 +656,7 @@ $ pnpm test:e2e
   ✓  every report shows the figures of its flow and measure, with its notes
   ✓  no report cuts off a column on a computer screen
   ✓  the keyboard keeps its place after dialogs and editing
-  22 passed (at `e76fa36`; the later test of Home makes it 23)
+  22 passed (at `e76fa36`; three later tests make it 25)
 ```
 The other eight are those of Phases 1 and 8. `SCREENSHOTS=1 pnpm test:e2e` renews the pictures.
 
@@ -678,9 +678,10 @@ All eight findings are fixed:
   explorer and the reports.
 - 7 and 8: the wording and the colour of 2025.
 
-**After Jonbesh's first looks:** the app uses the organisation's colours and has a new layout (`docs/DESIGN.md`): navigation at the
-top, a dashboard as Home, and tables next to their charts. A new test compares the figures on Home with the stored rows, for both
-flows and measures. All 23 browser tests and 39 unit tests pass, and the pictures are renewed. The reviewer has not seen this yet.
+**After Jonbesh's first looks:** the app uses the organisation's colours, and looks like a desktop app (`docs/DESIGN.md`): sections
+on the left, a search, a status line, a dashboard as Home, and tables next to their charts. New tests compare the figures on Home
+with the stored rows for both flows and measures, and try the search and the tabs. All 25 browser tests and 39 unit tests pass,
+and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change "and then continue".
 
 ### Known limitations
 - Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.

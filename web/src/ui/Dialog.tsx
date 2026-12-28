@@ -45,7 +45,7 @@ export function Dialog(props: Props) {
               : document.querySelector('main');
             if (to instanceof HTMLElement) to.focus();
           }}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[32rem] max-w-[94vw] -translate-1/2 overflow-y-auto rounded-md border border-line bg-surface p-5 text-ink shadow-xl"
+          className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[32rem] max-w-[94vw] -translate-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 text-ink shadow-xl"
         >
           <div className="flex items-start justify-between gap-4">
             <Base.Title className="text-lg">{title}</Base.Title>

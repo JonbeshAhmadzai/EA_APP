@@ -3,14 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
-import {
-  codesOf,
-  divisionName,
-  EXTRACTED,
-  LATEST,
-  loadReports,
-  type ReportRows,
-} from '../prototype/data';
+import { codesOf, divisionName, LATEST, loadReports, type ReportRows } from '../prototype/data';
 import { usePrototype } from '../prototype/store';
 import { summaryBlock, trendBlock } from '../report/build';
 import { Chart } from '../report/Chart';
@@ -41,7 +34,7 @@ function Panel({ title, action, children }: Record<'action' | 'children', ReactN
   return (
     <section
       aria-label={title}
-      className="flex min-w-0 flex-col rounded-md border border-line bg-surface"
+      className="flex min-w-0 flex-col rounded-lg border border-line bg-surface shadow-xs"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line px-4 py-2.5">
         <h2 className="text-lg">{title}</h2>
@@ -83,8 +76,8 @@ function Tile({ look, total, measure, chosen, onChoose }: TileProps) {
       aria-pressed={chosen}
       onClick={onChoose}
       className={cx(
-        'rounded-md border border-t-4 border-line bg-surface px-4 pt-3 pb-3.5 text-left text-ink shadow-md hover:bg-page',
-        'focus-visible:outline-brand-blue aria-pressed:ring-2 aria-pressed:ring-brand-blue',
+        'rounded-lg border border-t-4 border-line bg-surface px-4 pt-3 pb-3.5 text-left shadow-xs hover:shadow-md',
+        'aria-pressed:ring-2 aria-pressed:ring-accent',
         look.edge,
       )}
     >
@@ -212,44 +205,39 @@ export default function Home() {
   const settings = loaded && { flow: loaded.flow, measure: loaded.measure };
   return (
     <>
-      <div className="bg-nav pb-24 text-on-nav">
-        <div className={cx(WIDTH, 'flex flex-wrap items-end justify-between gap-4 pt-7')}>
-          <div>
-            <h1 className="text-2xl leading-tight">
-              EU aluminium trade, up to {monthLabel(LATEST)}
-            </h1>
-            <p className="mt-1 text-nav-muted">
-              {loaded?.flow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
-              {header.ytd_current} compared with {header.ytd_prior}. Extracted from Eurostat on{' '}
-              {EXTRACTED}.
-            </p>
-          </div>
-          <div className="flex gap-3 text-ink">
-            <Segmented
-              hideLabel
-              label="Flow"
-              value={flow}
-              options={[
-                { value: 'import', label: 'Imports' },
-                { value: 'export', label: 'Exports' },
-              ]}
-              onChange={setFlow}
-            />
-            <Segmented
-              hideLabel
-              label="Measure"
-              value={measure}
-              options={[
-                { value: 'qty_tonnes', label: 'Tonnes' },
-                { value: 'value_eur', label: '€ thousand' },
-              ]}
-              onChange={setMeasure}
-            />
-          </div>
+      <div className={cx(WIDTH, 'flex flex-wrap items-end justify-between gap-4 pt-6')}>
+        <div>
+          <h1 className="text-2xl leading-tight">EU aluminium trade, up to {monthLabel(LATEST)}</h1>
+          <p className="mt-1 text-muted">
+            {loaded?.flow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
+            {header.ytd_current} compared with {header.ytd_prior}.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Segmented
+            hideLabel
+            label="Flow"
+            value={flow}
+            options={[
+              { value: 'import', label: 'Imports' },
+              { value: 'export', label: 'Exports' },
+            ]}
+            onChange={setFlow}
+          />
+          <Segmented
+            hideLabel
+            label="Measure"
+            value={measure}
+            options={[
+              { value: 'qty_tonnes', label: 'Tonnes' },
+              { value: 'value_eur', label: '€ thousand' },
+            ]}
+            onChange={setMeasure}
+          />
         </div>
       </div>
 
-      <div className={cx(WIDTH, '-mt-18 space-y-6 pb-8')}>
+      <div className={cx(WIDTH, 'space-y-6 pt-5 pb-8')}>
         {!loaded || !group ? (
           <Loading label="Loading the latest figures…" rows={12} />
         ) : (

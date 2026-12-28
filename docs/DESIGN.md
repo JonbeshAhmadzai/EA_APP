@@ -33,15 +33,16 @@ Jonbesh gave these on 2026-12-28. They are the `brand-` tokens, exactly as given
 | Lavender | `#5c529e` | main buttons, links, the line above most pages |
 | Dark grey | `#00264c` | text, navigation. The sheet's sample circle is brownish grey, but its hex and RGB values are this navy |
 | Fuchsia | `#e5008e` | the 12-month average, the third partner in charts, reports and tiles |
-| Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | reports, tiles on Home, the current section (blue) |
+| Blue, yellow, green, purple, light grey | `#4cd6d6`, `#ffe628`, `#80d6a5`, `#b53ab2`, `#a1a8a8` | reports, tiles on Home, the logo |
 
 - Blue, yellow and green are too light for text or thin lines on white. There, charts use a deeper shade of the same colour.
-- **Every report has its own icon and colour** (`ReportIcon.tsx`): on its card, and in the line above the report. They say nothing
-  about the colours of partners in charts.
+- **Every report has its own icon and colour** (`ReportIcon.tsx`): on its card, in the search and next to its title. They say
+  nothing about the colours of partners in charts.
 - Colour always belongs to something: a report, a product group, a series, a choice. There are no decorative shapes.
 
 - **Spacing:** steps of 4 px. Table rows are 34 px high.
-- **Radius:** 5 px, and 3 px for small parts. **Shadows** only on what floats: dialogs, lists, messages.
+- **Radius:** 9 px for panels, 6 px for buttons and fields, 4 px for small parts. **Shadows:** a hint of one under panels, a real one
+  only on what floats: dialogs, lists, messages.
 
 ## Typography
 
@@ -77,11 +78,14 @@ half a unit. Figures are right-aligned.
 
 ## Layout
 
-- **Navigation** in a navy bar at the top, so tables and charts have the full width. It always shows the latest month and the
-  space used by the workspace.
+- It looks and works like a desktop app. **The sections** are in a slim navy bar on the left, with an icon and a name.
+- **The toolbar** at the top has the search. Ctrl+K opens it everywhere. It finds reports, presets and pages.
+- **The status line** at the bottom always shows the latest month, the source and the space used by the workspace.
+- The app can be installed from Chrome or Edge (`manifest.webmanifest`), and then opens in its own window.
 - **Home** is a dashboard: four product groups as tiles, all ten in a table, and the largest partners of the chosen one. Then the
   reports, a trend and your presets. Its figures are those of the reports "Division summary" and "Monthly trend".
-- **Every other page** starts with a white band: title, actions, and the settings of a report.
+- **Every other page** starts with its title and actions. The settings of a report stay in view while scrolling. Reports with
+  more than two blocks have tabs under the settings: they open a block, and mark the one in view.
 - **A report** has one panel per block. The table and its chart are side by side, with the key findings below them. On screens
   narrower than 1440 px, the chart comes last. Selecting a sentence marks it and its cells in yellow.
 - Reports by month show the chart first, with the findings next to it.

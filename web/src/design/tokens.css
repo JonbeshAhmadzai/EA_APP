@@ -139,11 +139,16 @@
   --text-lg: 1.0625rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.875rem;
-  --radius-sm: 3px;
-  --radius-md: 5px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
 }
 
 @layer base {
+  html {
+    /* The status line at the bottom. */
+    scroll-padding-bottom: 2.75rem;
+  }
   body {
     @apply bg-page font-sans text-base text-ink;
     font-variant-numeric: tabular-nums;
@@ -159,6 +164,13 @@
   select,
   summary {
     cursor: pointer;
+  }
+  a,
+  button {
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      box-shadow 120ms;
   }
   button:disabled {
     cursor: not-allowed;

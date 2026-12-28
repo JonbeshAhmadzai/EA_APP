@@ -97,7 +97,10 @@ for (const theme of THEMES) {
     await expect(page).toHaveURL(/\/analysis$/);
 
     await page.getByRole('link', { name: 'Division summary' }).click();
-    const show = page.getByLabel('Show screens as');
+    const show = async (state: string) => {
+      await page.getByRole('button', { name: 'Prototype' }).click();
+      await page.getByLabel('Show screens as').selectOption(state);
+    };
     for (const [state, text] of [
       ['loading', 'Loading Division summary'],
       ['empty', 'No trade recorded for these settings'],
@@ -105,13 +108,13 @@ for (const theme of THEMES) {
       ['offline', 'Offline: cached data'],
       ['browser', 'Use Chrome or Edge to save your workspace'],
     ] as const) {
-      await show.selectOption(state);
+      await show(state);
       await expect(page.getByText(text).first()).toBeVisible();
       await expectAccessible(page, state);
       await picture(page, `state-${state}-${theme}`);
     }
 
-    await show.selectOption('normal');
+    await show('normal');
     await page.getByRole('link', { name: 'Presets' }).click();
     await page.getByRole('button', { name: /^Delete Example: extrusions/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -125,6 +128,12 @@ for (const theme of THEMES) {
     await expect(page.getByRole('dialog').getByRole('option').first()).toHaveText(/China/);
     await expectAccessible(page, 'picker');
     await picture(page, `state-picker-${theme}`);
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Control+k');
+    await expect(page.getByPlaceholder('Search reports, presets and pages')).toBeFocused();
+    await expectAccessible(page, 'search');
+    await picture(page, `state-search-${theme}`);
   });
 }
 
@@ -225,6 +234,50 @@ test('Home shows the totals of every product group, and follows its choices', as
   await expect(page.getByRole('region', { name: 'Scrap: largest partners, tonnes' })).toBeVisible();
   await page.getByRole('link', { name: 'All figures' }).click();
   await expect(page).toHaveURL(/division_summary\?.*flow=export.*#scrap$/);
+});
+
+test('the search opens reports, presets and pages', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/');
+  await ready(page);
+  const search = page.getByPlaceholder('Search reports, presets and pages');
+  const open = async (words: string) => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await page.keyboard.type(words);
+  };
+  await open('market share');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/cn8_breakdown/);
+  await open('two sheet');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/explorer/);
+  await open('page data status');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/status/);
+  await open('qqqq');
+  await expect(page.getByText('Nothing found.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+});
+
+test('the tabs of a report open a block and follow the page', async ({ page }) => {
+  await start(page, 'light');
+  await page.goto('/analysis/division_summary');
+  const tabs = page.getByRole('navigation', { name: 'Blocks' });
+  const current = tabs.locator('[aria-current]');
+  await expect(current).toHaveText('Primary');
+  await tabs.getByRole('link', { name: 'Scrap' }).click();
+  await expect(current).toHaveText('Scrap');
+  // The heading is not behind the settings, which stay in view.
+  const bar = await tabs.boundingBox();
+  const title = await page.getByRole('heading', { name: /^Scrap/, level: 2 }).boundingBox();
+  expect(title?.y).toBeGreaterThan(Number(bar?.y) + Number(bar?.height));
+  await expect(page.getByRole('radio', { name: 'Exports' })).toBeInViewport();
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect(current).toHaveText('Automotive parts');
 });
 
 test('the core flow works with the keyboard alone', async ({ page }) => {

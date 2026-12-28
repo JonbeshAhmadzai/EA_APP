@@ -45,7 +45,7 @@ import { Segmented, Select, TextField } from '../ui/Field';
 import { Picker } from '../ui/Picker';
 import { Empty, Loading, Notice, SourceBadge } from '../ui/Status';
 import { Page } from './Page';
-import { ReportIcon, reportEdge } from './ReportIcon';
+import { ReportIcon } from './ReportIcon';
 
 /** Partners that people may expect as reporters. */
 const MIRROR = ['GB', 'CH', 'NO', 'IS', 'LI', 'TR'];
@@ -333,7 +333,7 @@ function Block({
     <section
       id={block.id}
       aria-labelledby={`${block.id}-title`}
-      className="scroll-mt-4 rounded-md border border-line bg-surface"
+      className="rounded-lg border border-line bg-surface shadow-xs"
     >
       <h2
         id={`${block.id}-title`}
@@ -359,7 +359,7 @@ function Block({
           className={cx(
             'grid gap-x-6 gap-y-5 p-5',
             chart
-              ? 'min-[1440px]:grid-cols-[minmax(0,1fr)_29rem]'
+              ? 'min-[1440px]:grid-cols-[minmax(0,1fr)_25rem]'
               : 'min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]',
           )}
         >
@@ -525,6 +525,9 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     });
   };
 
+  const ready = preview !== 'loading' && preview !== 'error' && preview !== 'empty';
+  const tabs = ready && blocks.length > 2 && hasFigures(report, choice) ? blocks : undefined;
+
   const content = () => {
     if (preview === 'loading' || (preview === 'normal' && !rows))
       return <Loading label={`Loading ${report.title}…`} rows={12} />;
@@ -574,19 +577,6 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
       );
     return (
       <>
-        {blocks.length > 2 && (
-          <nav aria-label="Blocks" className="flex flex-wrap gap-1.5">
-            {blocks.map((block) => (
-              <a
-                key={block.id}
-                href={`#${block.id}`}
-                className="rounded-sm border border-line bg-surface px-2 py-1 text-sm hover:border-accent"
-              >
-                {block.title}
-              </a>
-            ))}
-          </nav>
-        )}
         {report.letter === 'C' && (
           <label className="flex w-fit items-center gap-2">
             <input
@@ -617,7 +607,6 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
     <Page
       title={report.title}
       icon={<ReportIcon letter={letter} />}
-      edge={reportEdge(letter)}
       intro={report.question}
       actions={
         <>
@@ -659,6 +648,7 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           </Button>
         </>
       }
+      tabs={tabs}
       settings={
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <Filters

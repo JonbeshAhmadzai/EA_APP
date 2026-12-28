@@ -1,27 +1,20 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { Moon, Sun } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import { useState } from 'react';
 import { monthLabel } from '../analysis/labels';
 import { useSettings } from '../design/theme';
-import { LATEST } from '../prototype/data';
+import { EXTRACTED, LATEST } from '../prototype/data';
 import { usePrototype, type Preview } from '../prototype/store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
-import { Notice } from '../ui/Status';
+import { Select } from '../ui/Field';
+import { Meter, Notice } from '../ui/Status';
 import { Onboarding } from './Onboarding';
 import { WIDTH } from './Page';
-
-const SECTIONS = [
-  { to: '/', label: 'Home' },
-  { to: '/explorer', label: 'Data explorer' },
-  { to: '/analysis', label: 'Analysis' },
-  { to: '/workspace', label: 'Workspace' },
-  { to: '/presets', label: 'Presets' },
-  { to: '/codes', label: 'Code browser' },
-  { to: '/status', label: 'Data status' },
-  { to: '/help', label: 'Help' },
-] as const;
+import { Search } from './Search';
+import { SECTIONS } from './sections';
 
 const PREVIEWS: { value: Preview; label: string }[] = [
   { value: 'normal', label: 'Normal' },
@@ -32,42 +25,61 @@ const PREVIEWS: { value: Preview; label: string }[] = [
   { value: 'browser', label: 'Unsupported browser' },
 ];
 
-function PreviewBar() {
-  const { preview, setPreview, setOnboarding } = usePrototype();
+function Mark() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-warn-soft px-6 py-1.5 text-sm">
-      <p>
-        <strong>Prototype.</strong> Figures are real, for one selection per report. Presets and
-        workspace contents are examples.
-      </p>
-      <label className="flex items-center gap-1.5">
-        Show screens as
-        <select
-          value={preview}
-          onChange={(event) => {
-            setPreview(event.target.value as Preview);
-          }}
-          className="rounded-sm border border-control bg-surface px-1 py-0.5"
-        >
-          {PREVIEWS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        className="underline underline-offset-2"
-        onClick={() => {
-          setOnboarding(true);
-        }}
-      >
-        Show the first-run guide
-      </button>
-    </div>
+    <svg viewBox="0 0 24 24" className="size-7">
+      <path d="M2 22V13h5.5v9z" fill="var(--brand-blue)" />
+      <path d="M9.25 22V8h5.5v14z" fill="var(--brand-yellow)" />
+      <path d="M16.5 22V2H22v20z" fill="var(--brand-fuchsia)" />
+    </svg>
   );
 }
+
+/** What is not real yet, and a way to see the screens when something is wrong. */
+function PrototypeMenu() {
+  const { preview, setPreview, setOnboarding } = usePrototype();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className="rounded-md bg-brand-yellow px-2 py-1 text-xs font-semibold text-brand-navy hover:opacity-85">
+        Prototype
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={8}
+          aria-label="About the prototype"
+          className="z-50 w-80 space-y-3 rounded-lg border border-line bg-surface p-4 text-ink shadow-lg"
+        >
+          <p>
+            Figures are real, for one selection per report. Presets and workspace contents are
+            examples.
+          </p>
+          <Select
+            label="Show screens as"
+            value={preview}
+            options={PREVIEWS}
+            onChange={(value) => {
+              setPreview(value as Preview);
+              setOpen(false);
+            }}
+          />
+          <Button
+            onClick={() => {
+              setOpen(false);
+              setOnboarding(true);
+            }}
+          >
+            Show the first-run guide
+          </Button>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+const RAIL =
+  'flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs leading-tight text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav';
 
 export function Shell() {
   const { theme, setTheme } = useSettings();
@@ -76,86 +88,93 @@ export function Shell() {
   const dark = theme === 'dark';
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="grid min-h-screen grid-cols-[5.5rem_minmax(0,1fr)]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:p-2"
       >
         Skip to the content
       </a>
-      <PreviewBar />
-      <header className="bg-nav text-on-nav">
-        <div className={cx(WIDTH, 'flex min-h-14 flex-wrap items-stretch gap-x-6')}>
-          <p className="flex items-center py-2 leading-none font-semibold whitespace-nowrap [font-stretch:112%]">
-            Comext <span className="mx-2 h-4 w-px bg-nav-muted" aria-hidden /> Aluminium Trade
+      <div className="sticky top-0 z-40 flex h-screen flex-col overflow-y-auto bg-nav px-1.5 pb-2 text-on-nav">
+        <div className="grid h-12 shrink-0 place-items-center" aria-hidden>
+          <Mark />
+        </div>
+        <nav aria-label="Sections" className="flex flex-1 flex-col gap-1 pt-1">
+          {SECTIONS.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: to === '/' }}
+              className={cx(RAIL, to === '/status' && 'mt-auto')}
+            >
+              <Icon className="size-5" aria-hidden />
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-40 flex h-12 items-center gap-6 border-b border-line bg-surface px-6">
+          <p className="font-semibold whitespace-nowrap [font-stretch:112%]">
+            Comext Aluminium Trade
           </p>
-          <nav aria-label="Sections" className="flex flex-1 flex-wrap items-stretch">
-            {SECTIONS.map(({ to, label }) => (
-              <Link
-                key={to}
-                to={to}
-                activeOptions={{ exact: to === '/' }}
-                className="flex min-h-10 items-center border-y-3 border-transparent px-2.5 whitespace-nowrap text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:-outline-offset-2 focus-visible:outline-on-nav aria-[current=page]:border-b-brand-blue aria-[current=page]:font-semibold aria-[current=page]:text-on-nav"
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3 text-xs text-nav-muted">
-            <p className="leading-snug">
-              Data as of <strong className="font-semibold text-on-nav">{monthLabel(LATEST)}</strong>
-              <br />
-              Workspace <strong className="font-semibold text-on-nav">12 MB</strong>
-            </p>
-            <button
-              type="button"
-              className="grid size-8 place-items-center rounded-md text-on-nav hover:bg-nav-hover focus-visible:outline-on-nav [&_svg]:size-4"
+          <div className="flex flex-1 justify-center">
+            <Search />
+          </div>
+          <div className="flex items-center gap-2">
+            <PrototypeMenu />
+            <Button
+              look="quiet"
+              square
               aria-label={dark ? 'Use the light theme' : 'Use the dark theme'}
               onClick={() => {
                 setTheme(dark ? 'light' : 'dark');
               }}
             >
               {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
-            </button>
+            </Button>
           </div>
-        </div>
-      </header>
-      {preview === 'offline' && (
-        <div className={cx(WIDTH, 'py-3')}>
-          <Notice tone="warn" title="Offline: cached data">
-            You can open everything you viewed before. New figures need a connection.
-          </Notice>
-        </div>
-      )}
-      {preview === 'browser' && (
-        <div className={cx(WIDTH, 'py-3')}>
-          <Notice tone="warn" title="Use Chrome or Edge to save your workspace">
-            In this browser, everything works until you close the tab. Presets, notes and extracted
-            data are then lost. Back up your workspace first if you want to keep them.
-          </Notice>
-        </div>
-      )}
-      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-        <Outlet />
-      </main>
-      <footer className="border-t border-line text-xs text-muted">
-        <p className={cx(WIDTH, 'py-3')}>
-          Source: Eurostat Comext DS-045409. Version {__APP_VERSION__}
+        </header>
+        {preview === 'offline' && (
+          <div className={cx(WIDTH, 'py-3')}>
+            <Notice tone="warn" title="Offline: cached data">
+              You can open everything you viewed before. New figures need a connection.
+            </Notice>
+          </div>
+        )}
+        {preview === 'browser' && (
+          <div className={cx(WIDTH, 'py-3')}>
+            <Notice tone="warn" title="Use Chrome or Edge to save your workspace">
+              In this browser, everything works until you close the tab. Presets, notes and
+              extracted data are then lost. Back up your workspace first if you want to keep them.
+            </Notice>
+          </div>
+        )}
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+          <Outlet />
+        </main>
+        <footer className="sticky bottom-0 z-30 flex h-7 items-center gap-5 border-t border-line bg-surface px-6 text-xs whitespace-nowrap text-muted">
+          <span>
+            Data as of <strong className="font-semibold text-ink">{monthLabel(LATEST)}</strong>
+          </span>
+          <span className="flex-1 truncate">Eurostat Comext DS-045409, extracted {EXTRACTED}</span>
+          <Meter compact label="Workspace" share={0.02} text="12 MB" />
           <button
             type="button"
-            className="ml-3 underline underline-offset-2 hover:text-ink"
+            className="underline underline-offset-2 hover:text-ink"
             onClick={() => {
               setNews(true);
             }}
           >
-            What’s new
+            Version {__APP_VERSION__}
           </button>
-        </p>
-      </footer>
+        </footer>
+      </div>
 
-      <div role="status" className="fixed right-6 bottom-6 z-50">
+      <div role="status" className="fixed right-6 bottom-10 z-50">
         {message && (
-          <p className="max-w-sm rounded-md bg-ink px-3.5 py-2.5 text-surface shadow-lg">
+          <p className="max-w-sm rounded-lg bg-ink px-3.5 py-2.5 text-surface shadow-lg">
             {message}
           </p>
         )}

@@ -4,7 +4,7 @@ import { reports, type Letter } from '../prototype/reports';
 import { ReportIcon } from './ReportIcon';
 
 const CARD =
-  'flex h-full overflow-hidden rounded-md border border-line bg-surface hover:border-accent hover:shadow-md';
+  'flex h-full overflow-hidden rounded-lg border border-line bg-surface shadow-xs hover:border-accent hover:shadow-md';
 
 function Content({
   letter,
