@@ -626,7 +626,7 @@ All five findings are fixed:
 
 ---
 
-## Phase 9 — Design system and clickable prototype   Status: NEW LOOK IN REVIEW
+## Phase 9 — Design system and clickable prototype   Status: APPROVED
 
 **Goal:** show how the whole app will look and work, before it is connected to the data.
 
@@ -681,7 +681,8 @@ All eight findings are fixed:
 **After Jonbesh's first looks:** the app uses the organisation's colours, and looks like a desktop app (`docs/DESIGN.md`): sections
 on the left, a search, a status line, a dashboard as Home, and tables next to their charts. New tests compare the figures on Home
 with the stored rows for both flows and measures, and try the search and the tabs. All 29 browser tests and 41 unit tests pass,
-and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change "and then continue".
+and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change "and then
+continue", which is taken as the approval of the design.
 
 ### Known limitations
 - Only flow and measure change the figures. Files, backups and extraction from Eurostat only show a message.
@@ -690,4 +691,5 @@ and the pictures are renewed. On 2026-12-28, Jonbesh asked for this last change 
 - Designed for computers, not phones.
 
 ### Date / commit SHA
-2026-12-28 / the reviewer approved `e76fa36`. The re-check's findings 9 to 13 are handled at the start of Phase 10.
+2026-12-28 / the reviewer approved `e76fa36`, and the new look at `0362291`. Findings 9 to 13, 26 and 27 are handled at the start of
+Phase 10.

@@ -211,3 +211,9 @@ Checked again on the rendered pages: Home against the stored rows (2,665 compari
 23. A mistyped block in the address (`#%E0`) broke the report.
 24. The fixes of 17 and 19 had no test.
 25. Cosmetic: some axes skip a number in the middle.
+
+**Second re-check** at `0362291`: **APPROVED.** 22 to 24 are fixed: all 259 partner codes and all 289 product codes give the right
+option. 29 of 29 browser tests, 41 of 41 unit tests, CI green. Two new findings, not blocking, for the start of Phase 10:
+
+26. For 11 headings, typing the code and Enter chooses the division with the same single code. The figures are the same.
+27. The highlighted option in a list can be out of view after typing. The list should scroll to the top.
