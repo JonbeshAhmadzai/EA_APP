@@ -48,3 +48,7 @@
      applies. The data is public Eurostat data.
    - The `raw/` audit files need another home. Decide in Phase 4.
    - The `R2_*` secrets are not needed, and there are no storage credentials to protect.
+8. **Render deployment moves to Phase 12** (Jonbesh, 2026-12-28). Until then the app is built and
+   checked locally. Phase 1 criterion 6, and the check on Jonbesh's work laptop, move with it. The
+   risk: if the company network or browser policy blocks saved data or the data host, we find out
+   late.

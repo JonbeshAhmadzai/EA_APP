@@ -12,9 +12,13 @@ LIVE=1 pnpm -C web test:e2e --grep @live    # one small request to Eurostat
 ```
 The first run creates `web/test-data/range-test.parquet` (48 MB, synthetic).
 
-**Still to do:**
-1. Create the Render static site from `render.yaml` (Blueprint, branch `phase-1-feasibility`).
-2. Check the preview in Chrome and Edge, note Firefox and Safari behaviour, and have Jonbesh try it
-   on the work laptop.
+**See it locally** with the real data host, then open http://localhost:4180:
+```bash
+VITE_RANGE_TEST_URL=https://jonbeshahmadzai.github.io/EA_APP/range-test.parquet pnpm -C web build
+pnpm -C web preview --port 4180
+```
+
+**Deferred to Phase 12:** the Render preview (`render.yaml` is untested), Edge, Firefox, Safari and
+the work laptop.
 
 **Limitations:** see `docs/VALIDATION.md`.

@@ -66,7 +66,7 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 ### Date / commit SHA
 2026-12-28 / code `e6166ea`, CI run on `78bebb8`
 
-## Phase 1 — Browser feasibility   Status: FAIL (criterion 6 needs the Render preview)
+## Phase 1 — Browser feasibility   Status: criteria 1–5 met; criterion 6 deferred to Phase 12 by Jonbesh
 
 **Goal:** prove the risky browser parts before building on them.
 
@@ -77,7 +77,7 @@ Control: a random GitHub-style token committed to a throwaway clone was detected
 | 3 | Comext from the browser | **PASS: direct OK** |
 | 4 | Proxy rejects other URLs | **Not applicable:** no proxy is needed |
 | 5 | Exported `.xlsx` has its style, formats and image in `openpyxl` | **PASS** |
-| 6 | Deployed preview works in Chrome and Edge; Firefox/Safari documented | **PENDING** |
+| 6 | Deployed preview works in Chrome and Edge; Firefox/Safari documented | **DEFERRED to Phase 12** (`docs/DECISIONS.md`, Phase 1, item 8). Not tested |
 
 ### Evidence
 
