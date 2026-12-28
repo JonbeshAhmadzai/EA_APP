@@ -4,9 +4,12 @@ A batch folder holds ``batch.json`` (what was asked, and the state of every chun
 file per finished chunk. When all chunks are complete they become one raw file.
 """
 
+import contextlib
+import fcntl
 import threading
-from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Iterable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -15,6 +18,7 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict
 
 from comext_pipeline.eurostat import (
+    EurostatCancelled,
     EurostatClient,
     EurostatError,
     EurostatUnavailable,
@@ -98,6 +102,14 @@ class BatchStore:
             raise ExtractError(f"There is no batch {batch_id} in {self.root}")
         return Batch.model_validate_json(path.read_text(encoding="utf-8"))
 
+    def has_chunk(self, batch_id: str, index: int, rows: int | None) -> bool:
+        """Whether the chunk's file is there, readable and as long as recorded."""
+        try:
+            found = pl.scan_parquet(self.chunk_path(batch_id, index)).select(pl.len()).collect()
+        except (OSError, pl.exceptions.PolarsError):
+            return False
+        return bool(found.item() == rows)
+
     def save_chunk(self, batch_id: str, index: int, frame: pl.DataFrame) -> None:
         path = self.chunk_path(batch_id, index)
         temporary = path.with_suffix(".tmp")
@@ -116,9 +128,20 @@ class _Breaker:
     def record(self, error: BaseException) -> None:
         with self._lock:
             self._failures += 1
-            # Only an outage is worth another try. A rejected request won't fix itself.
+            # Only an outage is worth another try. Anything else won't fix itself.
             if self._failures >= MAX_FAILED_CHUNKS or not isinstance(error, EurostatUnavailable):
                 self.is_open = True
+
+
+@contextmanager
+def _exclusive(folder: Path) -> Iterator[None]:
+    """Hold the batch, so that a second process can't download it at the same time."""
+    with (folder / "lock").open("w") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ExtractError(f"Batch {folder.name} is already being downloaded") from None
+        yield
 
 
 def create_batch(
@@ -142,10 +165,30 @@ def create_batch(
 
 
 def run_batch(client: EurostatClient, store: BatchStore, batch_id: str) -> Batch:
-    """Download every chunk that isn't complete. Safe to call again after a failure."""
-    batch = store.load(batch_id)
-    if batch.status == Status.COMPLETE:
+    """Download every chunk that isn't complete. Safe to call again after any interruption.
+
+    An interruption or an unexpected error, such as a full disk, cancels the client, records the
+    chunks that did finish, and is raised again.
+    """
+    store.load(batch_id)  # Reports an unknown batch before anything is created.
+    with _exclusive(store.folder(batch_id)):
+        batch = store.load(batch_id)
+        if batch.status == Status.COMPLETE:
+            return batch
+        for index, chunk in enumerate(batch.chunks):
+            if chunk.status == Status.COMPLETE and not store.has_chunk(batch_id, index, chunk.rows):
+                chunk.status, chunk.rows = Status.PENDING, None
+        _download(client, store, batch)
+        if all(chunk.status == Status.COMPLETE for chunk in batch.chunks):
+            _write_raw(store, batch)
+            batch.status = Status.COMPLETE
+            store.save(batch)
+            for index in range(len(batch.chunks)):
+                store.chunk_path(batch_id, index).unlink(missing_ok=True)
         return batch
+
+
+def _download(client: EurostatClient, store: BatchStore, batch: Batch) -> None:
     breaker = _Breaker()
 
     def download(index: int) -> int | None:
@@ -153,34 +196,46 @@ def run_batch(client: EurostatClient, store: BatchStore, batch_id: str) -> Batch
             return None
         try:
             frame = client.fetch_chunk(batch.chunks[index].query)
+            store.save_chunk(batch.batch_id, index, frame)
         except BaseException as error:
             breaker.record(error)
             raise
-        store.save_chunk(batch_id, index, frame)
         return frame.height
 
     todo = [i for i, chunk in enumerate(batch.chunks) if chunk.status != Status.COMPLETE]
-    with ThreadPoolExecutor(client.max_concurrent_requests) as pool:
-        tasks = {pool.submit(download, index): index for index in todo}
+    pool = ThreadPoolExecutor(client.max_concurrent_requests)
+    tasks = {pool.submit(download, index): index for index in todo}
+    try:
         for task in as_completed(tasks):
-            chunk = batch.chunks[tasks[task]]
-            try:
-                rows = task.result()
-            except EurostatError as error:
-                chunk.status, chunk.error = Status.FAILED, f"{type(error).__name__}: {error}"
-            else:
-                if rows is not None:
-                    chunk.status, chunk.rows, chunk.error = Status.COMPLETE, rows, None
+            _record(batch.chunks[tasks[task]], task)
             batch.status = Status.PARTIAL
             store.save(batch)
+            error = task.exception()
+            if error and not isinstance(error, EurostatError):
+                raise error
+    except BaseException:
+        client.cancel()
+        pool.shutdown(cancel_futures=True)
+        for task, index in tasks.items():
+            if not task.cancelled():
+                _record(batch.chunks[index], task)
+        batch.status = Status.PARTIAL
+        with contextlib.suppress(OSError):  # The disk may be the problem: report the first error.
+            store.save(batch)
+        raise
+    finally:
+        pool.shutdown()
 
-    if all(chunk.status == Status.COMPLETE for chunk in batch.chunks):
-        _write_raw(store, batch)
-        batch.status = Status.COMPLETE
-        store.save(batch)
-        for index in range(len(batch.chunks)):
-            store.chunk_path(batch_id, index).unlink(missing_ok=True)
-    return batch
+
+def _record(chunk: Chunk, task: Future[int | None]) -> None:
+    """Copy the outcome of a finished task to its chunk."""
+    error = task.exception()
+    if isinstance(error, EurostatCancelled):
+        return
+    if error:
+        chunk.status, chunk.error = Status.FAILED, f"{type(error).__name__}: {error}"
+    elif (rows := task.result()) is not None:
+        chunk.status, chunk.rows, chunk.error = Status.COMPLETE, rows, None
 
 
 def _write_raw(store: BatchStore, batch: Batch) -> None:

@@ -3,7 +3,6 @@
 import contextlib
 import random
 import threading
-import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
@@ -14,6 +13,7 @@ import httpx
 import polars as pl
 
 from comext_pipeline.eurostat.errors import (
+    EurostatCancelled,
     EurostatRequestError,
     EurostatSchemaError,
     EurostatUnavailable,
@@ -40,10 +40,12 @@ class EurostatClient:
         settings: EurostatSettings,
         *,
         transport: httpx.BaseTransport | None = None,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], object] | None = None,
     ) -> None:
         self._settings = settings
-        self._sleep = sleep
+        self._cancelled = threading.Event()
+        # Waiting on the event, not the clock, lets cancel() end a long wait at once.
+        self._wait = sleep or self._cancelled.wait
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_requests)
         self._http = httpx.Client(
             headers={"User-Agent": settings.user_agent},
@@ -61,6 +63,18 @@ class EurostatClient:
         traceback: TracebackType | None,
     ) -> None:
         self._http.close()
+
+    def cancel(self) -> None:
+        """Stop for good: waiting calls raise ``EurostatCancelled``, and no new request starts."""
+        self._cancelled.set()
+
+    def _sleep(self, seconds: float) -> None:
+        self._wait(seconds)
+        self._raise_if_cancelled()
+
+    def _raise_if_cancelled(self) -> None:
+        if self._cancelled.is_set():
+            raise EurostatCancelled("The client was stopped")
 
     @property
     def dataset(self) -> str:
@@ -104,6 +118,7 @@ class EurostatClient:
             retry_after = None
             try:
                 with self._slots:
+                    self._raise_if_cancelled()
                     response = self._http.get(self._settings.base_url + path)
             except httpx.TransportError as error:
                 problem = repr(error)

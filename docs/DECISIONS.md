@@ -105,3 +105,9 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    chunks stay pending, and `resume` continues without repeating finished ones.
 3. **HS2, HS4 and HS6 totals are downloaded together with the CN8 codes.** Phase 5 needs them for
    reconciliation.
+4. **An interruption cancels the client.** After Ctrl-C or an unexpected error such as a full disk, no new
+   request starts, finished chunks are recorded, and the error is raised again.
+5. **`resume` checks the files of finished chunks** and downloads missing or damaged ones again.
+6. **Each batch has a lock file** (`fcntl`), so two processes can't download it together. This works on
+   Linux and macOS, not on Windows. The two-request limit applies per process, so don't run two
+   different batches at the same time.

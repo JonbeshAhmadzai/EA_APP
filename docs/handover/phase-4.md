@@ -10,7 +10,9 @@ uv run python -m comext_pipeline reference            # first, to get the produc
 uv run python -m comext_pipeline extract 2025-01 2025-12
 uv run python -m comext_pipeline resume BATCH_ID      # after an interruption
 ```
-`extract` and `resume` exit with 1 when the batch is unfinished.
+`extract` and `resume` exit with 1 when the batch is unfinished. Ctrl-C is safe: it stops new requests
+and keeps finished chunks. Requests already sent are allowed to end, which can take a while.
+Only one process can work on a batch at a time.
 
 **Gate commands:**
 ```bash

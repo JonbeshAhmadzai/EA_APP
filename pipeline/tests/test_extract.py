@@ -1,3 +1,5 @@
+import threading
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
@@ -8,11 +10,16 @@ import httpx
 import polars as pl
 import pytest
 
-from comext_pipeline.eurostat import EurostatClient, Query, Route
+from comext_pipeline.__main__ import full_scope_queries, report
+from comext_pipeline.eurostat import EurostatCancelled, EurostatClient, Query, Route
+from comext_pipeline.eurostat.parse import OBSERVATION_SCHEMA
 from comext_pipeline.extract import (
+    Batch,
     BatchStore,
     ExtractError,
     Status,
+    _exclusive,
+    _write_raw,
     create_batch,
     run_batch,
 )
@@ -166,7 +173,8 @@ def test_rejected_request_stops_the_batch(fake_client: FakeClient, store: BatchS
     create_batch(client, store, [LARGE], "b", NOW)
     batch = run_batch(client, store, "b")
     assert batch.status == Status.PARTIAL
-    assert len(calls) <= 3
+    # The second download thread may already be asking when the first is rejected.
+    assert len(calls) <= 2
     assert any("INVALID" in (c.error or "") for c in batch.chunks)
 
 
@@ -211,6 +219,168 @@ def test_batch_ids_are_checked(fake_client: FakeClient, store: BatchStore) -> No
         run_batch(client, store, "missing")
 
 
+class Interrupting(BatchStore):
+    """Raises an error from one of its methods, at the given call."""
+
+    def __init__(self, root: Path, method: str, at: int, error: BaseException) -> None:
+        super().__init__(root)
+        self.method, self.at, self.error, self.count = method, at, error, 0
+
+    def _step(self, method: str) -> None:
+        if method == self.method:
+            self.count += 1
+            if self.count == self.at:
+                raise self.error
+
+    def save(self, batch: Batch) -> None:
+        super().save(batch)
+        self._step("save")
+
+    def save_chunk(self, batch_id: str, index: int, frame: pl.DataFrame) -> None:
+        self._step("save_chunk")
+        super().save_chunk(batch_id, index, frame)
+
+
+@pytest.mark.parametrize(
+    ("method", "error"),
+    [("save", KeyboardInterrupt()), ("save_chunk", OSError(28, "No space left on device"))],
+)
+def test_interruption_stops_requests_and_keeps_finished_chunks(
+    fake_client: FakeClient, tmp_path: Path, method: str, error: BaseException
+) -> None:
+    eurostat = FakeEurostat()
+    store = BatchStore(tmp_path)
+    client = fake_client(eurostat)
+    planned = len(create_batch(client, store, [LARGE], "b", NOW).chunks)
+
+    with pytest.raises(type(error)):
+        run_batch(client, Interrupting(tmp_path, method, 3, error), "b")
+
+    made = eurostat.calls.total()
+    batch = store.load("b")
+    complete = [c for c in batch.chunks if c.status == Status.COMPLETE]
+    assert made < planned
+    assert batch.status == Status.PARTIAL
+    assert len(complete) == len(list(store.folder("b").glob("chunk-*.parquet")))
+    assert len(complete) >= 2
+
+    assert run_batch(fake_client(eurostat), store, "b").status == Status.COMPLETE
+    assert eurostat.calls.total() - made == planned - len(complete)
+
+
+def test_cancel_ends_a_long_wait(settings: Settings) -> None:
+    """Uses the real wait: a queued job would otherwise be polled for 15 minutes."""
+    job = "<a><queued><id>1</id><status>SUBMITTED</status></queued></a>"
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200, text=job))
+    slow = settings.eurostat.model_copy(update={"async_poll_seconds": 60})
+    client = EurostatClient(slow, transport=transport)
+    threading.Timer(0.2, client.cancel).start()
+    started = time.monotonic()
+    with pytest.raises(EurostatCancelled):
+        client.fetch_chunk(SMALL)
+    assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize("damage", ["missing", "empty", "short"])
+def test_damaged_chunks_are_downloaded_again(
+    fake_client: FakeClient, store: BatchStore, damage: str
+) -> None:
+    eurostat = FakeEurostat()
+    client = fake_client(eurostat)
+    create_batch(client, store, [LARGE], "b", NOW)
+    eurostat.down = {"DE"}
+    run_batch(client, store, "b")
+    before = eurostat.calls.copy()
+
+    chunk = store.chunk_path("b", 0)
+    if damage == "missing":
+        chunk.unlink()
+    elif damage == "empty":
+        chunk.write_bytes(b"")
+    else:
+        pl.read_parquet(chunk).clear().write_parquet(chunk)
+
+    eurostat.down = set()
+    assert run_batch(client, store, "b").status == Status.COMPLETE
+    assert eurostat.calls - before == {"AT": 1, "DE": 2}
+
+
+def test_a_batch_cannot_run_twice_at_once(fake_client: FakeClient, store: BatchStore) -> None:
+    client = fake_client(FakeEurostat())
+    create_batch(client, store, [SMALL], "b", NOW)
+    with _exclusive(store.folder("b")), pytest.raises(ExtractError, match="already being"):
+        run_batch(client, store, "b")
+
+
+def test_raw_file_with_missing_rows_is_refused(fake_client: FakeClient, store: BatchStore) -> None:
+    batch = create_batch(fake_client(FakeEurostat()), store, [SMALL], "b", NOW)
+    store.save_chunk("b", 0, OBSERVATION_SCHEMA.to_frame())
+    batch.chunks[0].rows = 1
+    with pytest.raises(ExtractError, match="0 rows, 0 unique, expected 1"):
+        _write_raw(store, batch)
+    assert not store.raw_path(batch).exists()
+
+
+def test_failed_save_leaves_the_previous_state(
+    fake_client: FakeClient, store: BatchStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batch = create_batch(fake_client(FakeEurostat()), store, [SMALL], "b", NOW)
+    batch.status = Status.PARTIAL
+
+    def fail(self: Path, target: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(OSError, match="disk full"):
+        store.save(batch)
+    assert store.load("b").status == Status.PENDING
+
+
+def test_chunks_are_kept_until_completion_is_recorded(
+    fake_client: FakeClient, tmp_path: Path
+) -> None:
+    class FailsToComplete(BatchStore):
+        def save(self, batch: Batch) -> None:
+            if batch.status == Status.COMPLETE:
+                raise OSError("disk full")
+            super().save(batch)
+
+    eurostat = FakeEurostat()
+    client = fake_client(eurostat)
+    store = BatchStore(tmp_path)
+    create_batch(client, store, [replace(LARGE, end="2025-01")], "b", NOW)
+    with pytest.raises(OSError, match="disk full"):
+        run_batch(client, FailsToComplete(tmp_path), "b")
+    before = eurostat.calls.copy()
+    assert run_batch(client, store, "b").status == Status.COMPLETE
+    assert eurostat.calls == before
+
+
+def test_command_line_covers_the_full_scope(settings: Settings, tmp_path: Path) -> None:
+    pl.DataFrame({"code": ["76", "7604"]}).write_parquet(tmp_path / "products.parquet")
+    queries = full_scope_queries(settings, tmp_path, "2025-01", "2025-12")
+    assert [(q.reporters, q.flows) for q in queries] == [
+        ((reporter,), (flow,)) for reporter in settings.scope.reporters for flow in ("1", "2")
+    ]
+    assert {q.partners for q in queries} == {()}
+    assert {q.products for q in queries} == {("76", "7604")}
+    assert {q.indicators for q in queries} == {
+        ("VALUE_IN_EUROS", "QUANTITY_IN_100KG", "SUPPLEMENTARY_QUANTITY")
+    }
+
+
+def test_command_line_exit_code_shows_unfinished_batches(
+    fake_client: FakeClient, store: BatchStore
+) -> None:
+    eurostat = FakeEurostat()
+    client = fake_client(eurostat)
+    create_batch(client, store, [LARGE], "b", NOW)
+    eurostat.down = {"DE"}
+    assert report(store, run_batch(client, store, "b")) == 1
+    eurostat.down = set()
+    assert report(store, run_batch(client, store, "b")) == 0
+
+
 @pytest.mark.live
 def test_live_chunked_extraction(
     client: EurostatClient, store: BatchStore, settings: Settings
@@ -228,7 +398,11 @@ def test_live_chunked_extraction(
     )
     assert client.route(query) == Route.CHUNKED
     create_batch(client, store, [query], "live", NOW)
+    started = time.monotonic()
     batch = run_batch(client, store, "live")
+    seconds = time.monotonic() - started
+    print(f"{seconds:.0f} seconds")
+    assert seconds < settings.eurostat.async_timeout_seconds
     print(batch.status, len(batch.chunks), "chunks", batch.rows, "rows")
     assert batch.status == Status.COMPLETE
     assert raw(store, "live").height == batch.rows

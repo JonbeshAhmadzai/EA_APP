@@ -245,7 +245,7 @@ totals.
 ### Date / commit SHA
 2026-12-28 / reviewed and approved at `707dd9d`. The review findings were fixed afterwards.
 
-## Phase 4 — Extraction pipeline   Status: PASS (builder; awaiting review)
+## Phase 4 — Extraction pipeline   Status: PASS (builder; awaiting re-review)
 
 **Goal:** download any part of the scope politely, and resume after a failure.
 
@@ -260,7 +260,7 @@ totals.
 
 ```
 $ uv run pytest -q
-60 passed, 3 deselected
+72 passed, 3 deselected
 ```
 In `pipeline/tests/test_extract.py`:
 - **1.** `test_sync_route`, `test_async_route` and `test_chunked_route`. The last one lowers the cell
@@ -269,8 +269,14 @@ In `pipeline/tests/test_extract.py`:
   resume makes two calls, both for that reporter. `test_stops_asking_when_eurostat_is_down` and
   `test_rejected_request_stops_the_batch` check that a batch gives up early. Retries are tested in
   `test_client.py`.
-- **3.** Checked in each route test. The pipeline also refuses to write a raw file with missing or
-  repeated rows (`test_repeated_rows_are_refused`).
+  After the first review, these were added:
+  - `test_interruption_stops_requests_and_keeps_finished_chunks`: Ctrl-C and a full disk both stop
+    further requests, and the resume fetches only the unfinished chunks.
+  - `test_cancel_ends_a_long_wait`: an interruption also ends the wait for a queued Eurostat job.
+  - `test_damaged_chunks_are_downloaded_again`: missing, empty and too-short chunk files.
+  - `test_a_batch_cannot_run_twice_at_once`.
+- **3.** Checked in each route test. The pipeline also refuses to write a raw file with repeated rows
+  (`test_repeated_rows_are_refused`) or missing rows (`test_raw_file_with_missing_rows_is_refused`).
 
 **4.** Heading 7604 at 8-character level, 2024-01 to 2024-12, all 28 reporters, all partners, both
 flows, three indicators:
@@ -279,8 +285,11 @@ $ uv run pytest -q -s -m live -k chunked
 complete 2 chunks 212370 rows
 1 passed, 62 deselected in 22.10s
 ```
+The test now also fails if the download exceeds the time limit. Repeated after the review fixes, it
+passed in 3 seconds with the same 212,370 rows. Eurostat probably answered that one from its cache,
+so the first run is the better guide to speed.
 
-**Kill and resume, live.** `extract 2025-03 2025-03` (the full scope: 28 reporters, 370 product codes
+**Kill and resume, live** (run on commit `8eda7d3`, before the review fixes). `extract 2025-03 2025-03` (the full scope: 28 reporters, 370 product codes
 from HS2 to CN8) was stopped with `kill -9` after 10 of 56 chunks. A first resume was also stopped,
 at 12. The second resume finished:
 ```
@@ -310,4 +319,4 @@ estimate from a single timing.
 - One month of raw data is 2.1 MB.
 
 ### Date / commit SHA
-2026-12-28 / see the branch `phase-4-extraction`.
+2026-12-28 / first reviewed at `8eda7d3`; the fixes are in the commit that adds this line.
