@@ -148,7 +148,7 @@ host: all four checks passed, an earlier visit was found, and the range read too
 ### Date / commit SHA
 2026-12-28 / reviewed at `376610f`. CI: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52197761272
 
-## Phase 2 — Data contract and Eurostat client   Status: FAIL (criterion 3 needs golden values)
+## Phase 2 — Data contract and Eurostat client   Status: criteria 1, 2 and 4 met; criterion 3 postponed to Phase 7
 
 **Goal:** record how Comext really behaves, and a client that handles it politely.
 
@@ -156,7 +156,7 @@ host: all four checks passed, an earlier visit was found, and the range read too
 |---|---|---|
 | 1 | Every contract item is backed by real responses, with URLs | **PASS**, `docs/DATA_CONTRACT.md` |
 | 2 | A live tiny query returns rows with the documented columns | **PASS** |
-| 3 | Every golden value matches within 0.5% | **PENDING:** `reference/golden_values.csv` is empty |
+| 3 | Every golden value matches within 0.5% | **POSTPONED, not passed:** Jonbesh has not provided values. Bulk-file comparison below instead |
 | 4 | Retry and concurrency unit tests | **PASS** |
 
 ### Evidence
@@ -173,6 +173,23 @@ $ uv run pytest -q -s -m live -k smoke
 **4.** In `pipeline/tests/test_client.py`: `test_429_then_200_succeeds`,
 `test_three_503s_raise_unavailable` and `test_never_more_than_two_requests_at_once` (eight callers,
 peak of two).
+
+**3, substitute check.** `pipeline/scripts/compare_with_bulk.py` compares the client with
+Eurostat's monthly bulk files, a separate download of more detailed records. It covers all 28
+reporters, all partners, both flows and 20 product groups (every heading of chapter 76, `76XX`, 8708,
+2606 and 281820).
+```
+2024-06 QUANTITY_IN_100KG: 30429 figures, 30429 in both, 30429 equal, 0 outside 0.5%, largest difference 0.00
+2024-06 VALUE_IN_EUROS: 30429 figures, 30429 in both, 21478 equal, 330 outside 0.5%, largest difference 9.52
+2025-03 QUANTITY_IN_100KG: 31055 figures, 31054 in both, 31055 equal, 0 outside 0.5%, largest difference 0.00
+2025-03 VALUE_IN_EUROS: 31055 figures, 31054 in both, 21986 equal, 380 outside 0.5%, largest difference 8.59
+```
+No value differs by more than 9.52 EUR. Bulk values have decimals and API values are whole euros, so
+sums of many records differ slightly. The figures outside 0.5% are therefore all below about 1,900
+EUR. One figure is in only one source, and its value and quantity are 0.
+
+This tests fetching, unit conversion and aggregation. Both sources are Eurostat, so it does not test
+agreement with Jonbesh's workbooks. The golden values remain necessary.
 
 Real answers are recorded for a direct request, a rejection, an empty result and a queued job.
 

@@ -78,3 +78,7 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    published.
 4. **Aggregates are `EXT_EU27_2020` and `INT_EU27_2020`.**
 5. **The API is enough for the backfill,** at about 504 queued jobs. Bulk files are not needed.
+6. **Golden values are postponed to Phase 7** (2026-12-28). Asked for them, Jonbesh said to continue.
+   The client was checked against Eurostat's bulk files instead (`docs/VALIDATION.md`). The file
+   `reference/golden_values.csv` stays empty and its live test keeps failing until Jonbesh supplies
+   at least 10 values. They are due when he compares the sample reports with his workbooks.

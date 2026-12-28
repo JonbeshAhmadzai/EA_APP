@@ -146,3 +146,9 @@ Time limit for a queued request: 900 seconds. The section 3 request (1.7 million
 
 One reporter, flow and year at 8-character level, all partners and indicators, costs about 2.7
 million cells: one queued job. The full backfill is 28 reporters x 2 flows x 9 years, or 504 jobs.
+
+## 9. Bulk files
+
+Used only to check the client: `https://ec.europa.eu/eurostat/api/dissemination/files?file=comext/COMEXT_DATA/PRODUCTS/full_v2_{YYYYMM}.7z`
+(about 47 MB, 420 MB unpacked). Values have decimals and quantities are in kg (`QUANTITY_KG`).
+Summed by reporter, partner, flow and heading, they match the API.
