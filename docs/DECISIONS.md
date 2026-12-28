@@ -47,8 +47,14 @@
    - Pages can't restrict which sites read the data, so the CORS check in Phase 12 no longer
      applies. The data is public Eurostat data.
    - The `raw/` audit files need another home. Decide in Phase 4.
+   - GitHub rejects files over 100 MB, and data committed to `gh-pages` stays in the git history, so
+     monthly refreshes would keep growing the repo. Phase 6 must choose a publishing method that
+     avoids this, such as deploying from an Actions artifact.
    - The `R2_*` secrets are not needed, and there are no storage credentials to protect.
 8. **Render deployment moves to Phase 12** (Jonbesh, 2026-12-28). Until then the app is built and
    checked locally. Phase 1 criterion 6, and the check on Jonbesh's work laptop, move with it. The
    risk: if the company network or browser policy blocks saved data or the data host, we find out
    late.
+9. **Every write to the workspace is followed by `CHECKPOINT`.** The Phase 1 reviewer found that
+   without it, committed rows were lost after a browser restart, with no error. This applies to
+   presets, notes, pulls and settings in Phase 10, and needs a restart test for each.

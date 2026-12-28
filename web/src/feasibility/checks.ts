@@ -6,6 +6,7 @@ export async function checkWorkspace(db: Database): Promise<string> {
   await db.query('CREATE TABLE IF NOT EXISTS visits (opened_at TIMESTAMPTZ)');
   const [before] = await db.query('SELECT count(*) AS n FROM visits');
   await db.query('INSERT INTO visits VALUES (now())');
+  // Without a checkpoint, committed rows can be lost when the browser closes.
   await db.query('CHECKPOINT');
   const persisted = await navigator.storage.persist();
   return `Earlier visits found: ${String(before?.n)}. Persistent storage granted: ${persisted ? 'yes' : 'no'}`;

@@ -24,7 +24,10 @@ test.beforeEach(() => {
   rangeServer.log.length = 0;
 });
 
-/** Answers Comext with a recorded response, so ordinary runs never call Eurostat. */
+/**
+ * Answers Comext with a recorded response, so ordinary runs never call Eurostat. Mocked responses
+ * skip the browser's CORS check, so only the `@live` test proves that direct requests are allowed.
+ */
 async function mockComext(context: BrowserContext) {
   const body = readFileSync(here('fixtures/comext-7604-tr.csv'), 'utf8');
   await context.route(COMEXT, (route) =>

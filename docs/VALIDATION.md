@@ -140,3 +140,10 @@ Access-Control-Allow-Origin: *
 - DuckDB is about 34 MB, or 7.8 MB compressed, on the first visit. This counts against the 3 s
   cold-load budget in Phase 12.
 - Not tested: Edge, Firefox, Safari, and any company network.
+- The CORS result (criterion 3) rests on the `@live` test, which is not in CI.
+
+**Checked by Jonbesh** in Chrome 151 on Linux, 2026-12-28, on a local build using the real data
+host: all four checks passed, an earlier visit was found, and the range read took 678 ms.
+
+### Date / commit SHA
+2026-12-28 / reviewed at `376610f`. CI: https://github.com/JonbeshAhmadzai/EA_APP/actions/runs/52197761272
