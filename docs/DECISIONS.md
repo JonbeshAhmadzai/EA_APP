@@ -61,13 +61,14 @@
 
 ## Phase 2
 
-Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`). Items 1 to 3 need
+Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`). Items 2 and 3 need
 Jonbesh's approval at the Phase 2 checkpoint.
 
-1. **Residual `XX` product codes are kept, although the brief doesn't mention them.** They held 2.2%
-   of EU27 aluminium import value in 2024. Proposal: a code under one heading goes to that heading's
-   division; chapter-level codes (`76XXXXXX`) go to a separate "Aluminium, not specified" division.
-   They then count in totals and stay visible.
+1. **All codes are kept exactly as Eurostat publishes them** (Jonbesh, 2026-12-28). Nothing is
+   renamed, merged or dropped, including the residual `XX` product codes, which held 2.2% of EU27
+   aluminium import value in 2024, and the `Q` partner codes. They appear with Eurostat's own names.
+   Divisions are an extra column next to the code. Still open, for Phase 3: which division the
+   chapter-level code `76XXXXXX` is counted in.
 2. **No confidentiality marker.** This dataset has no flags, so the "c" of section 6.4 can't be
    shown. Proposal: show the residual product and partner codes as "not specified", with a footer
    note.

@@ -54,6 +54,16 @@ Check: EU27 imports of chapter 76 at CN8 level, 2024, value. Request:
 | Intra-EU (27 members, QR, QV, QY) | 57,098,475,812 | 57,098,475,812 |
 | Extra-EU (all others) | 29,615,831,809 | 29,615,831,809 |
 
+**Individual countries.** All 27 member states are separate reporters, and each partner country is a
+separate row. Check: 7604, 2025-03, value, the 27 reporters against `EU27_2020`:
+
+| Flow | Partner | Sum of 27 countries | EU27_2020 |
+|---|---|---|---|
+| Import | Extra-EU | 174,312,775 | 174,312,775 |
+| Import | Intra-EU | 687,197,723 | 687,197,723 |
+| Export | Extra-EU | 182,448,708 | 182,448,708 |
+| Export | Intra-EU | 784,502,113 | 784,502,113 |
+
 ## 4. Products
 
 Allowed 8-character codes, from the constraint:
