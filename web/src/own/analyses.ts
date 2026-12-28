@@ -23,7 +23,7 @@ export type Show = 'amount' | 'share_row' | 'share_column' | 'share_all';
 export interface Options {
   level: string;
   flow: string;
-  /** One reporter, or 'members' for all except the EU as a whole. */
+  /** One reporter, or 'members' for every country, without totals such as the EU. */
   reporter: string;
   measure: Measure;
   descriptions: boolean;
@@ -140,12 +140,11 @@ export function analysisOf(id: AnalysisId): Analysis {
 
 export const LEVEL_NAMES: Record<string, string> = { 2: 'HS2', 4: 'HS4', 6: 'HS6', 8: 'CN8' };
 export const EU = 'EU27_2020';
-/** Less than this is rounding. */
+/** A level that leaves out less than this can still be the first one shown. The page names what is missing. */
 const LOST = 0.001;
 export const losesTrade = (level: Profile['levels'][number]) => level.lost > LOST;
 
-const members = ({ reporters }: Profile) =>
-  reporters.filter(({ code }) => code !== EU && code !== 'EU28');
+const members = ({ reporters }: Profile) => reporters.filter(({ isTotal }) => !isTotal);
 export const hasMembers = (profile: Profile) => members(profile).length > 1;
 const countries = ({ partners }: Profile) => partners.filter(({ isTotal }) => !isTotal);
 
@@ -230,7 +229,7 @@ export function optionsFor(
   const level = known(
     chosen.level,
     profile.levels.map((one) => one.level),
-    // The most detailed one that has all of the trade.
+    // The most detailed one that has the trade.
     (profile.levels.findLast((one) => !losesTrade(one)) ?? profile.levels[0])?.level ?? '8',
   );
   const kinds = kindsOf(profile).map(({ value }) => value);
@@ -269,7 +268,11 @@ export function optionsFor(
         : known(
             chosen.reporter,
             hasMembers(profile) ? [...codes, 'members'] : codes,
-            codes.includes(EU) ? EU : codes.length === 1 ? (codes[0] ?? '') : 'members',
+            codes.includes(EU)
+              ? EU
+              : hasMembers(profile)
+                ? 'members'
+                : (members(profile)[0]?.code ?? codes[0] ?? ''),
           ),
     measure:
       chosen.measure === 'value_eur' || !profile.hasQuantity

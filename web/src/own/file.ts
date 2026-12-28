@@ -35,8 +35,8 @@ export interface Opened {
   /** Other sheets of the workbook that look like data too. */
   otherSheets: string[];
   sheet: string;
-  /** A figure such as "1.234" that can mean two things. The person has to say which. */
-  unclear?: string | undefined;
+  /** Figures such as "1.234" that can mean two things. The person has to say what the decimal sign is. */
+  unclear?: string[] | undefined;
 }
 
 /** The file that is open. Only one at a time. */
@@ -142,8 +142,11 @@ async function csvText(file: File): Promise<string> {
   return text.replace(/^sep=.\r?\n/i, '');
 }
 
-/** Opens a file, and reads it when it is clear which column is which. */
-export async function openFile(file: File): Promise<void> {
+/**
+ * Opens a file, and reads it when it is clear which column is which. `decimalSign` is for a file that the app
+ * has just made itself. One that a person plugs in may have been saved again by Excel, with other signs.
+ */
+export async function openFile(file: File, decimalSign: Mapping['unclear'] = ''): Promise<void> {
   const isExcel = /\.xls[xm]$/i.test(file.name);
   if (!isExcel && !/\.(csv|tsv|txt)$/i.test(file.name)) {
     throw new Problem(
@@ -191,7 +194,8 @@ export async function openFile(file: File): Promise<void> {
       sample: await select(connection, 'FROM own_file LIMIT 5'),
     };
   });
-  const { mapping, sure } = guess(headers);
+  const { mapping: guessed, sure } = guess(headers);
+  const mapping = { ...guessed, unclear: decimalSign };
   useOwn.setState({ opened: { name: file.name, headers, sample, mapping, sheet, otherSheets } });
   if (sure) await readColumns(mapping);
 }
@@ -232,11 +236,10 @@ export async function readColumns(mapping: Mapping): Promise<void> {
     return select(connection, profileSql.replace(/--.*$/gm, ''));
   });
   const profile = profileOf(rows);
-  const unclear = profile.leftOut.find(({ what }) => what === 'unclear number');
-  if (unclear) {
+  if (profile.leftOut.some(({ what }) => what === 'unclear number')) {
     // Not a guess: a mistake would be a factor of 1,000.
     useOwn.setState(({ opened }) => ({
-      opened: opened && { ...opened, mapping, unclear: unclear.example },
+      opened: opened && { ...opened, mapping, unclear: profile.unclear },
       profile: undefined,
     }));
     return;

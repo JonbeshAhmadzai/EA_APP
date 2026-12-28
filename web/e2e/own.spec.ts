@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
+import ExcelJS from 'exceljs';
 import {
   EUROSTAT,
   expect,
@@ -312,9 +313,70 @@ test('A file never gives wrong figures in silence', async ({ page }) => {
   );
   await expect(page.getByText(/The figure “100.000” can mean two things/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make the report' })).toBeDisabled();
-  await page.getByLabel('What is 100.000?').selectOption('100000 (no decimals)');
+  await page.getByLabel('Decimal sign').selectOption('Comma: 100.000 is 100000');
   await page.getByRole('button', { name: 'Make the report' }).click();
   expect(await total()).toEqual([['2025', '600', '']]);
+  await next();
+
+  // English signs, with the names that the app itself uses: Excel saves a CSV the way it shows the figures.
+  await plugIn(
+    page,
+    csv('english.csv', [
+      'period,partner,product,flow,value_eur,qty_tonnes',
+      '2025,CN,7604,1,"500,000",52.500',
+      '2025,TR,7604,1,"600,000",61.250',
+    ]),
+  );
+  await expect(page.getByText(/The figure “500,000” can mean two things/)).toBeVisible();
+  await page.getByLabel('Decimal sign').selectOption('Dot: 500,000 is 500000, 52.500 is 52.5');
+  await page.getByRole('button', { name: 'Make the report' }).click();
+  expect(await total()).toEqual([['2025', '114', '']]);
+  await page.getByRole('radio', { name: '€ thousand' }).check();
+  expect(await total()).toEqual([['2025', '1,100', '']]);
+});
+
+test('Files with several sheets, a line for Excel, and totals among the reporters', async ({
+  page,
+}) => {
+  await open(page, '/analysis/file');
+  const workbook = new ExcelJS.Workbook();
+  const head = ['Year', 'Country', 'HS code', 'Flow', 'Tonnes'];
+  workbook.addWorksheet('2025').addRows([head, [2025, 'China', 7604, 'Import', 1.234]]);
+  workbook.addWorksheet('2024').addRows([head, [2024, 'China', 7604, 'Import', 5]]);
+  await plugIn(page, {
+    name: 'sheets.xlsx',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+  });
+  await expect(
+    page.getByText('Only the sheet “2025” is read. The file also has 2024.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Another file' }).click();
+
+  await plugIn(
+    page,
+    csv('reporters.csv', [
+      'sep=;',
+      'Year;Reporter;Country;HS code;Flow;Tonnes',
+      '2025;EU27 total;China;76061110;Import;100',
+      '2025;Germany;China;76061110;Import;60',
+      '2025;France;China;76061110;Import;39.98',
+      '2025;France;China;7604;Import;0.02',
+    ]),
+  );
+  await ready(page);
+  await analysis(page, 'EU countries').click();
+  await ready(page);
+  const rows = await cellsOf(page, 'Top EU countries: imports');
+  expect(rows.slice(0, 2).map(([name, tonnes]) => [name, tonnes])).toEqual([
+    ['Germany', '60'],
+    ['France', '40'],
+  ]);
+  // Even a small part that a level leaves out is named.
+  await expect(page.getByRole('radio', { name: 'CN8' })).toBeChecked();
+  await expect(
+    page.getByText(/A small part of the trade in your file isn’t split into CN8 codes \(7604\)/),
+  ).toBeVisible();
 });
 
 for (const theme of THEMES)

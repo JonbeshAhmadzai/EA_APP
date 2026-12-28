@@ -15,8 +15,8 @@ usable AS (
 SELECT 'level' AS what, level::VARCHAR AS code, NULL AS name, count(DISTINCT code)::DOUBLE AS n,
     -- Whether some of its codes are added up from longer ones.
     CASE WHEN bool_or(length(product) > level) THEN 'added up' END AS note,
-    greatest(0, 1 - sum(value_eur) / nullif((SELECT sum(value_eur) FROM own_rows WHERE above = 0), 0),
-        1 - sum(qty_tonnes) / nullif((SELECT sum(qty_tonnes) FROM own_rows WHERE above = 0), 0)) AS lost
+    greatest(0, 1 - coalesce(sum(value_eur), 0) / nullif((SELECT sum(value_eur) FROM own_rows WHERE above = 0), 0),
+        1 - coalesce(sum(qty_tonnes), 0) / nullif((SELECT sum(qty_tonnes) FROM own_rows WHERE above = 0), 0)) AS lost
 FROM (SELECT level, left(product, level) AS code, product, value_eur, qty_tonnes FROM own_rows, levels
     WHERE length(product) >= level AND above < level)
 GROUP BY level
@@ -33,7 +33,7 @@ GROUP BY level
 UNION ALL
 SELECT 'flow', flow, NULL, count(*), NULL, NULL FROM own_rows GROUP BY flow
 UNION ALL
-SELECT 'reporter', reporter, reporter_name, count(*), NULL, NULL FROM own_rows GROUP BY ALL
+SELECT 'reporter', reporter, reporter_name, count(*), reporter_kind, NULL FROM own_rows GROUP BY ALL
 UNION ALL
 SELECT 'partner', partner, partner_name, count(*), kind, NULL FROM own_rows GROUP BY ALL
 UNION ALL
@@ -66,6 +66,16 @@ UNION ALL
 SELECT 'area', trade_area, NULL, count(*), NULL, NULL FROM own_rows WHERE trade_area IS NOT NULL GROUP BY trade_area
 UNION ALL
 SELECT 'unknown', partner, NULL, count(*), NULL, NULL FROM own_read WHERE is_unknown AND problem IS NULL GROUP BY partner
+UNION ALL
+SELECT 'unknown reporter', reporter, NULL, count(*), NULL, NULL FROM own_read
+WHERE is_unknown_reporter AND problem IS NULL GROUP BY reporter
+UNION ALL
+-- One figure of each column that only the decimal sign of the file can explain.
+SELECT 'unclear', field, min(written), count(*), NULL, NULL FROM (
+    SELECT unnest(['value', 'quantity', 'figure']) AS field, unnest([value, quantity, figure]) AS written,
+        unnest([value_sign, quantity_sign, figure_sign]) AS sign, file_sign
+    FROM file_rows, own_marks)
+WHERE own_sign(own_figure(written)) = 'unclear' AND coalesce(sign, file_sign) IS NULL GROUP BY field
 UNION ALL
 -- The same trade with different figures, such as an old and a revised one.
 SELECT 'different', NULL, NULL, count(*), NULL, NULL FROM (

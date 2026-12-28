@@ -1,6 +1,6 @@
 -- The trade that an analysis is about. Every analysis starts with this.
 -- $level is 2, 4, 6 or 8 digits. Longer codes are added up to it, unless the file has the shorter code too.
--- $reporter is one reporter, or 'members' for every one except the EU as a whole.
+-- $reporter is one reporter, or 'members' for every country, without totals such as the EU.
 -- $partners is 'all' for every single country, or a list separated by the sign U+001F, which can have totals too.
 -- $products is 'all', or a comma-separated list of codes at this level.
 -- $kind is the kind of period: month, quarter, half, full, ytd or rolling.
@@ -14,7 +14,7 @@ WITH trade AS (
     JOIN own_periods ON own_periods.kind = $kind
         AND own_rows.period BETWEEN own_periods.period AND own_periods.last_period
     WHERE length(own_rows.product) >= $level::INTEGER AND own_rows.above < $level::INTEGER
-        AND CASE $reporter WHEN 'members' THEN own_rows.reporter NOT IN ('EU27_2020', 'EU28')
+        AND CASE $reporter WHEN 'members' THEN own_rows.reporter_kind <> 'total'
             ELSE own_rows.reporter = $reporter END
         AND CASE $partners WHEN 'all' THEN own_rows.kind <> 'total'
             ELSE own_rows.partner IN (SELECT unnest(string_split($partners, chr(31)))) END

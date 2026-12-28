@@ -30,7 +30,8 @@ export interface Profile {
   /** Codes that a level has to leave out, because the file doesn't split them. */
   notSplit: { level: string; codes: string }[];
   flows: string[];
-  reporters: Named[];
+  /** Countries, and totals such as the EU. */
+  reporters: (Named & { isTotal: boolean })[];
   /** Single countries, and totals such as "Extra-EU27". */
   partners: (Named & { isTotal: boolean })[];
   products: (Named & { level: string })[];
@@ -39,6 +40,9 @@ export interface Profile {
   gaps: { flow: string; who: string; when: string; count: number }[];
   /** Partner names that the app doesn't know. */
   unknown: string[];
+  unknownReporters: string[];
+  /** A figure such as "1.234" of each column in which nothing shows the decimal sign. */
+  unclear: string[];
   /** "extra_eu" and "intra_eu", as far as the file has them. */
   areas: string[];
   /** Trade that is in the file with different figures. */
@@ -78,7 +82,9 @@ export function profileOf(rows: Row[]): Profile {
     })),
     notSplit: all('not split').map(({ code, name }) => ({ level: code, codes: name })),
     flows: all('flow').map(({ code }) => code),
-    reporters: all('reporter').toSorted(byName),
+    reporters: all('reporter')
+      .map((one) => ({ ...one, isTotal: one.note === 'total' }))
+      .toSorted(byName),
     partners: all('partner')
       .map((one) => ({ ...one, isTotal: one.note === 'total' }))
       .toSorted(byName),
@@ -94,6 +100,11 @@ export function profileOf(rows: Row[]): Profile {
       count: n,
     })),
     unknown: all('unknown').map(({ code }) => code),
+    unknownReporters: all('unknown reporter').map(({ code }) => code),
+    // The value first, as in the file.
+    unclear: all('unclear')
+      .toReversed()
+      .map(({ name }) => name),
     areas: all('area').map(({ code }) => code),
     different: all('different')[0]?.n ?? 0,
     leftOut: all('left out').map(({ code, name, n }) => ({ what: code, example: name, rows: n })),

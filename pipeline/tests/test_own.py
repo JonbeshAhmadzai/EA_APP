@@ -127,6 +127,11 @@ def test_countries_flows_and_codes(
         # From Excel, where it was a number. A text cell elsewhere doesn't change it.
         (("1234.5\u2060", '"0,5"'), 1234.5),
         (("1.234\u2060", '"0,5"'), 1.234),
+        (('"+1,5"', "7"), 1.5),
+        (('"1,5E+06"', "7"), 1_500_000),
+        (("1.23E+08", '"2,5"'), 123_000_000),
+        (("1\u00a0234", "7"), 1234),
+        (("\u22125", "7"), -5),
     ],
 )
 def test_numbers(
@@ -144,9 +149,132 @@ def test_figures_that_can_mean_two_things(
     """The app asks. It doesn't guess: a mistake would be a factor of 1,000."""
     line = f"2025-01,EU27_2020,CN,1,7604,,{written}"
     assert part(read(line), "left out") == [("unclear number", written.strip('"'), 1)]
-    for unclear, expected in (("decimal", 1.234), ("thousands", 1234)):
+    for unclear in ".,":
+        expected = 1.234 if unclear in written else 1234
         read(line, unclear=unclear)
         assert connection.sql("SELECT qty_tonnes FROM own_rows").fetchall() == [(expected,)]
+
+
+def test_one_decimal_sign_for_the_file(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    """In "500,000" and "52.500" one of the signs is the decimal one."""
+    line = '2025-01,EU27_2020,CN,1,7604,"500,000",52.500'
+    rows = read(line)
+    assert part(rows, "unclear") == [("quantity", "52.500", 1), ("value", "500,000", 1)]
+    for unclear, expected in ((".", (500_000, 52.5)), (",", (500, 52_500))):
+        read(line, unclear=unclear)
+        assert connection.sql("SELECT value_eur, qty_tonnes FROM own_rows").fetchall() == [expected]
+
+
+@pytest.mark.parametrize("written", ["1.234.5", '"1,234.567.8"', '"12,34,5"', "5 t", "€5"])
+def test_figures_that_are_no_numbers(read: Callable[..., list[Row]], written: str) -> None:
+    rows = read(f"2025-01,EU27_2020,CN,1,7604,0.75,{written}")
+    assert [(code, n) for code, _, n in part(rows, "left out")] == [("number", 1)]
+
+
+@pytest.mark.parametrize(
+    ("name", "code"),
+    [
+        ("Congo (Kinshasa)", "CD"), ("Congo (Brazzaville)", "CG"), ("Congo", "CG"),
+        ("Congo - Kinshasa", "CD"), ("Guinea (Bissau)", "GW"), ("Samoa (American)", "AS"),
+        ("Türkiye (TR)", "TR"), ("Germany (from 1991)", "DE"), ("China (excl. Hong Kong)", "CN"),
+        ("Burma", "MM"), ("Korea (South)", "KR"), ("South Korea", "KR"), ("CN: China", "CN"),
+        ("NA", "NA"), ("Iran, Islamic Republic of", "IR"), ("EU15", "EU15"), ("EA20", "EA20"),
+        ("European Union (EU)", "EU27_2020"), ("European Union - 28 countries (2013-2020)", "EU28"),
+    ],
+)  # fmt: skip
+def test_names(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]], name: str, code: str
+) -> None:
+    rows = read(f'2025-01,EU27_2020,"{name}",1,7604,1,1')
+    assert [found for found, _, _ in part(rows, "partner")] == [code]
+    assert part(rows, "unknown") == []
+
+
+@pytest.mark.parametrize("name", ["Ireland (Northern)", "Samoa (US)", "Congo (CD)", "Asia"])
+def test_names_that_are_not_understood(read: Callable[..., list[Row]], name: str) -> None:
+    rows = read(f"2025-01,EU27_2020,{name},1,7604,1,1")
+    assert part(rows, "unknown") == [(name, None, 1)]
+    assert [found for found, _, _ in part(rows, "partner")] == [name]
+
+
+@pytest.mark.parametrize("name", ["N/A", "n.a.", "#N/A", "-"])
+def test_no_partner(read: Callable[..., list[Row]], name: str) -> None:
+    rows = read(f"2025-01,EU27_2020,{name},1,7604,1,1")
+    assert part(rows, "left out") == [("partner", name, 1)]
+
+
+def test_every_name_of_the_app(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    """The names and codes of Eurostat are read back, and no country is taken for a total."""
+    places = connection.sql("SELECT code, name FROM geo").fetchall()
+    ways = [written for code, name in places for written in (code, name, f"{code} - {name}")]
+    read(*(f'2025-01,EU27_2020,"{written}",1,7604,1,1' for written in ways))
+    wrong = connection.sql("""
+        SELECT geo.code, own_names.code FROM geo
+        JOIN own_names ON own_names.written IN (geo.code, geo.name, geo.code || ' - ' || geo.name)
+        WHERE own_names.is_total <> (geo.kind = 'total') OR own_names.code IS DISTINCT FROM geo.code
+    """).fetchall()
+    assert wrong == [("XM", "ME")]
+
+
+def test_different_totals_are_not_added_up(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    names = ("Asia total", "Total Europe", "World total", "Extra-EU28")
+    rows = read(*year("CN", "7604", 6), *(row for name in names for row in year(name, "7604", 10)))
+    totals = [row["code"] for row in rows if row["what"] == "partner" and row["note"] == "total"]
+    assert sorted(totals) == ["Asia total", "Extra-EU28", "Total Europe", "WORLD"]
+    assert ask(connection, "table")[-1]["amount"] == 72
+    assert ask(connection, "table", partners="WORLD")[-1]["amount"] == 120
+
+
+@pytest.mark.parametrize("name", ["EU27 total", "EU total", "EU15", "EA20", "Euro area", "EU28"])
+def test_a_total_is_not_a_member_state(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]], name: str
+) -> None:
+    lines = [
+        f"2025,{reporter},CN,1,7604,1,{tonnes}"
+        for reporter, tonnes in ((name, 100), ("DE", 60), ("Atlantis", 40))
+    ]
+    rows = read(*lines)
+    assert ask(connection, "table", reporter="members")[-1]["amount"] == 100
+    assert part(rows, "unknown reporter") == [("Atlantis", None, 1)]
+    compared = ask(connection, "table", reporter="members", by="reporter")
+    assert [(row["name"], row["amount"]) for row in compared[:2]] == [
+        ("Germany", 60),
+        ("Atlantis", 40),
+    ]
+
+
+def test_partner_with_a_comma(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]]
+) -> None:
+    read('2025,EU27_2020,"Atlantis, Republic of",1,7604,1,5', "2025,EU27_2020,CN,1,7604,1,7")
+    chosen = ask(connection, "table", partners="Atlantis, Republic of\x1fCN")
+    assert chosen[-1]["amount"] == 12
+    assert ask(connection, "table", partners="Atlantis, Republic of")[-1]["amount"] == 5
+
+
+def test_trade_that_only_one_measure_shows(read: Callable[..., list[Row]]) -> None:
+    rows = read("2025,EU27_2020,CN,1,76061110,100,", "2025,EU27_2020,TR,1,7606,,50")
+    assert {row["code"]: row["lost"] for row in rows if row["what"] == "level"}["8"] == 1
+
+
+@pytest.mark.parametrize(
+    ("written", "code"),
+    [
+        ("760612.9\u2060", "76061290"), ("760612.90", "76061290"), ("760410 Xrays", "760410"),
+        ("7604XXXX", "7604XXXX"), ("7604XX", "7604XX"), ("76XXXXXX - secret", "76XXXXXX"),
+    ],
+)  # fmt: skip
+def test_codes(
+    connection: duckdb.DuckDBPyConnection, read: Callable[..., list[Row]], written: str, code: str
+) -> None:
+    read(f"2025-01,EU27_2020,CN,1,{written},1,1")
+    assert connection.sql("SELECT product FROM own_rows").fetchall() == [(code,)]
 
 
 @pytest.mark.parametrize(

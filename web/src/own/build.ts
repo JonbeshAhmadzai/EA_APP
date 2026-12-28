@@ -829,7 +829,7 @@ async function concentration(ask: Ask, { options, labelOf }: Settings): Promise<
   if (total && number(total.share_hidden))
     quoter.add(
       (quote) =>
-        `For ${quote(total, 'share_hidden')}, the country is confidential. It is not in the index, so the real dependence can be higher.`,
+        `For ${quote(total, 'share_hidden')}, the file has no single country, for example because it is confidential. This part is not in the index, so the real dependence can be higher.`,
     );
   quoter.add(
     () =>

@@ -188,6 +188,7 @@ export default function GetData() {
       // The same way as a file that is plugged in, so that both give the same figures.
       await openFile(
         new File([liveCsv(result.rows, true)], liveName(result.query, 'csv'), { type: 'text/csv' }),
+        '.',
       );
       await navigate({ to: '/analysis/file' });
     }).finally(() => {

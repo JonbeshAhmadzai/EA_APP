@@ -278,8 +278,13 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    When only some months, one flow, one reporter or one group of partners has no rows, the page says so.
 7. **"Fastest growth" leaves out what is below 1% of the total** in both periods: there, any change is a large percentage.
 8. **A column whose unit isn't in its name is asked for,** and so is the direction of trade. A wrong guess would be wrong by a factor of 1,000.
-   The same goes for figures such as "1.234" when nothing else in the file shows which sign is the decimal one.
+   The same goes for the decimal sign, when no figure in the file shows it: "500,000" and "52.500" both can mean two things. The answer counts for
+   the whole file. This includes files with the app's own column names, because Excel saves a CSV the way it shows the figures.
 9. **ExcelJS reads the files,** as it already writes them. Dates, formulas and formatted text become plain text first, so Excel and CSV files take the
    same way.
-10. **The first level shown is the most detailed one that has all of the trade in the file.** A more detailed one can be chosen, and then the page says
-    which part isn't split.
+10. **The first level shown is the most detailed one that has the trade in the file,** up to 0.1% of it. The page always names the codes that
+    the chosen level leaves out, also when they are a small part.
+11. **A name is only shortened when it is clear what is left away:** a code ("China (CN)") or an addition ("Germany (from 1991)"). "Congo (Kinshasa)" is
+    not "Congo". Names that aren't understood are listed on the page, for partners and for reporters.
+12. **Totals never count as countries, and two different totals never as one.** "Asia total" keeps its own name. "EU15" or "Euro area" among the reporters
+    isn't a member state.

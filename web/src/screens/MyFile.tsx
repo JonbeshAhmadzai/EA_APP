@@ -83,11 +83,11 @@ const FIELD_NAMES: { field: Field; label: string }[] = [
   { field: 'description', label: 'Description (optional)' },
 ];
 
-/** "1,234" as 1.234 and as 1234. */
-const readingsOf = (figure: string) => ({
-  decimal: figure.replace(',', '.'),
-  thousands: figure.replace(/[.,]/, ''),
-});
+/** What "1,234" is with this decimal sign: "1.234" or "1234". */
+const readWith = (sign: string, figure: string) =>
+  figure.includes(sign)
+    ? figure.replace(',', '.').replace(/\.?0+$/, '')
+    : figure.replace(/[.,]/, '');
 
 /** Which column is which, when the app can't tell. */
 function Columns({ opened }: { opened: Opened }) {
@@ -121,8 +121,8 @@ function Columns({ opened }: { opened: Opened }) {
           <>
             {' '}
             <strong>
-              The figure “{opened.unclear}” can mean two things. Say which, because a mistake would
-              be a factor of 1,000.
+              The figure “{opened.unclear[0]}” can mean two things. Say which sign the file uses for
+              decimals, because a mistake would be a factor of 1,000.
             </strong>
           </>
         )}
@@ -167,15 +167,17 @@ function Columns({ opened }: { opened: Opened }) {
         )}
         {opened.unclear && (
           <Select
-            label={`What is ${opened.unclear}?`}
+            label="Decimal sign"
             value={mapping.unclear}
             options={[
               { value: '', label: 'Choose…' },
-              { value: 'decimal', label: `${readingsOf(opened.unclear).decimal} (with decimals)` },
-              {
-                value: 'thousands',
-                label: `${readingsOf(opened.unclear).thousands} (no decimals)`,
-              },
+              ...[
+                { value: '.', name: 'Dot' },
+                { value: ',', name: 'Comma' },
+              ].map(({ value, name }) => ({
+                value,
+                label: `${name}: ${(opened.unclear ?? []).map((figure) => `${figure} is ${readWith(value, figure)}`).join(', ')}`,
+              })),
             ]}
             onChange={(unclear) => {
               setMapping({ ...mapping, unclear: unclear as Mapping['unclear'] });
@@ -264,9 +266,9 @@ function remarks(profile: Profile, options: Options, opened: Opened): string[] {
           `Only the sheet “${opened.sheet}” is read. The file also has ${listed(opened.otherSheets, 4)}. To use them together, put their rows in one sheet.`,
         ]
       : []),
-    ...(here && losesTrade(here)
+    ...(here && lost
       ? [
-          `${shareText.format(here.lost)} of the trade in your file isn’t split into ${level} codes${lost ? ` (${listed(lost.codes.split(', '), 5)})` : ''}, so it is left out here. Choose a shorter level to have all of it.`,
+          `${losesTrade(here) ? shareText.format(here.lost) : 'A small part'} of the trade in your file isn’t split into ${level} codes (${listed(lost.codes.split(', '), 5)}), so it is left out here. Choose a shorter level to have all of it.`,
         ]
       : []),
     ...(here?.addedUp
@@ -282,6 +284,11 @@ function remarks(profile: Profile, options: Options, opened: Opened): string[] {
     ...(profile.unknown.length
       ? [
           `These partners aren’t known to the app, so each counts as a country: ${listed(profile.unknown, 5)}. If one is a total, the figures count twice: choose the partners yourself.`,
+        ]
+      : []),
+    ...(profile.unknownReporters.length
+      ? [
+          `These reporters aren’t known to the app, so each counts as a country: ${listed(profile.unknownReporters, 5)}. If one is a total, choose a reporter yourself.`,
         ]
       : []),
     ...profile.leftOut.map(({ what, rows, example }) =>
@@ -831,7 +838,7 @@ export default function MyFile() {
           </Button>
         }
       >
-        <Columns key={`${String(version)} ${opened.unclear ?? ''}`} opened={opened} />
+        <Columns key={`${String(version)} ${opened.unclear?.join(' ') ?? ''}`} opened={opened} />
       </Page>
     );
   // A new file starts with its own choices.

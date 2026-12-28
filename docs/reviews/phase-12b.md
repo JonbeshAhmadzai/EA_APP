@@ -20,4 +20,24 @@ difference. The problems were in reading files.
 
 ## Second check
 
+The reviewer checked `3727317` on 2026-12-29.
+
+**Second verdict: CHANGES REQUIRED.** The ten findings were fixed for the files in the report, except two leftovers in row 10, and the calculations were
+still right (530,786 comparisons, no difference). But the fixes brought new mistakes in reading files:
+
+| # | Severity | Finding | Now |
+|---|---|---|---|
+| 1 | should fix | One answer about "1.234" was used for two columns that need opposite answers | The app asks for the decimal sign of the file |
+| 2 | should fix | No question for files with the app's own column names | It asks there too. Only "Analyse this data" doesn't need it |
+| 3 | should fix | "+1,5" and "1,5E+06" were read with a decimal dot | Read with the right sign. A figure without the form of a number is left out and named |
+| 4 | should fix | "EU27 total", "EU15" or "Euro area" as a reporter counted as a member state | Recognised as totals. Unknown reporters are listed |
+| 5 | should fix | "Congo (Kinshasa)" became Congo, and "N/A" Namibia | Brackets are only left away when they hold a code or an addition. "N/A" is no partner |
+| 6 | minor | A small part could be left out at the first level without a notice | The codes are always named |
+| 7 | minor | Codes such as 760612.90 and "760410 Xrays"; subtotals of different areas; the sentence in Dependence; a column "MT" | Fixed. For "MT" the app asks for the unit |
+
+It also found that VALIDATION claimed a test for every finding, while rows 7, 8 and 9 of the first review and the `sep=` line had none. They have
+one now. After the changes, the reviewer's comparison was run again by the builder: 530,786 comparisons, no difference.
+
+## Third check
+
 Pending.

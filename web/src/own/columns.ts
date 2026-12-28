@@ -44,8 +44,8 @@ export interface Mapping {
   flow: string;
   valueUnit: string;
   quantityUnit: string;
-  /** What "1.234" means when nothing in the file shows it: 'decimal', 'thousands', or '' to ask. */
-  unclear: '' | 'decimal' | 'thousands';
+  /** The decimal sign, for when no figure in the file shows it. '' to ask. */
+  unclear: '' | '.' | ',';
 }
 
 /** Names that people and Eurostat give to columns, the best first. In small letters, without signs. */
@@ -139,7 +139,7 @@ export function quantityUnitOf(header: string): string | undefined {
 const MEASURES = {
   value: { is: /(^|_)(value|values|amount|[tkm]?eur|euros?)(_|$)/, unit: valueUnitOf },
   quantity: {
-    is: /(^|_)(quantity|qty|weight|volume|mass|tonnes?|tons?|t|kg|1?\d*kg|kt|kilotonnes?)(_|$)/,
+    is: /(^|_)(quantity|qty|weight|volume|mass|tonnes?|tons?|t|mt|kg|1?\d*kg|kt|kilotonnes?)(_|$)/,
     unit: quantityUnitOf,
   },
 };
@@ -179,15 +179,12 @@ export function guess(headers: string[]): { mapping: Mapping; sure: boolean } {
       clear &&= fitting.length === 1 && unit(best.header) !== undefined;
     }
   }
-  // The files of the app, and those of Eurostat, never separate thousands.
-  const isKnown =
-    Boolean(columns.figure) || (columns.value === 'value_eur' && columns.quantity === 'qty_tonnes');
   const mapping: Mapping = {
     columns,
     flow: '1',
     valueUnit: units.value,
     quantityUnit: units.quantity,
-    unclear: isKnown ? 'decimal' : '',
+    unclear: '',
   };
   return { mapping, sure: isComplete(mapping) && Boolean(columns.flow) && clear };
 }

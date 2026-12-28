@@ -918,6 +918,6 @@ top partners, country focus and more. "Similar to the IHS one": taken as Global 
 - Only one sheet of a workbook is read. The app names the others that look like data.
 - A partner name that the app doesn't know counts as a country. The app lists such names.
 
-**After the review** (`docs/reviews/phase-12b.md`), all ten findings are handled, each with a test in `test_own.py`, `own.test.ts` or `own.spec.ts`:
-units and number signs are asked for when they aren't clear, trade that a level leaves out is counted and named, missing years and months are
-named for each flow, reporter and group of partners, and totals with other names are recognised.
+**After the two checks of the reviewer** (`docs/reviews/phase-12b.md`), the findings are handled. Tests in `test_own.py`, `own.test.ts` and `own.spec.ts`
+cover units, the decimal sign, trade that a level leaves out, gaps, names and totals of partners and reporters, codes, several sheets, a `sep=`
+line, and partner names with a comma.

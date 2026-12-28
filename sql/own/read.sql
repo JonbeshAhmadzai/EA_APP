@@ -3,23 +3,24 @@
 -- A column that the file doesn't have is NULL. Eurostat's own files have one figure in each row, and
 -- `indicator` says which.
 -- $flow and $reporter are for files without these columns.
--- $unclear says what "1.234" and "1,234" mean when nothing else in the file shows it: 'decimal', 'thousands',
--- or '' to leave such rows out, so that the app can ask.
+-- $unclear is the decimal sign of the file, '.' or ',', for when no figure shows it: "1.234" and "1,234" can mean
+-- two things. With '' such rows are left out, so that the app can ask.
 -- A figure that ends in the sign U+2060 was a number in Excel, not text. So its dot is a decimal point.
 -- $value_factor turns the values into euros, and $quantity_factor the quantities into tonnes.
 -- Statements end with a semicolon at the end of a line.
-CREATE OR REPLACE TEMP MACRO own_plain(written) AS
-    regexp_replace(lower(regexp_replace(written, '\s*\(.*', '')), '[^\p{L}\p{N}]', '', 'g');
+CREATE OR REPLACE TEMP MACRO own_plain(written) AS regexp_replace(lower(written), '[^\p{L}\p{N}]', '', 'g');
 CREATE OR REPLACE TEMP TABLE own_aliases AS
 SELECT * FROM (VALUES
     ('turkey', 'TR'), ('czechrepublic', 'CZ'), ('usa', 'US'), ('unitedstatesofamerica', 'US'),
-    ('uk', 'GB'), ('greatbritain', 'GB'), ('southkorea', 'KR'), ('northkorea', 'KP'),
-    ('russia', 'RU'), ('vietnam', 'VN'), ('iran', 'IR'), ('iranislamicrep', 'IR'), ('syria', 'SY'),
-    ('moldova', 'MD'), ('venezuela', 'VE'), ('bolivia', 'BO'), ('tanzania', 'TZ'), ('laos', 'LA'),
-    ('uae', 'AE'), ('macedonia', 'MK'), ('el', 'GR')
+    ('uk', 'GB'), ('greatbritain', 'GB'), ('koreasouth', 'KR'), ('koreanorth', 'KP'),
+    ('vietnam', 'VN'), ('iran', 'IR'), ('iranislamicrep', 'IR'), ('moldova', 'MD'), ('venezuela', 'VE'),
+    ('bolivia', 'BO'), ('tanzania', 'TZ'), ('uae', 'AE'), ('macedonia', 'MK'), ('el', 'GR'),
+    ('congobrazzaville', 'CG'), ('republicofthecongo', 'CG'), ('congorepublic', 'CG'),
+    ('congokinshasa', 'CD'), ('congodr', 'CD'), ('drcongo', 'CD'), ('democraticrepublicofthecongo', 'CD'),
+    ('samoaamerican', 'AS'), ('usvirginislands', 'VI')
 ) AS aliases (name, code);
 
--- Each name of a country or area once, without spaces and signs.
+-- Each name of a country or area once, without spaces and signs: "Myanmar (Burma)", "Myanmar" and "Burma".
 CREATE OR REPLACE TEMP TABLE own_places AS
 WITH names AS (
     SELECT own_plain(code) AS name, code, 1 AS choice FROM geo
@@ -27,31 +28,79 @@ WITH names AS (
     SELECT name, code, 2 FROM own_aliases
     UNION ALL
     SELECT own_plain(name), code, 3 FROM geo
+    UNION ALL
+    SELECT own_plain(regexp_replace(name, '\s*\(.*', '')), code, 4 FROM geo
+    UNION ALL
+    SELECT own_plain(regexp_extract(name, '\(([^(),0-9]+)\)$', 1)), code, 5 FROM geo
+    WHERE regexp_matches(name, '\([^(),0-9]+\)$') AND NOT regexp_matches(name, '\(incl')
 )
 SELECT names.name, arg_min(names.code, (choice, names.code)) AS code FROM names GROUP BY names.name;
 
--- Totals have many names. None of them may be taken for a country.
-CREATE OR REPLACE TEMP MACRO own_total(plain) AS CASE
-    WHEN regexp_full_match(plain, '(extra(eu|european).*|(eu|europeanunion)(27|28)?(2020)?extra|ext(eu|ea).*|(outside|non)eu.*)')
+-- Totals have many names. None of them may be taken for a country, and two different ones never for the same:
+-- "Asia total" keeps its own name.
+CREATE OR REPLACE TEMP MACRO own_core(plain) AS
+    regexp_replace(plain, '^(sub)?totals?(of)?|(sub)?totals?$', '', 'g');
+CREATE OR REPLACE TEMP MACRO own_total(plain, written) AS CASE
+    WHEN plain IS NULL OR plain = '' THEN NULL
+    WHEN regexp_full_match(own_core(plain),
+        '|grand|sum|all|(w|the|whole)?world(wide)?|all(countries|partners|theworld|countriesoftheworld)') THEN 'WORLD'
+    WHEN regexp_full_match(own_core(plain), '(extra|ext|outside|outsidethe|non)(eu|europeanunion)(27)?(from)?(2020)?(countries|trade)?|(eu|europeanunion)(27)?(2020)?extra')
         THEN 'EXT_EU27_2020'
-    WHEN regexp_full_match(plain, '(intra(eu|european).*|(eu|europeanunion)(27|28)?(2020)?intra|int(eu|ea).*)')
+    WHEN regexp_full_match(own_core(plain), '(intra|int)(eu|europeanunion)(27)?(from)?(2020)?(countries|trade)?|(eu|europeanunion)(27)?(2020)?intra')
         THEN 'INT_EU27_2020'
-    WHEN regexp_full_match(plain, '(eu|europeanunion)28.*') THEN 'EU28'
-    WHEN regexp_full_match(plain, 'eu(27)?(2020)?|europeanunion.*') THEN 'EU27_2020'
-    WHEN regexp_full_match(plain, 'w?world.*|.*totals?|total.*|sum|all|all(countries|partners|theworld)')
-        THEN 'WORLD'
+    WHEN regexp_full_match(own_core(plain), '(eu|europeanunion)28.*') THEN 'EU28'
+    WHEN regexp_full_match(own_core(plain), '(eu)?(eu|europeanunion)(27)?(countries|memberstates|members)?(from)?(2020)?')
+        THEN 'EU27_2020'
+    -- Every other total, such as "EU15", "EA20", "Extra-EU28" or "Asia total".
+    WHEN own_core(plain) <> plain OR regexp_full_match(plain, 'eu\d\d.*|europeanunion.*|ea(\d\d.*)?|(euroarea|eurozone).*|(extra|ext|outside|non|intra|int)(eu|europeanunion|ea|euroarea)(\d.*|countries|extra|intra)?')
+        THEN trim(written)
 END;
 
-CREATE OR REPLACE TEMP MACRO own_figure(written) AS regexp_replace(written, '[\s '']', '', 'g');
+-- What each name in the file means. A part of a name is left away only when it is clear what it says: a code, as
+-- in "CN - China", "CN: China" and "China (CN)", or an addition, as in "Germany (from 1991)". So
+-- "Congo (Kinshasa)" isn't "Congo". A name that isn't understood has no code, and the app lists it.
+CREATE OR REPLACE TEMP TABLE own_names AS
+WITH names AS (
+    SELECT DISTINCT trim(unnest([partner, reporter, $reporter])) AS written FROM file_rows
+),
+parts AS (
+    SELECT written, regexp_extract(written, '^([A-Za-z]{2}\d*|[A-Za-z0-9]+_\w+|WORLD)\s*(:| - )\s*\S', 1) AS front,
+        regexp_extract(written, '^(.*?)\s*\((.*)\)$', 1) AS base,
+        regexp_extract(written, '^(.*?)\s*\((.*)\)$', 2) AS inside
+    FROM names WHERE written <> ''
+),
+codes AS (
+    SELECT written, coalesce(
+        whole_place.code, front_place.code,
+        CASE WHEN coalesce(inside_place.code, own_total(own_plain(inside), inside))
+            = coalesce(base_place.code, own_total(own_plain(base), base))
+            THEN coalesce(base_place.code, own_total(own_plain(base), base)) END,
+        CASE WHEN regexp_matches(lower(inside), '^\s*(from|since|until|before|after|incl|excl|without|\d{4})')
+            THEN base_place.code END,
+        own_total(own_plain(written), written), own_total(own_plain(front), front)) AS code
+    FROM parts
+    LEFT JOIN own_places AS whole_place ON whole_place.name = own_plain(written)
+    LEFT JOIN own_places AS front_place ON front_place.name = own_plain(front)
+    LEFT JOIN own_places AS base_place ON base_place.name = own_plain(base)
+    LEFT JOIN own_places AS inside_place ON inside_place.name = own_plain(inside)
+)
+SELECT written, codes.code,
+    coalesce(geo.kind = 'total', own_total(own_plain(codes.code), codes.code) IS NOT NULL) AS is_total
+FROM codes LEFT JOIN geo USING (code);
+
+CREATE OR REPLACE TEMP MACRO own_figure(written) AS
+    replace(regexp_replace(written, '[\s\p{Z}''’]', '', 'g'), '−', '-');
 -- The decimal sign that a figure itself shows: "0,75" and "1.234,5" have a comma, "0.75" and "1,234,567" a
 -- dot. "1,234" and "1.234" can mean two things, and "1234" shows nothing.
 CREATE OR REPLACE TEMP MACRO own_sign(f) AS CASE
     WHEN regexp_matches(f, '\x{2060}$') THEN NULL
-    WHEN regexp_full_match(f, '-?[1-9]\d{0,2}[.,]\d{3}') THEN 'unclear'
-    WHEN regexp_full_match(f, '-?[1-9]\d{0,2}(,\d{3}){2,}')
-        OR regexp_full_match(f, '-?[1-9]\d{0,2}(,\d{3})+\.\d*') OR regexp_full_match(f, '-?\d*\.\d+') THEN '.'
-    WHEN regexp_full_match(f, '-?[1-9]\d{0,2}(\.\d{3}){2,}')
-        OR regexp_full_match(f, '-?[1-9]\d{0,2}(\.\d{3})+,\d*') OR regexp_full_match(f, '-?\d*,\d+') THEN ','
+    WHEN regexp_full_match(f, '[+-]?[1-9]\d{0,2}[.,]\d{3}') THEN 'unclear'
+    WHEN regexp_full_match(f, '[+-]?[1-9]\d{0,2}(,\d{3}){2,}')
+        OR regexp_full_match(f, '[+-]?[1-9]\d{0,2}(,\d{3})+\.\d*')
+        OR regexp_full_match(f, '[+-]?\d*\.\d+([eE][+-]?\d+)?') THEN '.'
+    WHEN regexp_full_match(f, '[+-]?[1-9]\d{0,2}(\.\d{3}){2,}')
+        OR regexp_full_match(f, '[+-]?[1-9]\d{0,2}(\.\d{3})+,\d*')
+        OR regexp_full_match(f, '[+-]?\d*,\d+([eE][+-]?\d+)?') THEN ','
 END;
 -- What the clear figures of each column say, and those of the whole file. NULL when they disagree or are silent.
 CREATE OR REPLACE TEMP TABLE own_marks AS
@@ -74,24 +123,26 @@ SELECT
     (SELECT coalesce(bool_and(regexp_full_match(rtrim(trim(period), '⁠'), '\d{4}(\.0)?')), false) FROM file_rows
         WHERE trim(period) <> '' AND trim(product) <> '') AS yearly;
 
-CREATE OR REPLACE TEMP MACRO own_read_as(f, sign) AS try_cast(
-    CASE sign WHEN ',' THEN replace(replace(f, '.', ''), ',', '.') ELSE replace(f, ',', '') END AS DOUBLE);
+-- A figure that doesn't have the form of a number with this decimal sign stays unread. Without a sign, only whole
+-- numbers can be read.
+CREATE OR REPLACE TEMP MACRO own_read_as(f, sign) AS try_cast(CASE
+    WHEN regexp_full_match(f, '[+-]?\d+([eE][+-]?\d+)?') THEN f
+    WHEN sign = '.' AND regexp_full_match(f, '[+-]?(\d{1,3}(,\d{3})+|\d*)(\.\d*)?([eE][+-]?\d+)?')
+        THEN replace(f, ',', '')
+    WHEN sign = ',' AND regexp_full_match(f, '[+-]?(\d{1,3}(\.\d{3})+|\d*)(,\d*)?([eE][+-]?\d+)?')
+        THEN replace(replace(f, '.', ''), ',', '.')
+END AS DOUBLE);
 CREATE OR REPLACE TEMP MACRO own_number(f, column_sign, file_sign, unclear) AS CASE
     WHEN regexp_matches(f, '\x{2060}$') THEN try_cast(rtrim(f, '⁠') AS DOUBLE)
-    WHEN own_sign(f) = 'unclear' THEN CASE
-        WHEN coalesce(column_sign, file_sign) IS NOT NULL
-            THEN own_read_as(f, coalesce(column_sign, file_sign))
-        WHEN unclear = 'decimal' THEN try_cast(replace(f, ',', '.') AS DOUBLE)
-        WHEN unclear = 'thousands' THEN try_cast(regexp_replace(f, '[.,]', '') AS DOUBLE) END
-    ELSE own_read_as(f, coalesce(own_sign(f), '.'))
+    ELSE own_read_as(f, coalesce(nullif(own_sign(f), 'unclear'), column_sign, file_sign, nullif(unclear, '')))
 END;
 CREATE OR REPLACE TEMP MACRO own_months() AS
     ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 CREATE OR REPLACE TEMP MACRO own_empty(written) AS
     written IS NULL OR lower(trim(written)) IN ('', ':', '-', '–', 'n/a', 'na', 'null', 'nan');
--- "CN", "China", "CN - China" and "CN: China" are all China.
-CREATE OR REPLACE TEMP MACRO own_place(written) AS own_plain(
-    regexp_replace(written, '^\s*([A-Za-z0-9_]{2,})\s*(:| - )\s*\S.*$', '\1'));
+-- "NA" isn't here, because it is the code of Namibia.
+CREATE OR REPLACE TEMP MACRO own_nowhere(written) AS
+    written IS NULL OR lower(trim(written)) IN ('', ':', '-', '–', 'n/a', '#n/a', 'n.a.', 'n.a', 'null', 'nan', 'none');
 
 CREATE OR REPLACE TEMP TABLE own_read AS
 WITH written AS (
@@ -100,12 +151,13 @@ WITH written AS (
         CASE WHEN regexp_full_match(trim(period), '\d{4}\.1\x{2060}') THEN 'unclear'
             ELSE regexp_replace(rtrim(upper(trim(period)), '⁠'), '\.0$', '') END AS p,
         lower(trim(coalesce(nullif(rtrim(trim(flow), '⁠'), ''), $flow))) AS f,
-        coalesce(nullif(trim(reporter), ''), $reporter) AS r,
+        CASE WHEN own_nowhere(reporter) THEN $reporter ELSE trim(reporter) END AS r,
         nullif(regexp_replace(regexp_extract(
-            -- Excel drops the zero at the end of 7606.10.
+            -- Excel drops the zero at the end of 7606.10 and 760612.90.
             regexp_replace(regexp_replace(rtrim(upper(trim(product)), '⁠'), '^(\d+)\.0$', '\1'),
-                '^(\d{4}\.(\d|\d{3}))$', '\10'),
-            '^\d[\dX. ]*'), '[. ]', '', 'g'), '') AS digits,
+                '^(\d{4}\.(\d|\d{3})|\d{6}\.\d)$', '\10'),
+            -- Codes such as 7604XXXX are Eurostat's. The X of "760410 Xrays" isn't part of one.
+            '^\d[\d. ]*(XX+\b)?'), '[. ]', '', 'g'), '') AS digits,
         upper(split_part(trim(indicator), ':', 1)) AS i
     FROM file_rows
 ),
@@ -142,12 +194,11 @@ matched AS (
             WHEN regexp_full_match(f, '2|2\D.*|e|x|exp.*|disp.*') THEN '2' END AS way,
         -- Excel drops the zero at the start of a code.
         CASE WHEN length(digits) % 2 = 1 THEN '0' || digits ELSE digits END AS code,
-        coalesce(own_total(own_place(dated.r)), reporters.code) AS reporter_code,
-        coalesce(partners.code, own_total(own_place(dated.partner))) AS partner_code
+        reporters.code AS reporter_code, partners.code AS partner_code
     FROM dated
     CROSS JOIN own_marks
-    LEFT JOIN own_places AS reporters ON reporters.name = own_place(dated.r)
-    LEFT JOIN own_places AS partners ON partners.name = own_place(dated.partner)
+    LEFT JOIN own_names AS reporters ON reporters.written = trim(dated.r)
+    LEFT JOIN own_names AS partners ON partners.written = trim(dated.partner)
 ),
 numbers AS (
     SELECT *, own_number(v, value_sign, file_sign, $unclear) AS value_number,
@@ -157,7 +208,7 @@ numbers AS (
 )
 SELECT line, month, way AS flow, code AS product, nullif(trim(description), '') AS description,
     coalesce(reporter_code, trim(r)) AS reporter, coalesce(partner_code, trim(partner)) AS partner,
-    partner_code IS NULL AS is_unknown,
+    partner_code IS NULL AS is_unknown, reporter_code IS NULL AND r <> $reporter AS is_unknown_reporter,
     CASE WHEN i IS NULL THEN value_number * $value_factor::DOUBLE
         WHEN i = 'VALUE_IN_EUROS' THEN figure_number END AS value_eur,
     CASE WHEN i IS NULL THEN quantity_number * $quantity_factor::DOUBLE
@@ -167,7 +218,7 @@ SELECT line, month, way AS flow, code AS product, nullif(trim(description), '') 
         WHEN whole_year THEN 'whole year'
         WHEN way IS NULL THEN 'flow'
         WHEN code IS NULL OR length(code) NOT IN (2, 4, 6, 8) THEN 'product code'
-        WHEN coalesce(trim(partner), '') = '' THEN 'partner'
+        WHEN own_nowhere(partner) THEN 'partner'
         WHEN i NOT IN ('VALUE_IN_EUROS', 'QUANTITY_IN_100KG') THEN 'other unit'
         WHEN i IS NULL AND ((NOT own_empty(value) AND value_number IS NULL)
             OR (NOT own_empty(quantity) AND quantity_number IS NULL))
@@ -177,6 +228,7 @@ SELECT line, month, way AS flow, code AS product, nullif(trim(description), '') 
     END AS problem,
     CASE WHEN month IS NULL THEN period WHEN way IS NULL THEN flow
         WHEN code IS NULL OR length(code) NOT IN (2, 4, 6, 8) THEN product
+        WHEN own_nowhere(partner) THEN coalesce(partner, '')
         WHEN i IS NOT NULL THEN figure
         WHEN own_sign(v) = 'unclear' AND value_number IS NULL THEN value
         WHEN own_sign(q) = 'unclear' AND quantity_number IS NULL THEN quantity
@@ -211,8 +263,10 @@ parents AS (
         AND four.reporter = cells.reporter AND four.partner = cells.partner AND four.flow = cells.flow
     LEFT JOIN cells AS two ON two.product = left(cells.product, 2) AND two.period = cells.period
         AND two.reporter = cells.reporter AND two.partner = cells.partner AND two.flow = cells.flow
-)
-SELECT parents.*, CASE parents.partner WHEN 'EU28' THEN 'total' ELSE coalesce(geo.kind, 'country') END AS kind,
+),
+totals AS (SELECT DISTINCT code FROM own_names WHERE is_total)
+SELECT parents.*, CASE WHEN parents.partner IN (FROM totals) THEN 'total' ELSE coalesce(geo.kind, 'country') END AS kind,
+    CASE WHEN parents.reporter IN (FROM totals) THEN 'total' ELSE 'country' END AS reporter_kind,
     geo.trade_area,
     coalesce(regexp_replace(geo.name, '\s*\(.*', ''), parents.partner) AS partner_name,
     CASE parents.reporter WHEN 'EU27_2020' THEN 'EU27'

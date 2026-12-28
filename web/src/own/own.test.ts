@@ -100,6 +100,8 @@ describe('columns of a file', () => {
     expect(found('Tonnes_YoY', 'Net tonnes')).toEqual([undefined, 'Net tonnes', true]);
     expect(found('Value (EUR) 2024', 'Value (EUR) 2025')[2]).toBe(false);
     expect(found('Tonnes', 'Net weight (kg)')[2]).toBe(false);
+    // Metric or million tonnes?
+    expect(found('Value EUR', 'MT')).toEqual(['Value EUR', 'MT', false]);
   });
 });
 
@@ -121,7 +123,7 @@ const profile = profileOf([
   row('level', '4', null, 'added up'),
   row('level', '8'),
   row('flow', '1'),
-  row('reporter', 'EU27_2020', 'EU27'),
+  row('reporter', 'EU27_2020', 'EU27', 'total'),
   row('partner', 'TR', 'Türkiye', 'country'),
   row('partner', 'CN', 'China', 'country'),
   row('partner', 'EXT_EU27_2020', 'Extra-EU27', 'total'),
@@ -179,6 +181,17 @@ describe('options', () => {
     expect(withPartner(profile, ['CN'], ['CN', 'EXT_EU27_2020'])).toEqual(['EXT_EU27_2020']);
     expect(withPartner(profile, ['EXT_EU27_2020'], ['EXT_EU27_2020', 'TR'])).toEqual(['TR']);
     expect(withPartner(profile, ['CN', 'TR'], ['CN'])).toEqual(['CN']);
+  });
+
+  it('never takes a total for a member state', () => {
+    const reporters = (...codes: [string, string][]) => ({
+      ...profile,
+      reporters: codes.map(([code, note]) => ({ code, name: code, isTotal: note === 'total' })),
+    });
+    const first = (one: typeof profile) => optionsFor(analysisOf('partners'), one, {}).reporter;
+    expect(first(reporters(['DE', ''], ['EA20', 'total'], ['FR', '']))).toBe('members');
+    expect(first(reporters(['EA20', 'total'], ['FR', '']))).toBe('FR');
+    expect(first(reporters(['EA20', 'total'], ['EU15', 'total']))).toBe('EA20');
   });
 
   it('says what a file can’t answer', () => {
