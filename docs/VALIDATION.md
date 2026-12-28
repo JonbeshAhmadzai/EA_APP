@@ -408,7 +408,7 @@ for the review's findings.
 
 ---
 
-## Phase 6 — Publish the shared base   Status: IN PROGRESS
+## Phase 6 — Publish the shared base   Status: AWAITING REVIEW
 
 **Goal:** put the checked data online, so that a failed or interrupted update can never break the app.
 
@@ -421,3 +421,69 @@ for the review's findings.
 
 About 100 MB, or 10% of the 1 GB limit. Approved on 2026-12-28 by the builder, to whom Jonbesh had delegated
 this decision.
+
+### Gate
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Size projection within budget | **PASS**, 95.1 MB in reality, limit 1 GB on GitHub Pages |
+| 2 | Publishing the same months twice gives identical files | **PASS** |
+| 3 | A publish killed midway leaves the previous base valid | **PASS** for the base. There is no app yet to load it |
+| 4 | Checksums match, and tampering is detected | **PASS** |
+| 5 | A query for `hs2=76, year=2025` reads only those files | **PASS**, 1 of 36 |
+
+### Evidence
+
+**Full download,** one batch per year, 2018-01 to 2026-09: 9 batches, 504 of 504 chunks, 2 hours, no
+resume needed. Then `transform` on each, all exit 0. Summed over the nine years:
+```
+products: 22288630 totals match
+partners:  2253405 totals match
+members:   3583652 totals match
+rows:     12504390
+```
+
+**A second month against Eurostat's bulk file** (2024-06, `compare_facts_with_bulk.py`):
+```
+lines: 107130
+only_in_facts: 0
+only_in_bulk: 0
+largest_eur: 0.5
+largest_tonnes: 2.9103830456733704e-11
+```
+
+**Published twice.** SHA-256 of every file compared: only `manifest.json` differs, because it holds the build time.
+```
+$ uv run python -m comext_pipeline publish <the nine batches>
+2018-01 to 2026-09: 12504390 rows in 39 files, 95.1 MB
+```
+
+**Killed midway,** on a copy of the real base with changed 2024 figures, `kill -9` after 0.6 to 2.1 seconds:
+the manifest was the old one all six times and `verify` passed, also when 2 or 3 new files were already
+written. `test_interrupted_publish_leaves_the_previous_base` stops at every single write.
+
+**Tampered,** one byte changed in the same copy:
+```
+fact_trade/hs2=76/year=2025/part-e7c1a1ed7654e5e6.parquet doesn't match its checksum in the manifest
+```
+
+**Pruning,** `EXPLAIN ANALYZE` in DuckDB on the real base:
+```
+File Filters: (hs2 = 76)(year = 2025)
+Scanning Files: 1/36
+```
+
+**Online,** after `deploy_pages.sh`. Every file was downloaded again and compared with the manifest:
+```
+$ uv run python -m comext_pipeline verify https://jonbeshahmadzai.github.io/EA_APP/base/v1
+2018-01 to 2026-09: 12504390 rows in 39 files, 95.1 MB
+```
+A range request from another origin returns `206` with `access-control-allow-origin: *`.
+
+### Known limitations
+- `golden_check` is `not run` until Phase 7.
+- The raw files exist only on Jonbesh's computer until Phase 11 (`docs/DECISIONS.md`, Phase 6).
+- The live base has not been read from a browser yet. Phase 2 tested that with a file on the same host.
+
+### Date / commit SHA
+2026-12-28 / the commit that adds this section

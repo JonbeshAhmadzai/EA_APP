@@ -269,4 +269,6 @@ dims/products-{hash}.parquet, geo-{hash}.parquet, divisions-{hash}.parquet
   pages that are still open.
 - `golden_check` is `not run` until Phase 7 connects the golden values.
 - Files are sorted by reporter, code, partner, month and flow.
+- `hs2` and `year` come from the folder names, and DuckDB reads both as numbers. Pass
+  `hive_types = {'hs2': VARCHAR}` to get `hs2` as text, like the other codes.
 - `verify [FOLDER or URL]` compares every file with the manifest.
