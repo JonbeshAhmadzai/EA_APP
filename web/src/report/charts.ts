@@ -1,5 +1,5 @@
 /** Chart definitions. They hold figures from the report's rows, and never calculate any. */
-import { formatAmount, formatShare, type Measure } from '../analysis/format';
+import { formatAmount, formatShare, type ChartMeasure } from '../analysis/format';
 import type { Row } from '../analysis/queries';
 
 export interface Series {
@@ -8,21 +8,38 @@ export interface Series {
 }
 
 export type ChartSpec =
-  | { type: 'columns' | 'lines'; measure: Measure; categories: string[]; series: Series[] }
+  | { type: 'columns' | 'lines'; measure: ChartMeasure; categories: string[]; series: Series[] }
   | {
       type: 'average';
-      measure: Measure;
+      measure: ChartMeasure;
       categories: string[];
       monthly: Series;
       average: Series;
     }
   | { type: 'shares'; categories: string[]; series: Series[]; rest: Series }
-  | { type: 'bars'; measure: Measure; categories: string[]; values: (number | null)[] };
+  | { type: 'bars'; measure: ChartMeasure; categories: string[]; values: (number | null)[] };
 
 const number = (value: unknown) => (typeof value === 'number' ? value : null);
 export const values = (rows: Row[], column: string) => rows.map((row) => number(row[column]));
 
-export const unit = (measure: Measure) => (measure === 'value_eur' ? '€ thousand' : 'tonnes');
+const UNITS = { value_eur: '€ thousand', qty_tonnes: 'tonnes', eur_per_tonne: '€ per tonne' };
+export const unit = (measure: ChartMeasure) => UNITS[measure];
+
+/* eslint-disable app/no-figures -- pixels */
+/** In pixels. Bars keep their width, so more of them need more room. */
+export function chartHeight(spec: ChartSpec): number {
+  switch (spec.type) {
+    case 'columns':
+      return 80 + spec.categories.length * (spec.series.length > 1 ? 33 : 26);
+    case 'bars':
+      return Math.max(Math.min(60 + spec.categories.length * 28, 340), spec.categories.length * 24);
+    case 'shares':
+      return Math.max(240, 110 + spec.categories.length * 40);
+    default:
+      return 300;
+  }
+}
+/* eslint-enable app/no-figures */
 
 /** The ECharts options for a chart, in the colours of the current theme. */
 export function chartOption(spec: ChartSpec, token: (name: string) => string): object {
@@ -46,7 +63,7 @@ export function chartOption(spec: ChartSpec, token: (name: string) => string): o
       confine: true,
     },
   };
-  const amounts = (measure: Measure) => ({
+  const amounts = (measure: ChartMeasure) => ({
     type: 'value',
     name: unit(measure),
     nameTextStyle: { ...text, align: 'left' },

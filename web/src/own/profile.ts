@@ -1,0 +1,81 @@
+/** What a file has, from sql/own/profile.sql. */
+import type { Row } from '../analysis/queries';
+
+export type Kind = 'full' | 'ytd' | 'rolling' | 'half' | 'quarter' | 'month';
+interface Named {
+  code: string;
+  name: string;
+}
+export interface Period {
+  kind: Kind;
+  /** The first month, such as "2026-01-01". */
+  first: string;
+  label: string;
+}
+
+export interface Profile {
+  rows: number;
+  /** The first and last month, such as "2024-01". */
+  first: string;
+  last: string;
+  yearly: boolean;
+  /** Digits of the codes: "2", "4", "6" or "8". */
+  levels: { level: string; codes: number; addedUp: boolean }[];
+  /** Codes that a level has to leave out, because the file doesn't split them. */
+  notSplit: { level: string; codes: string }[];
+  flows: string[];
+  reporters: Named[];
+  /** Single countries, and totals such as "Extra-EU27". */
+  partners: (Named & { isTotal: boolean })[];
+  products: (Named & { level: string })[];
+  periods: Period[];
+  gaps: string[];
+  leftOut: { what: string; rows: number; example: string }[];
+  repeated: number;
+  hasValue: boolean;
+  hasQuantity: boolean;
+}
+
+const text = (value: Row[string] | undefined) => (typeof value === 'string' ? value : '');
+
+export function profileOf(rows: Row[]): Profile {
+  const all = (what: string) =>
+    rows
+      .filter((row) => row.what === what)
+      .map(({ code, name, n, note }) => ({
+        code: text(code),
+        name: text(name),
+        n: Number(n),
+        note: text(note),
+      }));
+  const [span] = all('span');
+  const measures = new Map(all('measure').map(({ code, n }) => [code, n > 0]));
+  const byName = (a: Named, b: Named) => a.name.localeCompare(b.name, 'en');
+  return {
+    rows: span?.n ?? 0,
+    first: span?.code ?? '',
+    last: span?.name ?? '',
+    yearly: span?.note === 'yearly',
+    levels: all('level').map(({ code, n, note }) => ({
+      level: code,
+      codes: n,
+      addedUp: note !== '',
+    })),
+    notSplit: all('not split').map(({ code, name }) => ({ level: code, codes: name })),
+    flows: all('flow').map(({ code }) => code),
+    reporters: all('reporter').toSorted(byName),
+    partners: all('partner')
+      .map((one) => ({ ...one, isTotal: one.note === 'total' }))
+      .toSorted(byName),
+    products: all('product').map((one) => ({ ...one, level: one.note })),
+    periods: all('period').map(({ code, name }) => {
+      const [kind = '', first = ''] = code.split(' ');
+      return { kind: kind as Kind, first, label: name };
+    }),
+    gaps: all('gap').map(({ name }) => name),
+    leftOut: all('left out').map(({ code, name, n }) => ({ what: code, example: name, rows: n })),
+    repeated: all('repeated')[0]?.n ?? 0,
+    hasValue: measures.get('value_eur') ?? false,
+    hasQuantity: measures.get('qty_tonnes') ?? false,
+  };
+}

@@ -116,3 +116,25 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
     </fieldset>
   );
 }
+
+interface CheckboxProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function Checkbox({ label, checked, onChange }: CheckboxProps) {
+  return (
+    <label className="flex w-fit cursor-pointer items-center gap-2 font-medium">
+      <input
+        type="checkbox"
+        className="size-4 accent-accent"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+      />
+      {label}
+    </label>
+  );
+}

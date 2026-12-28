@@ -180,7 +180,7 @@ export const ResultsGrid = () => (
         flow: '1',
         ...row,
       }))}
-      reporter
+      fields={['period', 'product', 'reporter', 'partner_name', 'qty_tonnes', 'value_eur', 'flags']}
     />
   </>
 );

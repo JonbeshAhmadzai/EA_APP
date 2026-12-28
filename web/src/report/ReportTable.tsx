@@ -90,7 +90,9 @@ export function ReportTable({ caption, nameHeader, columns, rows, marked = [], l
                 <th
                   scope="row"
                   className={cx(
-                    'sticky left-0 z-10 border-b border-line px-3 py-1.5 text-left whitespace-nowrap',
+                    'sticky left-0 z-10 border-b border-line px-3 py-1.5 text-left',
+                    // The description of a product.
+                    row.name.length > 45 ? 'max-w-96 min-w-72' : 'whitespace-nowrap',
                     row.kind === 'total'
                       ? 'bg-head font-semibold'
                       : 'bg-surface font-normal group-hover:bg-page',

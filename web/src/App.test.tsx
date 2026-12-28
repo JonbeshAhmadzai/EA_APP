@@ -18,7 +18,7 @@ it('shows the home screen, the sections and the package version', async () => {
   const title = await screen.findByRole('heading', { level: 1 }, { timeout: 4000 });
   expect(title.textContent).toContain('Sep 2026');
   expect(screen.getByRole('navigation', { name: 'Sections' }).querySelectorAll('a')).toHaveLength(
-    8,
+    9,
   );
   expect(screen.getByText(`Version ${pkg.version}`, { exact: false })).toBeTruthy();
 });

@@ -1,4 +1,5 @@
 import type { Letter } from '../reports/reports';
+import { FileDrop } from './FileDrop';
 import { Page } from './Page';
 import { ReportCards } from './ReportCards';
 
@@ -14,8 +15,28 @@ const HAS: Record<Letter, string> = {
 
 export function AnalysisHome() {
   return (
-    <Page title="Analysis" intro="Ready-made reports. Each one exports to Excel, with its charts.">
-      <ReportCards details={HAS} />
+    <Page
+      title="Analysis"
+      intro="Plug in a file and choose what you want to know, or open a ready-made report."
+    >
+      <div className="space-y-8">
+        <section aria-labelledby="own">
+          <h2 id="own" className="mb-3 text-lg">
+            Your own file
+          </h2>
+          <FileDrop />
+        </section>
+        <section aria-labelledby="ready">
+          <h2 id="ready" className="mb-1 text-lg">
+            Ready-made reports
+          </h2>
+          <p className="mb-3 text-muted">
+            From the figures that are already in the app. Each one exports to Excel, with its
+            charts.
+          </p>
+          <ReportCards details={HAS} />
+        </section>
+      </div>
     </Page>
   );
 }

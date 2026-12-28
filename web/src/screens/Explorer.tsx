@@ -71,6 +71,8 @@ const partnerOptions = [
   ...countryOptions.map((option) => ({ ...option, group: 'Countries' })),
 ];
 
+const FIELDS = ['period', 'product', 'partner_name', 'qty_tonnes', 'value_eur', 'flags'];
+
 /** More lines can't be told apart. */
 const MOST_LINES = 7;
 
@@ -343,7 +345,10 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
         </div>
         {view === 'grid' ? (
           <Suspense fallback={<Loading label="Preparing the table…" />}>
-            <Grid rows={data.rows} reporter={ran.reporter === MEMBERS} />
+            <Grid
+              rows={data.rows}
+              fields={ran.reporter === MEMBERS ? [...FIELDS, 'reporter'] : FIELDS}
+            />
           </Suspense>
         ) : (
           <ResultChart rows={data.rows} query={ran} />
