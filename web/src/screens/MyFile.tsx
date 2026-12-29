@@ -560,7 +560,7 @@ function Block({ block, title, file }: { block: ReportBlock; title: string; file
           <Chart
             title={chart.title}
             spec={chart.spec}
-            action={
+            action={(drawn) => (
               <Button
                 look="quiet"
                 square
@@ -569,13 +569,13 @@ function Block({ block, title, file }: { block: ReportBlock; title: string; file
                 onClick={() => {
                   void attempt(async () => {
                     const { saveChart } = await import('../own/export');
-                    await saveChart([title, block.title], chart.title, chart.spec, file);
+                    await saveChart([title, block.title], chart.title, drawn, file);
                   }, 'Picture saved in your downloads.');
                 }}
               >
                 <ImageDown aria-hidden />
               </Button>
-            }
+            )}
           />
         )}
         <div className="min-w-0 space-y-3">

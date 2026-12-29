@@ -14,6 +14,18 @@ import {
 } from '../data/codes';
 import { SUMMARY_BLOCKS, type Choice, type ReportDefinition } from './reports';
 
+/**
+ * A row for every code of a level, or one for each chosen product. 'detail' is CN8: addresses that people saved have it.
+ */
+export type Rows = 'detail' | 'HS6' | 'HS4' | 'HS2' | 'chosen';
+export const ROWS: { value: Rows; label: string }[] = [
+  { value: 'HS2', label: 'HS2' },
+  { value: 'HS4', label: 'HS4' },
+  { value: 'HS6', label: 'HS6' },
+  { value: 'detail', label: 'CN8' },
+  { value: 'chosen', label: 'Chosen' },
+];
+
 /** A query of Data explorer. */
 export interface Query {
   products: string[];
@@ -24,8 +36,7 @@ export interface Query {
   flow: 'import' | 'export';
   from: string;
   to: string;
-  /** A row for every detailed product, or one for each chosen product. */
-  rows: 'detail' | 'chosen';
+  rows: Rows;
   /** Shows the figures of one pull instead of the shared base. */
   pull?: number;
 }
@@ -65,6 +76,18 @@ export function readSearch(search: Record<string, unknown>): QuerySearch {
 const CODES = new Set(products.map(({ code }) => code));
 const PARTNERS = new Set([...countries.map(({ code }) => code), ...Object.keys(AREAS)]);
 
+const DIGITS = { HS2: 2, HS4: 4, HS6: 6 };
+/**
+ * The query with the codes that its rows have. A row for 7606 has all of 7606, also when only one of its products was
+ * chosen: with less, the row would look like the whole heading.
+ */
+export function byLevel<T extends Pick<Query, 'products' | 'rows'>>(query: T): T {
+  const { rows, products: chosen } = query;
+  if (rows === 'detail' || rows === 'chosen') return query;
+  const codes = detailedCodes(chosen).map((code) => code.slice(0, DIGITS[rows]));
+  return { ...query, products: [...new Set(codes)].toSorted() };
+}
+
 /** What is missing in the address has its default. Unknown codes are left out. */
 export function toQuery(search: QuerySearch): Query {
   const list = (value: string | undefined, known: Set<string>, missing: string[]) =>
@@ -82,7 +105,7 @@ export function toQuery(search: QuerySearch): Query {
     flow: search.flow === 'export' ? 'export' : 'import',
     from: search.from ?? START.from,
     to: search.to ?? START.to,
-    rows: search.rows === 'chosen' ? 'chosen' : 'detail',
+    rows: ROWS.find(({ value }) => value === search.rows)?.value ?? 'detail',
     ...(Number.isInteger(pull) && pull > 0 && { pull }),
   };
 }
@@ -132,7 +155,7 @@ export function describe({ products, partners, reporter, flow, from, to, rows }:
   const direction = flow === 'import' ? 'imports from' : 'exports to';
   const others = partners.length ? some(partners.map(partnerText), 'partners') : 'all partners';
   const months = isMonth(from) && isMonth(to) ? `${monthLabel(from)} to ${monthLabel(to)}` : '';
-  const kind = rows === 'chosen' ? ' (added up)' : '';
+  const kind = rows === 'chosen' ? ' (added up)' : rows === 'detail' ? '' : ` (by ${rows})`;
   return `${who}${direction} ${others}: ${some(products, 'products')}${kind}, ${months}`;
 }
 
@@ -173,7 +196,12 @@ export function breakdownOf(
 ): { choice: Partial<Choice>; wider: string[] } | undefined {
   const headings = new Set(query.products.map((product) => product.slice(0, 4)));
   const [heading] = headings;
-  if (headings.size !== 1 || !heading || query.reporter === MEMBERS || !CODES.has(heading))
+  if (
+    headings.size !== 1 ||
+    heading?.length !== 4 ||
+    query.reporter === MEMBERS ||
+    !CODES.has(heading)
+  )
     return undefined;
   const areas = new Set(query.partners.map(areaOf));
   const [area] = areas;

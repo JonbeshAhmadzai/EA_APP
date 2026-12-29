@@ -218,7 +218,7 @@ function Block({
     <Chart
       title={figure.title}
       spec={figure.spec}
-      action={
+      action={(drawn) => (
         <Button
           look="quiet"
           square
@@ -230,14 +230,14 @@ function Block({
               await exportChart(
                 [...nameParts(report, choice), block.title],
                 `${figure.title} (${settingsText(report, choice)})`,
-                figure.spec,
+                drawn,
               );
             }, 'Picture saved in your downloads.');
           }}
         >
           <ImageDown aria-hidden />
         </Button>
-      }
+      )}
     />
   );
   const tables = block.tables.map((table) => (

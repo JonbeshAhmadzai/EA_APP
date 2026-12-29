@@ -62,12 +62,12 @@ const columns: ColDef<GridRow>[] = [
     headerName: 'Flow',
     valueFormatter: ({ value }) => (value === 'import' ? 'Imports' : 'Exports'),
   },
-  { field: 'product', headerName: 'Product', filter: 'agTextColumnFilter' },
+  { field: 'product', headerName: 'Product', filter: 'agTextColumnFilter', minWidth: 122 },
   {
     field: 'description',
     headerName: 'Description',
     filter: 'agTextColumnFilter',
-    minWidth: 260,
+    minWidth: 200,
   },
   {
     field: 'reporter',

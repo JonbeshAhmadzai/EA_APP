@@ -1,6 +1,7 @@
 /** Excel files, laid out as in section 6.6 of the brief. */
 import type { Workbook, Worksheet } from 'exceljs';
 import { shownAmount, type Measure } from '../analysis/format';
+import { productText } from '../data/codes';
 import type { ExplorerRow } from '../reports/load';
 import type { BlockTable, ReportBlock } from '../report/build';
 import { chartImage, heightOf, WIDTH } from './image';
@@ -125,12 +126,18 @@ async function writeBlock(
   }
 }
 
-const DATA: { header: string; key: keyof ExplorerRow; width: number; numFmt?: string }[] = [
+const DATA: {
+  header: string;
+  key: keyof ExplorerRow | 'description';
+  width: number;
+  numFmt?: string;
+}[] = [
   { header: 'period', key: 'period', width: 10 },
   { header: 'reporter', key: 'reporter', width: 12 },
   { header: 'partner', key: 'partner', width: 9 },
   { header: 'partner_name', key: 'partner_name', width: 24 },
   { header: 'product_cn8', key: 'product', width: 13 },
+  { header: 'description', key: 'description', width: 50 },
   { header: 'hs4', key: 'hs4', width: 8 },
   { header: 'division', key: 'division', width: 16 },
   { header: 'flow', key: 'flow', width: 9 },
@@ -139,21 +146,35 @@ const DATA: { header: string; key: keyof ExplorerRow; width: number; numFmt?: st
   { header: 'flags', key: 'flags', width: 16 },
 ];
 
+/** Reports and older files have no descriptions. A heading isn't a CN8 code. */
+const dataColumns = (rows: ExplorerRow[], descriptions: boolean) =>
+  DATA.filter(({ key }) => descriptions || key !== 'description').map((column) =>
+    column.key === 'product' && rows.some(({ product }) => product.length < 8)
+      ? { ...column, header: 'product' }
+      : column,
+  );
+const describedRow = (row: ExplorerRow) => ({
+  ...row,
+  description: productText(row.product) ?? '',
+  flow: flowText(row.flow),
+});
+
 export const flowText = (flow: string) => (flow === '1' ? 'import' : 'export');
 
-function writeData(workbook: Workbook, rows: ExplorerRow[]) {
+function writeData(workbook: Workbook, rows: ExplorerRow[], descriptions: boolean) {
+  const columns = dataColumns(rows, descriptions);
   const sheet = workbook.addWorksheet('data', {
     views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }],
   });
-  sheet.columns = DATA.map(({ header, key, width, numFmt }) => ({
+  sheet.columns = columns.map(({ header, key, width, numFmt }) => ({
     header,
     key,
     width,
     ...(numFmt && { style: { numFmt } }),
   }));
-  for (const row of rows) sheet.addRow({ ...row, flow: flowText(row.flow) });
-  styleHeader(sheet, 1, DATA.length);
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: DATA.length } };
+  for (const row of rows) sheet.addRow(describedRow(row));
+  styleHeader(sheet, 1, columns.length);
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
 }
 
 function writeMetadata(workbook: Workbook, lines: [string, string][]) {
@@ -173,18 +194,26 @@ interface Contents {
   measure?: Measure;
   /** Undefined when there are too many. */
   rows: ExplorerRow[] | undefined;
+  descriptions?: boolean;
   metadata: [string, string][];
   source: string;
 }
 
 export async function workbookOf(contents: Contents): Promise<Blob> {
-  const { blocks = [], measure = 'qty_tonnes', rows, metadata, source } = contents;
+  const {
+    blocks = [],
+    measure = 'qty_tonnes',
+    rows,
+    metadata,
+    source,
+    descriptions = false,
+  } = contents;
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   workbook.created = new Date();
   for (const { block, sentences } of blocks)
     await writeBlock(workbook, block, measure, sentences, source);
-  if (rows) writeData(workbook, rows);
+  if (rows) writeData(workbook, rows, descriptions);
   writeMetadata(workbook, metadata);
   return new Blob([await workbook.xlsx.writeBuffer()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -236,16 +265,18 @@ export function csvText(columns: string[], rows: DataRow[]): Blob {
 }
 
 /** The same columns as the sheet `data`. Excel needs the first character to read accents. */
-export function csvOf(rows: ExplorerRow[]): Blob {
+export function csvOf(rows: ExplorerRow[], descriptions = false): Blob {
+  const columns = dataColumns(rows, descriptions);
   const text = (value: string | number | null) =>
     typeof value === 'string' && /[",\n]/.test(value)
       ? `"${value.replaceAll('"', '""')}"`
       : String(value ?? '');
-  const lines = rows.map((row) =>
-    DATA.map(({ key }) => text(key === 'flow' ? flowText(row.flow) : row[key])).join(),
-  );
+  const lines = rows.map((row) => {
+    const described = describedRow(row);
+    return columns.map(({ key }) => text(described[key])).join();
+  });
   return new Blob(
-    ['\uFEFF', [DATA.map(({ header }) => header).join(), ...lines, ''].join('\r\n')],
+    ['\uFEFF', [columns.map(({ header }) => header).join(), ...lines, ''].join('\r\n')],
     {
       type: 'text/csv;charset=utf-8',
     },

@@ -1,5 +1,6 @@
 -- Data explorer: one line per month, partner and chosen product. A chosen product can be a heading such as
--- '7604'. Its line adds up all of its 8-character codes.
+-- '7604', or a chapter such as '76'. Its line adds up all of its 8-character codes. The app also uses this for the
+-- levels HS2, HS4 and HS6.
 -- $codes is a comma-separated list of code beginnings.
 -- $partners is 'all', or a comma-separated list of partners and trade areas.
 -- $reporter is one reporter, or 'members' for every member state.
@@ -13,7 +14,8 @@ codes AS (
 )
 SELECT strftime(facts.period, '%Y-%m') AS period, facts.reporter, facts.partner,
     regexp_replace(geo.name, '\s*\(.*', '') AS partner_name,
-    codes.prefix AS product, left(codes.prefix, 4) AS hs4, any_value(facts.division) AS division,
+    codes.prefix AS product, CASE WHEN length(codes.prefix) >= 4 THEN left(codes.prefix, 4) END AS hs4,
+    CASE WHEN min(facts.division) = max(facts.division) THEN min(facts.division) END AS division,
     facts.flow, sum(facts.value_eur)::DOUBLE AS value_eur,
     round(sum(facts.qty_tonnes), 3) AS qty_tonnes,
     -- Hidden trade is only part of a sum.

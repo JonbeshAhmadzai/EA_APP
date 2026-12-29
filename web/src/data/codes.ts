@@ -72,6 +72,28 @@ export const codeOptions = [
   ...listed.filter(({ group }) => group.startsWith('Headings')),
   ...listed.filter(({ group }) => !group.startsWith('Headings')),
 ];
+const LEVEL_GROUPS: Record<string, string> = {
+  HS2: 'Chapters (HS2)',
+  HS4: 'Headings (HS4)',
+  HS6: 'Subheadings (HS6)',
+  CN8: 'Detailed products (CN8)',
+};
+/** Codes of every level, for Data explorer. */
+export const levelOptions = Object.entries(LEVEL_GROUPS).flatMap(([wanted, group]) =>
+  products
+    .filter(({ level, has_trade }) => level === wanted && has_trade)
+    .map(({ code, description }) => ({
+      value: code,
+      label: description,
+      short: code,
+      code,
+      group,
+    })),
+);
+/** Codes of which the shared base only has a part. */
+const PARTS: Record<string, string> = { 28: '281820', 2818: '281820', 26: '2606', 87: '8708' };
+export const partsText = (codes: string[]) =>
+  codes.flatMap((code) => (PARTS[code] ? [`${PARTS[code]} of ${code}`] : [])).join(', ');
 export const productOptions = [
   ...divisions.map(({ id, name, codes }) => ({
     value: id,

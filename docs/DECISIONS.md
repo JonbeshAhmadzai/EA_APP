@@ -289,3 +289,10 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
     One exception: in "CN - China" the code counts, without a check of the name after it.
 12. **Totals never count as countries, and two different totals never as one.** "Asia total" keeps its own name. "EU15" or "Euro area" among the reporters
     isn't a member state.
+
+## Phase 12c
+
+1. **A row of a product level in Data explorer is always the whole code.** Choosing 76061193 and HS4 gives all of 7606. With only the chosen part, the row would look
+   like the whole heading. "Chosen" still gives one row for exactly what was chosen. Where the shared base has only a part of a code (87 has only 8708), the page says so.
+2. **A chart only offers types that can't be misread.** A doughnut or treemap needs all of the trade in it, so "All others" is drawn too. Prices and negative figures are never
+   stacked. Lines of several countries have no figures written on them, because these would cover each other.

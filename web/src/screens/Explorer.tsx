@@ -11,13 +11,15 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import type { Measure } from '../analysis/format';
 import { monthLabel } from '../analysis/labels';
 import {
-  codeOptions,
+  levelOptions,
   countLabel,
   countryName,
   countryOptions,
   EXTRACTED,
   FIRST,
   LATEST,
+  partsText,
+  productText,
   reporterName,
 } from '../data/codes';
 import { useConnection } from '../data/connection';
@@ -44,12 +46,14 @@ import {
 import {
   AREAS,
   breakdownOf,
+  byLevel,
   describe,
   isOutside,
   isValid,
   MEMBERS,
   partnerText,
   queryReporters,
+  ROWS,
   sameQuery,
   toQuery,
   toSearch,
@@ -58,7 +62,7 @@ import {
 } from '../reports/query';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { Segmented, Select, TextField } from '../ui/Field';
+import { Checkbox, Segmented, Select, TextField } from '../ui/Field';
 import { Picker } from '../ui/Picker';
 import { ProblemNotice } from '../ui/ProblemNotice';
 import { Badge, Empty, Loading, Notice, SourceBadge } from '../ui/Status';
@@ -71,7 +75,18 @@ const partnerOptions = [
   ...countryOptions.map((option) => ({ ...option, group: 'Countries' })),
 ];
 
-const FIELDS = ['period', 'product', 'partner_name', 'qty_tonnes', 'value_eur', 'flags'];
+const FIELDS = [
+  'period',
+  'product',
+  'description',
+  'partner_name',
+  'qty_tonnes',
+  'value_eur',
+  'flags',
+];
+
+const withNames = (rows: ExplorerRow[]) =>
+  rows.map((row) => ({ ...row, description: productText(row.product) ?? '' }));
 
 /** More lines can't be told apart. */
 const MOST_LINES = 7;
@@ -176,6 +191,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
   const [refused, setRefused] = useState<Problem>();
   const cancel = useRef<AbortController>(undefined);
   const [exporting, setExporting] = useState(false);
+  const [descriptions, setDescriptions] = useState(true);
 
   const valid = isValid(ran);
   const own = ran.pull === undefined ? undefined : pulls.find(({ id }) => id === ran.pull);
@@ -194,7 +210,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           key: JSON.stringify(['explorer', explorerStep(ran), used.map(({ id }) => id)]),
           load: async () => {
             const count = await countRows(ran);
-            return { count, rows: count > MOST_ROWS ? [] : await loadRows(ran) };
+            return { count, rows: count > MOST_ROWS ? [] : withNames(await loadRows(ran)) };
           },
         },
   );
@@ -224,14 +240,15 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
   const formValid = isValid(query);
   const outside = formValid && isOutside(query);
   const uncovered = outside && mode ? missingMonths(query, pulls) : [];
-  const breakdown = breakdownOf(query);
+  const breakdown = breakdownOf(byLevel(query));
+  const parts = partsText(byLevel(ran).products);
 
   const run = () => {
     setAsking(false);
     setRefused(undefined);
     const controller = new AbortController();
     cancel.current = controller;
-    const asked = { ...query, pull: undefined };
+    const asked = { ...byLevel(query), pull: undefined };
     extract(asked, controller.signal, (done, all) => {
       setProgress({ done, all });
     })
@@ -326,6 +343,13 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
             </Notice>
           </div>
         )}
+        {parts && (
+          <div className="mb-3">
+            <Notice title="Only a part of these codes">
+              The app has {parts}. For all of it, use Get data.
+            </Notice>
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <Segmented
             hideLabel
@@ -347,7 +371,12 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
           <Suspense fallback={<Loading label="Preparing the table…" />}>
             <Grid
               rows={data.rows}
-              fields={ran.reporter === MEMBERS ? [...FIELDS, 'reporter'] : FIELDS}
+              fields={(ran.reporter === MEMBERS ? [...FIELDS, 'reporter'] : FIELDS).filter(
+                (field) =>
+                  (descriptions || field !== 'description') &&
+                  // Only confidential trade has flags.
+                  (field !== 'flags' || data.rows.some(({ flags }) => flags)),
+              )}
             />
           </Suspense>
         ) : (
@@ -363,7 +392,9 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
     setExporting(true);
     void attempt(async () => {
       const { exportQuery } = await import('../exports/report');
-      say(`Saved ${await exportQuery(ran, data.rows, used, kind)} in your downloads.`);
+      say(
+        `Saved ${await exportQuery(ran, data.rows, used, kind, descriptions)} in your downloads.`,
+      );
     }).finally(() => {
       setExporting(false);
     });
@@ -439,7 +470,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
         </>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
         <form
           aria-label="Query"
           className="h-fit space-y-3.5 rounded-md border border-line bg-surface p-4"
@@ -450,22 +481,31 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
         >
           <Picker
             label="Products"
-            options={codeOptions}
+            options={levelOptions}
             selected={query.products}
             onChange={(selected) => {
               change({ products: selected });
             }}
           />
           <Segmented
-            label="Rows"
+            label="Product level"
             value={query.rows}
-            options={[
-              { value: 'detail', label: 'Each CN8 code' },
-              { value: 'chosen', label: 'Added up' },
-            ]}
+            options={ROWS}
             onChange={(rows) => {
               change({ rows });
             }}
+          />
+          <p className="-mt-2 text-xs text-muted">
+            {query.rows === 'chosen'
+              ? 'One row for each product that you chose.'
+              : query.rows === 'detail'
+                ? 'One row for each CN8 code of your products.'
+                : `One row for each whole ${query.rows} code that your products belong to.`}
+          </p>
+          <Checkbox
+            label="With product descriptions"
+            checked={descriptions}
+            onChange={setDescriptions}
           />
           <Picker
             label="Partners"
@@ -535,7 +575,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
                 !formValid || offline || !mode || query.reporter === MEMBERS || Boolean(progress)
               }
               onClick={() => {
-                if (tooLarge(query))
+                if (tooLarge(byLevel(query)))
                   say('That is too much for one extract. Choose fewer products or months.');
                 else setAsking(true);
               }}
@@ -585,7 +625,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
       >
         <dl className="grid grid-cols-[6rem_1fr] gap-y-1">
           <dt className="text-muted">Products</dt>
-          <dd>{query.products.join(', ')}</dd>
+          <dd>{byLevel(query).products.join(', ')}</dd>
           <dt className="text-muted">Partners</dt>
           <dd>{query.partners.map(partnerText).join(', ') || 'All partners'}</dd>
           <dt className="text-muted">Reporter</dt>

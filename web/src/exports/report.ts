@@ -115,6 +115,7 @@ export async function exportQuery(
   rows: ExplorerRow[],
   pulls: Pull[],
   kind: 'csv' | 'xlsx',
+  descriptions: boolean,
 ): Promise<string> {
   const warning = incomplete(query, pulls);
   const name = fileName(
@@ -139,7 +140,12 @@ export async function exportQuery(
     ],
     pulls,
   );
-  save(name, kind === 'csv' ? csvOf(rows) : await workbookOf({ rows, metadata, source: SOURCE }));
+  save(
+    name,
+    kind === 'csv'
+      ? csvOf(rows, descriptions)
+      : await workbookOf({ rows, descriptions, metadata, source: SOURCE }),
+  );
   await logExport(name);
   return name;
 }

@@ -13,7 +13,7 @@ import {
 } from '../data/codes';
 import { answer, type Need } from '../data/engine';
 import type { Pull } from '../data/workspace';
-import type { Query } from './query';
+import { byLevel, type Query } from './query';
 import { SUMMARY_BLOCKS, TOP_N, WATCH_LIST, type Choice, type ReportDefinition } from './reports';
 
 export const FLOWS = { import: '1', export: '2' };
@@ -124,8 +124,9 @@ export interface ExplorerRow {
   partner: string;
   partner_name: string;
   product: string;
-  hs4: string;
-  division: string;
+  /** Empty for a chapter, which has several. */
+  hs4: string | null;
+  division: string | null;
   flow: string;
   value_eur: number | null;
   qty_tonnes: number | null;
@@ -133,10 +134,10 @@ export interface ExplorerRow {
 }
 
 export function explorerStep(query: Query): Step {
-  const { products, partners, reporter, flow, from, to, rows, pull } = query;
+  const { products, partners, reporter, flow, from, to, rows, pull } = byLevel(query);
   return {
     id: 'rows',
-    view: rows === 'chosen' ? 'trade_totals' : 'trade_rows',
+    view: rows === 'detail' ? 'trade_rows' : 'trade_totals',
     parameters: {
       codes: products.join(),
       partners: partners.join() || 'all',
@@ -215,12 +216,12 @@ function lacking(
  * over such months would look right but be too low.
  */
 export const missingMonths = (query: Query, pulls: Pull[]) =>
-  lacking(query, outsideOf(query), pulls, hasMonth);
+  lacking(byLevel(query), outsideOf(query), pulls, hasMonth);
 
 /** Whether a pull was extracted for all of a query. */
 export const covers = (pull: Pull, query: Query) =>
   !lacking(
-    query,
+    byLevel(query),
     monthsOf(query.from, query.to),
     [pull],
     ({ first, last }, month) => first <= month && month <= last,
@@ -229,7 +230,7 @@ export const covers = (pull: Pull, query: Query) =>
 /** The pulls that give figures to a query. For each month, code and partner, that is the newest that has it. */
 export function pullsFor(query: Query, pulls: Pull[]): Pull[] {
   if (query.pull !== undefined) return pulls.filter(({ id }) => id === query.pull);
-  const codes = detailedCodes(query.products);
+  const codes = detailedCodes(byLevel(query).products);
   const { partners } = query;
   const asked = (partner: string) =>
     !partners.length || partners.includes(partner) || partners.includes(areaOf(partner));

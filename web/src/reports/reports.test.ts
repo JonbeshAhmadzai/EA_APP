@@ -17,6 +17,7 @@ import {
 import {
   breakdownOf,
   describe as say,
+  byLevel,
   isOutside,
   isValid,
   queryOf,
@@ -174,6 +175,23 @@ describe('a query of Data explorer', () => {
   it('is the same in another order, but not with another kind of rows', () => {
     expect(sameQuery(START, { ...START, products: START.products.toReversed() })).toBe(true);
     expect(sameQuery(START, { ...START, rows: 'chosen' })).toBe(false);
+  });
+
+  it('has whole codes of a level, also when only a part was chosen', () => {
+    const at = (rows: Query['rows'], ...products: string[]) =>
+      byLevel({ ...START, rows, products }).products;
+    expect(at('HS4', '76061193', '76061292')).toEqual(['7606']);
+    expect(at('HS2', '7604', '8708')).toEqual(['76', '87']);
+    expect(at('HS6', '7601')).toContain('760110');
+    expect(at('detail', '76061193')).toEqual(['76061193']);
+    expect(at('chosen', '76061193')).toEqual(['76061193']);
+    expect(explorerStep({ ...START, rows: 'HS4' })).toMatchObject({
+      view: 'trade_totals',
+      parameters: { codes: '7606' },
+    });
+    expect(toQuery({ rows: 'HS4' }).rows).toBe('HS4');
+    // A chapter has no report of its own.
+    expect(breakdownOf(byLevel({ ...START, rows: 'HS2' }))).toBeUndefined();
   });
 
   it('says what it is about', () => {

@@ -254,6 +254,7 @@ async function ranking(ask: Ask, { options }: Settings, by: By): Promise<ReportB
             name,
             values: lastOf(rows, 'item', first).map((row) => number(row.amount)),
           })),
+          rest: number(lastOf(rows, 'rest', last)[0]?.amount),
         },
       },
       findings: quoter.findings,
