@@ -1,5 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { monthLabel } from '../analysis/labels';
 import { useSettings } from '../design/theme';
@@ -15,7 +15,7 @@ import { Meter, Notice } from '../ui/Status';
 import { Onboarding } from './Onboarding';
 import { WIDTH } from './Page';
 import { Search } from './Search';
-import { SECTIONS } from './sections';
+import { GROUPS } from './sections';
 
 /** Why the workspace is not kept, and what to do. */
 const NOT_SAVED = {
@@ -33,11 +33,84 @@ const NOT_SAVED = {
   },
 };
 
-const RAIL =
-  'flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs leading-tight text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav';
+const ITEM =
+  'flex items-center rounded-lg text-nav-muted hover:bg-nav-hover hover:text-on-nav focus-visible:outline-on-nav aria-[current=page]:bg-nav-current aria-[current=page]:font-semibold aria-[current=page]:text-on-nav';
+const SLIM = 'flex-col gap-1 px-1 py-2 text-center text-xs leading-tight';
+const OPEN = 'gap-3 px-3 py-2';
+
+function Menu() {
+  const { menuOpen: open, setMenuOpen } = useSettings();
+  const Fold = open ? PanelLeftClose : PanelLeftOpen;
+  return (
+    <div
+      className={cx(
+        'sticky top-0 z-40 flex h-screen flex-col overflow-y-auto bg-nav pb-2 text-on-nav',
+        open ? 'px-3' : 'px-1.5',
+      )}
+    >
+      <Link
+        to="/"
+        aria-label={open ? undefined : 'Comext Aluminium Trade'}
+        className={cx(
+          'flex h-12 shrink-0 items-center gap-2.5 rounded-lg focus-visible:-outline-offset-2 focus-visible:outline-on-nav',
+          open ? 'px-2' : 'justify-center',
+        )}
+      >
+        <Mark />
+        {open && (
+          <span className="leading-tight font-semibold [font-stretch:112%]">
+            Comext <span className="block text-xs font-normal text-nav-muted">Aluminium Trade</span>
+          </span>
+        )}
+      </Link>
+      <nav aria-label="Sections" className="flex-1 pt-1">
+        {GROUPS.map(({ name, sections }, index) => (
+          <div
+            key={name}
+            role="group"
+            aria-label={name}
+            className={cx(
+              'space-y-0.5',
+              index > 0 && (open ? 'mt-4' : 'mt-1.5 border-t border-nav-hover pt-1.5'),
+            )}
+          >
+            {open && (
+              <p aria-hidden className="px-3 pb-1 text-xs text-nav-muted">
+                {name}
+              </p>
+            )}
+            {sections.map(({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                activeOptions={{ exact: to === '/' }}
+                className={cx(ITEM, open ? OPEN : SLIM)}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden />
+                {label}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <button
+        type="button"
+        aria-label={open ? undefined : 'Wide menu'}
+        title={open ? undefined : 'Wide menu'}
+        className={cx(ITEM, 'mt-2', open ? OPEN : 'justify-center py-2')}
+        onClick={() => {
+          setMenuOpen(!open);
+        }}
+      >
+        <Fold className="size-5 shrink-0" aria-hidden />
+        {open && 'Slim menu'}
+      </button>
+    </div>
+  );
+}
 
 export function Shell() {
-  const { theme, setTheme } = useSettings();
+  const { theme, setTheme, menuOpen } = useSettings();
   const { offline } = useConnection();
   const { message } = useMessage();
   const { mode, used, quota } = useWorkspace();
@@ -45,38 +118,28 @@ export function Shell() {
   const dark = theme === 'dark';
 
   return (
-    <div className="grid min-h-screen grid-cols-[5.5rem_minmax(0,1fr)]">
+    <div
+      className={cx(
+        'grid min-h-screen',
+        menuOpen ? 'grid-cols-[13.5rem_minmax(0,1fr)]' : 'grid-cols-[5.5rem_minmax(0,1fr)]',
+      )}
+    >
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:p-2"
       >
         Skip to the content
       </a>
-      <div className="sticky top-0 z-40 flex h-screen flex-col overflow-y-auto bg-nav px-1.5 pb-2 text-on-nav">
-        <div className="grid h-12 shrink-0 place-items-center" aria-hidden>
-          <Mark />
-        </div>
-        <nav aria-label="Sections" className="flex flex-1 flex-col gap-1 pt-1">
-          {SECTIONS.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              activeOptions={{ exact: to === '/' }}
-              className={cx(RAIL, to === '/status' && 'mt-auto')}
-            >
-              <Icon className="size-5" aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <Menu />
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-40 flex h-12 items-center gap-6 border-b border-line bg-surface px-6">
-          <p className="font-semibold whitespace-nowrap [font-stretch:112%]">
-            Comext Aluminium Trade
-          </p>
-          <div className="flex flex-1 justify-center">
+          {!menuOpen && (
+            <p className="font-semibold whitespace-nowrap [font-stretch:112%]">
+              Comext Aluminium Trade
+            </p>
+          )}
+          <div className={cx('flex flex-1', !menuOpen && 'justify-center')}>
             <Search />
           </div>
           <div className="flex items-center gap-2">
@@ -106,7 +169,7 @@ export function Shell() {
             </Notice>
           </div>
         )}
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main id="main" tabIndex={-1} className="@container min-w-0 flex-1 outline-none">
           <Outlet />
         </main>
         <footer className="sticky bottom-0 z-30 flex h-7 items-center gap-5 border-t border-line bg-surface px-6 text-xs whitespace-nowrap text-muted">
@@ -154,6 +217,10 @@ export function Shell() {
         }
       >
         <ul className="list-disc space-y-1 pl-5">
+          <li>
+            A new look: a menu that opens, a clearer Home and report cards that show the report.
+          </li>
+          <li>Choose HS2, HS4, HS6 or CN8 in Data explorer, and how every chart is drawn.</li>
           <li>Seven ready-made reports, with charts and key findings.</li>
           <li>
             Trade data from {monthLabel(FIRST)} to {monthLabel(LATEST)}.

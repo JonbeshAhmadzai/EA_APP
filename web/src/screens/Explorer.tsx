@@ -67,6 +67,7 @@ import { Picker } from '../ui/Picker';
 import { ProblemNotice } from '../ui/ProblemNotice';
 import { Badge, Empty, Loading, Notice, SourceBadge } from '../ui/Status';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 const Grid = lazy(() => import('../ui/Grid'));
 
@@ -135,7 +136,7 @@ function ResultChart({ rows, query }: ChartProps) {
     [rows, members, partner, product, measure],
   );
   return (
-    <div className="space-y-3 rounded-md border border-line bg-surface p-4">
+    <div className="space-y-3 rounded-lg border border-line bg-surface p-4 shadow-xs">
       <div className="flex flex-wrap items-end gap-4">
         <Select
           label="Product"
@@ -402,6 +403,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
 
   return (
     <Page
+      icon={<SectionIcon to="/explorer" />}
       title="Data explorer"
       intro="Choose products, countries and months."
       actions={
@@ -473,7 +475,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
       <div className="grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
         <form
           aria-label="Query"
-          className="h-fit space-y-3.5 rounded-md border border-line bg-surface p-4"
+          className="h-fit space-y-3.5 rounded-lg border border-line bg-surface p-4 shadow-xs"
           onSubmit={(event) => {
             event.preventDefault();
             show({ ...query, pull: undefined });

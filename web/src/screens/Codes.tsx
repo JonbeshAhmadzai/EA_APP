@@ -4,6 +4,7 @@ import { Segmented, TextField } from '../ui/Field';
 import { Badge, Empty } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 /** Deeper codes stand further to the right. */
 const INDENT: Record<string, string> = { HS4: '0.5rem', HS6: '1rem', CN8: '1.5rem' };
@@ -22,7 +23,11 @@ export function Codes() {
   const count = kind === 'products' ? foundProducts.length : foundCountries.length;
 
   return (
-    <Page title="Code browser" intro="Every product code and country in the app.">
+    <Page
+      icon={<SectionIcon to="/codes" />}
+      title="Code browser"
+      intro="Every product code and country in the app."
+    >
       <div className="mb-3 flex flex-wrap items-end gap-4">
         <TextField
           label="Search by code or word"

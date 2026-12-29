@@ -28,12 +28,10 @@ const LOOKS: Record<Letter, { icon: typeof Flag; fill: string }> = {
 interface Props {
   /** Without a letter: Data explorer. */
   letter?: Letter;
-  /** The coloured side of a card, instead of a square. */
-  side?: boolean;
   small?: boolean;
 }
 
-export function ReportIcon({ letter, side, small }: Props) {
+export function ReportIcon({ letter, small }: Props) {
   const { icon: Icon, fill } = letter
     ? LOOKS[letter]
     : { icon: Table2, fill: 'bg-nav text-on-nav' };
@@ -42,9 +40,7 @@ export function ReportIcon({ letter, side, small }: Props) {
       aria-hidden
       className={cx(
         'grid shrink-0 place-items-center',
-        small ? 'size-7 rounded-md [&_svg]:size-4' : '[&_svg]:size-5',
-        side && 'w-12 self-stretch',
-        !side && !small && 'size-10 rounded-lg',
+        small ? 'size-7 rounded-md [&_svg]:size-4' : 'size-10 rounded-lg [&_svg]:size-5',
         fill,
       )}
     >

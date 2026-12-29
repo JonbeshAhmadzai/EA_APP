@@ -295,9 +295,9 @@ function Block({
         )}
       </h2>
       {block.chartFirst ? (
-        <div className="grid gap-x-6 gap-y-5 p-5 min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-x-6 gap-y-5 p-5 @min-[83rem]:grid-cols-[minmax(0,1fr)_20rem]">
           {chart}
-          <div className="min-[1440px]:col-start-2 min-[1440px]:row-span-2 min-[1440px]:row-start-1">
+          <div className="@min-[83rem]:col-start-2 @min-[83rem]:row-span-2 @min-[83rem]:row-start-1">
             {findings}
           </div>
           <div className="min-w-0 space-y-5">{tables}</div>
@@ -307,12 +307,12 @@ function Block({
           className={cx(
             'grid gap-x-6 gap-y-5 p-5',
             chart
-              ? 'min-[1440px]:grid-cols-[minmax(0,1fr)_25rem]'
-              : 'min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]',
+              ? '@min-[83rem]:grid-cols-[minmax(0,1fr)_25rem]'
+              : '@min-[83rem]:grid-cols-[minmax(0,1fr)_20rem]',
           )}
         >
           <div className="min-w-0 space-y-5">{tables}</div>
-          <div className={cx(chart && 'min-[1440px]:col-span-2 min-[1440px]:row-start-2')}>
+          <div className={cx(chart && '@min-[83rem]:col-span-2 @min-[83rem]:row-start-2')}>
             {findings}
           </div>
           {chart}

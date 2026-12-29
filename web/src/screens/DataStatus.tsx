@@ -5,6 +5,7 @@ import { isLate, lastRefresh, revisedText } from '../data/refreshes';
 import { Notice } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 const CHAPTERS: Record<string, string> = {
   '26': 'Bauxite (2606)',
@@ -36,7 +37,11 @@ export function DataStatus() {
     ['Size', `${sizeLabel(total(files, 'bytes'))} in ${String(files.length)} files`],
   ];
   return (
-    <Page title="Data status" intro="What is in the shared base, and how it was checked.">
+    <Page
+      icon={<SectionIcon to="/status" />}
+      title="Data status"
+      intro="What is in the shared base, and how it was checked."
+    >
       <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="base">
           <h2 id="base" className="mb-2 text-lg">

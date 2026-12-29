@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 const WORDS: [string, ReactNode][] = [
   ['CN8', 'The EU’s 8-digit product code. 76042910 is one kind of aluminium bar or profile.'],
@@ -24,7 +25,7 @@ const WORDS: [string, ReactNode][] = [
 
 export function Help() {
   return (
-    <Page title="Help">
+    <Page icon={<SectionIcon to="/help" />} title="Help">
       <div className="grid gap-x-12 gap-y-8 xl:grid-cols-2">
         <div className="space-y-8">
           <section aria-labelledby="start">

@@ -56,6 +56,7 @@ import { ProblemNotice } from '../ui/ProblemNotice';
 import { Empty, Loading, Notice } from '../ui/Status';
 import { FileDrop } from './FileDrop';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 const ICONS: Record<AnalysisId, typeof Flag> = {
   overview: FileChartColumn,
@@ -808,6 +809,7 @@ function Analyse({
 
 const Start = ({ children }: { children?: ReactNode }) => (
   <Page
+    icon={<SectionIcon to="/analysis" />}
     title="Analyse your file"
     intro="From an Excel or CSV file to tables, charts and an Excel report."
   >

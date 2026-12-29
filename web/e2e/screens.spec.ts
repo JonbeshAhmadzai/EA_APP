@@ -40,6 +40,7 @@ const SCREENS = {
   codes: '/codes',
   status: '/status',
   help: '/help',
+  login: '/login',
 };
 /** `SCREENSHOTS=1 pnpm test:e2e` makes pictures. Some of their figures are invented, so they are not kept. */
 const FOLDER = here('../test-data/pictures/');
@@ -59,7 +60,7 @@ for (const theme of THEMES) {
   for (const names of [
     ['home', 'extract', 'file', 'explorer', 'analysis', 'workspace', 'presets'],
     ['report-a', 'report-b', 'report-c', 'report-d'],
-    ['report-e', 'report-f', 'report-g', 'codes', 'status', 'help'],
+    ['report-e', 'report-f', 'report-g', 'codes', 'status', 'help', 'login'],
   ] as const)
     test(`every screen is accessible, ${theme}: ${names.join(', ')}`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -680,4 +681,55 @@ test.describe('component gallery', () => {
       }
     });
   }
+});
+
+test('the menu opens, stays open, and leaves room for a report', async ({ page }) => {
+  await open(page, '/analysis/division_summary');
+  await page.getByRole('button', { name: 'Wide menu' }).click();
+  await expect(page.getByText('About the data')).toBeVisible();
+  await expectAccessible(page, 'wide menu');
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole('button', { name: 'Slim menu' })).toBeVisible();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  // Nothing sticks out of the window.
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(over).toBe(0);
+  await page.getByRole('link', { name: 'Get data' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Get data');
+});
+
+test('an example fills in the form of Get data, and asks Eurostat nothing', async ({ page }) => {
+  await open(page, '/extract');
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('ec.europa.eu')) asked.push(request.url());
+  });
+  await page.getByRole('button', { name: /^Foil from China and Türkiye/ }).click();
+  await expect(page.getByRole('radio', { name: 'HS6' })).toBeChecked();
+  await expect(page.getByRole('button', { name: /^Products/ })).toContainText('7607');
+  await expect(page.getByRole('button', { name: /^Partners/ })).toContainText('China');
+  await expect(page.getByRole('button', { name: 'Get data from Eurostat' })).toBeEnabled();
+  await page.getByRole('button', { name: /^All aluminium, by heading/ }).click();
+  await expect(page.getByRole('button', { name: /^Partners/ })).toContainText('All partners');
+  await expect(page.getByRole('button', { name: 'Get data from Eurostat' })).toBeEnabled();
+  expect(asked).toEqual([]);
+});
+
+test('the login page says that accounts are not connected, and sends nothing', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('someone@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('not-a-password');
+  await page.getByRole('button', { name: 'Show the password' }).click();
+  await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(request.url()));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Accounts are not connected yet')).toBeVisible();
+  expect(sent).toEqual([]);
+  expect(page.url()).toMatch(/\/login$/);
+  await page.getByRole('link', { name: 'without signing in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
 });

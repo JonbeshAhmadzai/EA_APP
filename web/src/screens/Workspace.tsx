@@ -13,6 +13,7 @@ import { Confirm } from '../ui/Dialog';
 import { Badge, Empty, Loading, Meter } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 /** Saves while typing, half a second after the last key, and when leaving. */
 function Notes({ note }: { note: string }) {
@@ -58,6 +59,7 @@ export function Workspace() {
 
   return (
     <Page
+      icon={<SectionIcon to="/workspace" />}
       title="Workspace"
       intro="Your own data. It is saved in this browser only, and nobody else can see it."
     >

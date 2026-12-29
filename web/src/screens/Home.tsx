@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { CloudDownload, FileUp } from 'lucide-react';
+import { ArrowRight, CloudDownload, FileUp } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
@@ -239,60 +239,66 @@ export default function Home() {
   const link = 'text-sm font-medium text-accent underline underline-offset-2';
   return (
     <>
-      <div className={cx(WIDTH, 'flex flex-wrap items-end justify-between gap-4 pt-6')}>
-        <div>
-          <h1 className="text-2xl leading-tight">EU aluminium trade, up to {monthLabel(LATEST)}</h1>
-          <p className="mt-1 text-muted">
-            {shownFlow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
-            {header.ytd_current} compared with {header.ytd_prior}.
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Segmented
-            hideLabel
-            label="Flow"
-            value={flow}
-            options={[
-              { value: 'import', label: 'Imports' },
-              { value: 'export', label: 'Exports' },
-            ]}
-            onChange={setFlow}
-          />
-          <Segmented
-            hideLabel
-            label="Measure"
-            value={measure}
-            options={[
-              { value: 'qty_tonnes', label: 'Tonnes' },
-              { value: 'value_eur', label: '€ thousand' },
-            ]}
-            onChange={setMeasure}
-          />
+      {/* The tiles start inside the band. */}
+      <div className="bg-nav pt-6 pb-20 text-on-nav">
+        <div className={WIDTH}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-2xl leading-tight">
+                EU aluminium trade, up to {monthLabel(LATEST)}
+              </h1>
+              <p className="mt-1 text-nav-muted">
+                {shownFlow === 'export' ? 'Exports to' : 'Imports from'} countries outside the EU,{' '}
+                {header.ytd_current} compared with {header.ytd_prior}.
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <Segmented
+                hideLabel
+                label="Flow"
+                value={flow}
+                options={[
+                  { value: 'import', label: 'Imports' },
+                  { value: 'export', label: 'Exports' },
+                ]}
+                onChange={setFlow}
+              />
+              <Segmented
+                hideLabel
+                label="Measure"
+                value={measure}
+                options={[
+                  { value: 'qty_tonnes', label: 'Tonnes' },
+                  { value: 'value_eur', label: '€ thousand' },
+                ]}
+                onChange={setMeasure}
+              />
+            </div>
+          </div>
+
+          <nav aria-label="Start here" className="mt-5 grid gap-4 md:grid-cols-2">
+            {STEPS.map(({ to, icon: Icon, title, text }) => (
+              <Link
+                key={to}
+                to={to}
+                className="group flex items-center gap-4 rounded-lg bg-nav-hover px-4 py-3 hover:bg-nav-current focus-visible:outline-on-nav"
+              >
+                <Icon className="size-6 shrink-0" aria-hidden />
+                <span className="flex-1">
+                  <span className="block text-lg font-semibold">{title}</span>
+                  <span className="block text-sm">{text}</span>
+                </span>
+                <ArrowRight
+                  className="size-5 shrink-0 transition-transform group-hover:translate-x-1"
+                  aria-hidden
+                />
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
 
-      <div className={cx(WIDTH, 'space-y-6 pt-5 pb-8')}>
-        <nav aria-label="Start here" className="grid gap-4 md:grid-cols-2">
-          {STEPS.map(({ to, icon: Icon, title, text }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-4 rounded-lg border border-line bg-surface px-4 py-3.5 shadow-xs hover:border-accent hover:shadow-md"
-            >
-              <span
-                aria-hidden
-                className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-on-accent"
-              >
-                <Icon className="size-5" />
-              </span>
-              <span>
-                <span className="block text-lg font-semibold">{title}</span>
-                <span className="block text-muted">{text}</span>
-              </span>
-            </Link>
-          ))}
-        </nav>
-
+      <div className={cx(WIDTH, '-mt-14 space-y-6 pb-8')}>
         {problem && <ProblemNotice problem={problem} onRetry={retry} />}
         {!TILES.every(({ id }) => summaries[id]) ? (
           !problem && <Loading label="Loading the latest figures…" rows={12} />

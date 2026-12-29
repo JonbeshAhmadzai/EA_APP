@@ -87,7 +87,7 @@ interface EmptyProps {
 /** Instead of an empty table: why it is empty, and what to do. */
 export function Empty({ title, children, action }: EmptyProps) {
   return (
-    <div className="rounded-md border border-dashed border-control px-6 py-10 text-center">
+    <div className="rounded-lg border border-dashed border-control bg-surface px-6 py-10 text-center">
       <p className="text-lg font-semibold">{title}</p>
       <div className="mx-auto mt-1 max-w-prose text-muted">{children}</div>
       {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}

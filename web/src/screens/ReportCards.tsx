@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { monthLabel } from '../analysis/labels';
 import { FIRST } from '../data/codes';
 import { reports, type Letter } from '../reports/reports';
-import { ReportIcon } from './ReportIcon';
+import { ReportSketch } from './ReportSketch';
 
 const CARD =
-  'flex h-full overflow-hidden rounded-lg border border-line bg-surface shadow-xs hover:border-accent hover:shadow-md';
+  'flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-xs hover:border-accent hover:shadow-md';
 
 function Content({
   letter,
@@ -21,7 +21,9 @@ function Content({
 }) {
   return (
     <>
-      <ReportIcon letter={letter} side />
+      <span className="border-b border-line bg-page px-2 py-2.5">
+        <ReportSketch letter={letter} />
+      </span>
       <span className="flex flex-1 flex-col px-3.5 py-3">
         <span className="font-semibold">{title}</span>
         <span className="mt-0.5 text-sm text-muted">{question}</span>

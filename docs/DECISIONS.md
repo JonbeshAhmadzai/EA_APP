@@ -296,3 +296,7 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    like the whole heading. "Chosen" still gives one row for exactly what was chosen. Where the shared base has only a part of a code (87 has only 8708), the page says so.
 2. **A chart only offers types that can't be misread.** A doughnut or treemap needs all of the trade in it, so "All others" is drawn too. Prices and negative figures are never
    stacked. Lines of several countries have no figures written on them, because these would cover each other.
+3. **Accounts are added, although the brief leaves them out of version 1.** Jonbesh asked for a login page, access levels and an activity log, and on 2026-12-30 chose
+   Supabase, the levels Admin, Analyst and Viewer (only an admin adds people), and "activity log" for "the log". A login can't hide the trade figures or the code:
+   both are public. It decides who can use the app's functions and what is recorded.
+4. **The login page came before the accounts.** It is not linked from the app. It says that accounts are not connected, and sends and keeps nothing.

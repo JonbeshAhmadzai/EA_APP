@@ -1,6 +1,7 @@
 import type { Letter } from '../reports/reports';
 import { FileDrop } from './FileDrop';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 import { ReportCards } from './ReportCards';
 
 const HAS: Record<Letter, string> = {
@@ -16,6 +17,7 @@ const HAS: Record<Letter, string> = {
 export function AnalysisHome() {
   return (
     <Page
+      icon={<SectionIcon to="/analysis" />}
       title="Analysis"
       intro="Plug in a file and choose what you want to know, or open a ready-made report."
     >

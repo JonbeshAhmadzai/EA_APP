@@ -1,4 +1,11 @@
-import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  useRouterState,
+} from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { readSearch } from './reports/query';
 import { readChoice } from './reports/reports';
@@ -9,12 +16,19 @@ import { Help } from './screens/Help';
 import { Page } from './screens/Page';
 import { Presets } from './screens/Presets';
 import { Shell } from './screens/Shell';
+import { SignIn } from './screens/SignIn';
 import { Workspace } from './screens/Workspace';
 import { Button } from './ui/Button';
 import { Empty } from './ui/Status';
 
+/** Everything is inside the frame of the app, except signing in. */
+function Frame() {
+  const path = useRouterState({ select: ({ location }) => location.pathname });
+  return path === '/login' ? <Outlet /> : <Shell />;
+}
+
 const root = createRootRoute({
-  component: Shell,
+  component: Frame,
   notFoundComponent: () => (
     <Page title="Page not found">
       <Empty
@@ -108,6 +122,7 @@ const routes = root.addChildren([
   screen('/codes', Codes),
   screen('/status', DataStatus),
   screen('/help', Help),
+  screen('/login', SignIn),
 ]);
 
 /** For example when a tab was open for so long that the files of its version are gone. */

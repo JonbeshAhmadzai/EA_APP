@@ -15,6 +15,7 @@ import { TextField } from '../ui/Field';
 import { Empty, Loading } from '../ui/Status';
 import { Table } from '../ui/Table';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 import { PresetLink } from './PresetLink';
 
 export function Presets() {
@@ -22,7 +23,11 @@ export function Presets() {
   const [deleting, setDeleting] = useState<Preset>();
   const [renaming, setRenaming] = useState<Preset>();
   return (
-    <Page title="Presets" intro="Saved reports and queries. They open with the latest figures.">
+    <Page
+      icon={<SectionIcon to="/presets" />}
+      title="Presets"
+      intro="Saved reports and queries. They open with the latest figures."
+    >
       {!mode ? (
         <Loading label="Opening your workspace…" />
       ) : presets.length ? (

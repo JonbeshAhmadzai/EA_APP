@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { ChartColumn, CloudDownload, FileDown } from 'lucide-react';
+import { ArrowRight, ChartColumn, CloudDownload, FileDown } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { monthLabel } from '../analysis/labels';
@@ -31,6 +31,7 @@ import { Picker, type PickerOption } from '../ui/Picker';
 import { ProblemNotice } from '../ui/ProblemNotice';
 import { Badge, Empty, Loading, Notice } from '../ui/Status';
 import { Page } from './Page';
+import { SectionIcon } from './SectionIcon';
 
 const Grid = lazy(() => import('../ui/Grid'));
 
@@ -83,6 +84,35 @@ function optionsAt(level: Level): PickerOption[] {
       })),
   );
 }
+
+/** To start with. They only fill the form in. */
+const EXAMPLES: { title: string; text: string; query: Partial<LiveQuery> }[] = [
+  {
+    title: 'All aluminium, by heading',
+    text: 'Chapter 76 at HS4, EU27 imports from all partners',
+    query: { level: 'HS4', products: ['76'], partners: [], flows: ['import'] },
+  },
+  {
+    title: 'Extrusions in detail',
+    text: '7604 at CN8, EU27 imports from all partners',
+    query: { level: 'CN8', products: ['7604'], partners: [], flows: ['import'] },
+  },
+  {
+    title: 'Foil from China and Türkiye',
+    text: '7607 at HS6, EU27 imports',
+    query: { level: 'HS6', products: ['7607'], partners: ['CN', 'TR'], flows: ['import'] },
+  },
+  {
+    title: 'Primary and scrap, both ways',
+    text: '7601 and 7602 at HS4, EU27 imports and exports',
+    query: {
+      level: 'HS4',
+      products: ['7601', '7602'],
+      partners: [],
+      flows: ['import', 'export'],
+    },
+  },
+];
 
 const isMonth = (value: string) => /^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(value);
 const isReady = ({ products: chosen, reporters, flows, from, to }: LiveQuery) =>
@@ -218,10 +248,34 @@ export default function GetData() {
     if (refused) return <ProblemNotice problem={refused} onRetry={ask} />;
     if (!result)
       return (
-        <Empty title="Choose what you need, then get it from Eurostat">
-          The app asks Eurostat at that moment, and gives you an Excel or CSV file. Nothing is
-          stored in the app.
-        </Empty>
+        <div className="rounded-lg border border-line bg-surface p-5">
+          <h2 className="text-lg">Choose what you need, then get it from Eurostat</h2>
+          <p className="mt-1 max-w-prose text-muted">
+            The app asks Eurostat at that moment, and gives you an Excel or CSV file. Nothing is
+            stored in the app.
+          </p>
+          <h3 className="mt-5 mb-2">Or start from an example</h3>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {EXAMPLES.map(({ title, text, query }) => (
+              <li key={title}>
+                <button
+                  type="button"
+                  className="flex h-full w-full items-center gap-3 rounded-md border border-line px-3.5 py-3 text-left hover:border-accent hover:bg-accent-soft"
+                  onClick={() => {
+                    change({ reporters: ['EU27_2020'], ...query });
+                    say('The form is filled in. Change what you like, then get the data.');
+                  }}
+                >
+                  <span className="flex-1">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm text-muted">{text}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-accent" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       );
     if (!result.rows.length)
       return (
@@ -266,13 +320,14 @@ export default function GetData() {
 
   return (
     <Page
+      icon={<SectionIcon to="/extract" />}
       title="Get data"
       intro="Straight from Eurostat, as an Excel or CSV file. Nothing is stored."
     >
       <div className="grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
         <form
           aria-label="What you need"
-          className="h-fit space-y-3.5 rounded-md border border-line bg-surface p-4"
+          className="h-fit space-y-3.5 rounded-lg border border-line bg-surface p-4 shadow-xs"
           onSubmit={(event) => {
             event.preventDefault();
             ask();

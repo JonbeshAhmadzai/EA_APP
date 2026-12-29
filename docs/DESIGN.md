@@ -79,17 +79,22 @@ half a unit. Figures are right-aligned.
 
 ## Layout
 
-- It looks and works like a desktop app. **The sections** are in a slim navy bar on the left, with an icon and a name.
+- It looks and works like a desktop app. **The menu** is a navy bar on the left, with the sections in three groups. It is slim (icon above
+  name) or wide (icon next to name). The button at its bottom changes that, and the browser remembers it. The first time, it is wide on
+  windows of 1600 px and more.
+- **The login page** (`/login`) stands outside the frame. Its drawings are cross-sections of aluminium profiles, not figures. Until accounts
+  are connected, it says so and sends nothing.
 - **The toolbar** at the top has the search. Ctrl+K opens it everywhere. It finds reports, presets and pages.
 - **The status line** at the bottom always shows the latest month, the source and the space used by the workspace.
 - The app can be installed from Chrome or Edge (`manifest.webmanifest`), and then opens in its own window.
-- **Home** is a dashboard: four product groups as tiles, all ten in a table, and the largest partners of the chosen one. Then the
+- **Home** is a dashboard. It starts with a navy band: the title, the two main ways to use the app, and the start of the tiles. Then: four product groups as tiles, all ten in a table, and the largest partners of the chosen one. Then the
   reports, a trend and your presets. Its figures are those of the reports "Division summary" and "Monthly trend".
-- **Every other page** starts with its title and actions. The settings of a report stay in view while scrolling. Reports with
+- **Every other page** starts with the sign of its section, its title and actions. The settings of a report stay in view while scrolling. Reports with
   more than two blocks have tabs under the settings: they open a block, and mark the one in view.
 - **A report** has one panel per block. The table and its chart are side by side, with the key findings below them. On screens
-  narrower than 1440 px, the chart comes last. Selecting a sentence marks it and its cells in yellow.
+  narrower than 1440 px (or with less than 1328 px beside the menu), the chart comes last. Selecting a sentence marks it and its cells in yellow.
 - Reports by month show the chart first, with the findings next to it.
+- **A report card** has a small drawing of what the report looks like, in the report's colour. The shapes stand for no figures.
 - Bars lie down, so that the names of countries stay readable.
 - Data explorer always says above the results which query they answer, and when the settings have changed since.
 - The settings are in the address, so a report can be shared as a link.
