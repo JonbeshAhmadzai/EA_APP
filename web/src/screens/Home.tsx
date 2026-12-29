@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { CloudDownload, FileUp } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
@@ -26,6 +27,22 @@ const TILES = [
   { id: 'rolled_plate', edge: 'border-t-brand-fuchsia', bar: 'bg-brand-fuchsia' },
   { id: 'scrap', edge: 'border-t-brand-green', bar: 'bg-brand-green' },
 ];
+
+/** The main way to use the app. */
+const STEPS = [
+  {
+    to: '/extract',
+    icon: CloudDownload,
+    title: '1. Get data',
+    text: 'Live from Eurostat, by HS2, HS4, HS6 or CN8, as Excel or CSV',
+  },
+  {
+    to: '/analysis/file',
+    icon: FileUp,
+    title: '2. Analyse your file',
+    text: 'Plug it in: shares, growth, top partners, country focus and more',
+  },
+] as const;
 
 const header = labels(LATEST);
 const amount = (row: Row | undefined, column: string) => {
@@ -255,6 +272,27 @@ export default function Home() {
       </div>
 
       <div className={cx(WIDTH, 'space-y-6 pt-5 pb-8')}>
+        <nav aria-label="Start here" className="grid gap-4 md:grid-cols-2">
+          {STEPS.map(({ to, icon: Icon, title, text }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center gap-4 rounded-lg border border-line bg-surface px-4 py-3.5 shadow-xs hover:border-accent hover:shadow-md"
+            >
+              <span
+                aria-hidden
+                className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-on-accent"
+              >
+                <Icon className="size-5" />
+              </span>
+              <span>
+                <span className="block text-lg font-semibold">{title}</span>
+                <span className="block text-muted">{text}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+
         {problem && <ProblemNotice problem={problem} onRetry={retry} />}
         {!TILES.every(({ id }) => summaries[id]) ? (
           !problem && <Loading label="Loading the latest figures…" rows={12} />

@@ -882,3 +882,46 @@ published 2026-01 to 2026-09, and the live check passed. More than one year in o
 | 4 | No credentials in the finished app | **PASS**, gitleaks on `dist/`, also in CI |
 | 5 | `docs/RUNBOOK.md` | **PASS**, all six subjects |
 | 🧑‍💼 | Jonbesh compares an analysis with their own workbook, and tries the work laptop | **OPEN** |
+
+---
+
+## Phase 12b — Get data as a file, and analyse a file   Status: approved by the reviewer (`a3cd529`, 2026-12-29)
+
+**Goal** (Jonbesh, 2026-12-28): choose products by HS2, HS4, HS6 or CN8, with or without descriptions, get the figures live from Eurostat as an
+Excel or CSV file without storing them, plug such a file (or another one) into Analysis, and choose what kind of analysis comes out: growth, share,
+top partners, country focus and more. "Similar to the IHS one": taken as Global Trade Atlas, for how it works, not for its data or its look.
+
+### Gate
+
+| # | Criterion | Evidence | Result |
+|---|---|---|---|
+| 1 | The figures of every level are Eurostat's own | `own.spec.ts`, `@live`: CN8, HS6, HS4 and HS2 asked from Eurostat on 2026-12-28 | **PASS** |
+| 2 | Excel and CSV, with and without descriptions | `own.spec.ts`: one row for each pair of figures in a recorded answer; the column is missing without descriptions | **PASS** |
+| 3 | Nothing of it is stored | The rows and the file are only in memory (`TEMP` tables, no write to the workspace, no upload; the security rules allow no other server) | **PASS** |
+| 4 | The file goes back in, and gives the same figures as Python | `own.spec.ts`: the exported Excel file; partners, balance and country focus are compared with `sql/own` in Python | **PASS** |
+| 5 | The same as the ready-made reports | `test_own.py::test_same_as_the_ready_made_report`: report A and an own file, tonnes and euros | **PASS** |
+| 6 | No trade counts twice | `test_trade_is_never_counted_twice`: HS4, HS6 and CN8 codes, an area total and repeated rows in one file | **PASS** |
+| 7 | Files of others | `test_own.py`: 15 ways to write a month, decimal commas, names of countries, units, Eurostat's own CSV, files by year | **PASS** |
+| 8 | All twelve analyses open without an error | `own.spec.ts`. "EU countries" only when the file has several reporters | **PASS** |
+| 9 | Accessible, light and dark | `own.spec.ts`, axe | **PASS** |
+| 10 | A large file | 100,000 rows as Excel (3.9 MB): the report was there after 7.4 s, in a browser limited to 1.8 GB. Tried once by hand | **PASS** |
+
+### Known limitations
+- One file at a time, and it is gone after a reload: that is the wish not to store anything.
+- One request may give up to 300,000 rows. Above 100,000 only as CSV.
+- Get data offers the 370 codes that the app knows (76, and the aluminium parts of 26, 28 and 87). At HS2, Eurostat gives the whole chapter, so 87 is
+  all vehicles. The app says so.
+- Only EU countries report, unlike in Global Trade Atlas.
+- Old `.xls` files, files with a password, and tables with the months side by side in columns can't be read. The app says what to do for the first two.
+- Year and month in two columns, quarters such as `2025Q1`, and names of months in other languages than English are left out as unreadable, with a
+  message.
+- Only one sheet of a workbook is read. The app names the others that look like data.
+- A partner name that the app doesn't know counts as a country. The app lists such names. Among them are some usual spellings: "Turkiye", "Cote d'Ivoire",
+  "Taiwan, China" and "Hong Kong SAR, China".
+- In "CN - Hong Kong", the code in front counts, and the name isn't checked.
+- Rows without a reporter, in a file that has reporters, count as one more reporter, "Not stated". The page doesn't point this out.
+- Product codes with a single X ("7606129X") or with spaces between the X are read wrongly. Eurostat has no such codes.
+
+**After the two checks of the reviewer** (`docs/reviews/phase-12b.md`), the findings are handled. Tests in `test_own.py`, `own.test.ts` and `own.spec.ts`
+cover units, the decimal sign, trade that a level leaves out, gaps, names and totals of partners and reporters, codes, several sheets, a `sep=`
+line, and partner names with a comma.

@@ -2,8 +2,7 @@
 /** Charts as pictures, for files. */
 import { init, use as register, type EChartsCoreOption } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
-import { HEIGHTS } from '../report/Chart';
-import { chartOption, type ChartSpec } from '../report/charts';
+import { chartHeight, chartOption, type ChartSpec } from '../report/charts';
 
 register([CanvasRenderer]);
 
@@ -13,7 +12,7 @@ const SOURCE = 24;
 /** Sharp in print too. */
 const SCALE = 3;
 
-export const heightOf = (spec: ChartSpec) => TITLE + HEIGHTS[spec.type] + SOURCE;
+export const heightOf = (spec: ChartSpec) => TITLE + chartHeight(spec) + SOURCE;
 
 /** The chart with its title and source, always in the light theme. */
 export async function chartImage(title: string, spec: ChartSpec, source: string) {
@@ -25,7 +24,7 @@ export async function chartImage(title: string, spec: ChartSpec, source: string)
   document.body.append(host);
   const style = getComputedStyle(host);
   const token = (name: string) => style.getPropertyValue(`--${name}`).trim();
-  const height = HEIGHTS[spec.type];
+  const height = chartHeight(spec);
   const chart = init(host, null, {
     renderer: 'canvas',
     width: WIDTH,

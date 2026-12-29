@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { formatAmount } from '../analysis/format';
 import { monthLabel } from '../analysis/labels';
 import { reporterName } from '../data/codes';
+import type { LiveRow } from '../data/eurostat';
 import type { ExplorerRow } from '../reports/load';
 
 ModuleRegistry.registerModules([
@@ -49,13 +50,25 @@ const FLAGS: Record<string, string> = {
   'hidden_product,hidden_partner': 'Both hidden',
 };
 
-const columns: ColDef<ExplorerRow>[] = [
+type GridRow = ExplorerRow | LiveRow;
+const columns: ColDef<GridRow>[] = [
   {
     field: 'period',
     headerName: 'Month',
     valueFormatter: ({ value }) => monthLabel(String(value)),
   },
+  {
+    field: 'flow',
+    headerName: 'Flow',
+    valueFormatter: ({ value }) => (value === 'import' ? 'Imports' : 'Exports'),
+  },
   { field: 'product', headerName: 'Product', filter: 'agTextColumnFilter' },
+  {
+    field: 'description',
+    headerName: 'Description',
+    filter: 'agTextColumnFilter',
+    minWidth: 260,
+  },
   {
     field: 'reporter',
     headerName: 'Reporter',
@@ -87,16 +100,16 @@ const columns: ColDef<ExplorerRow>[] = [
 ];
 
 interface Props {
-  rows: ExplorerRow[];
-  /** Only needed when the rows have several reporters. */
-  reporter: boolean;
+  rows: GridRow[];
+  /** The columns to show. */
+  fields: string[];
 }
 
 /** Long results: only the visible rows are drawn. */
-export default function Grid({ rows, reporter }: Props) {
+export default function Grid({ rows, fields }: Props) {
   const shown = useMemo(
-    () => columns.filter(({ field }) => reporter || field !== 'reporter'),
-    [reporter],
+    () => columns.filter(({ field }) => fields.includes(field ?? '')),
+    [fields],
   );
   return (
     <div className="h-[34rem]">

@@ -262,3 +262,30 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
    presets, notes or extracts, because they never leave the browser.
 6. **Render publishes `main` only after GitHub's checks have passed** (`autoDeployTrigger`).
 7. **The browser tests can run against the real site** with `APP_URL`. The figures still come from the test files, so that they can be compared.
+
+## Phase 12b
+
+1. **Live figures become a file, not a pull** (Jonbesh: "i dont need to have the data to store"). Get data keeps its answer in memory only. The shared
+   base, the workspace and the seven reports stay as they are until Jonbesh decides about them. Nothing was deleted.
+2. **Each product level is asked from Eurostat itself,** not added up from CN8. So every figure is one that Eurostat
+   publishes, and an HS2 figure is the whole chapter.
+3. **Own queries in `sql/own`,** because the queries in `sql/views` always end with the latest month of the shared base, and only know CN8 codes.
+   They follow the same rules: sums rounded to 3 decimals, no change when the earlier figure is shown as 0, hidden partners only in the rest.
+4. **"Analyse this data" goes through the same reader as a file.** Then both always give the same figures.
+5. **What a file contains twice counts once.** A code is left out where the file has a shorter code for the same trade; area totals are never
+   added to countries; identical rows count once. The page says what was left out.
+6. **Only complete periods are compared,** within the first and last month of the file. A year or quarter without any row is left out, not shown as 0.
+   When only some months, one flow, one reporter or one group of partners has no rows, the page says so.
+7. **"Fastest growth" leaves out what is below 1% of the total** in both periods: there, any change is a large percentage.
+8. **A column whose unit isn't in its name is asked for,** and so is the direction of trade. A wrong guess would be wrong by a factor of 1,000.
+   The same goes for the decimal sign, when no figure in the file shows it: "500,000" and "52.500" both can mean two things. The answer counts for
+   the whole file. This includes files with the app's own column names, because Excel saves a CSV the way it shows the figures.
+9. **ExcelJS reads the files,** as it already writes them. Dates, formulas and formatted text become plain text first, so Excel and CSV files take the
+   same way.
+10. **The first level shown is the most detailed one that has the trade in the file,** up to 0.1% of it. The page always names the codes that
+    the chosen level leaves out, also when they are a small part.
+11. **A name is only shortened when it is clear what is left away:** a code ("China (CN)") or an addition ("Germany (from 1991)"). "Congo (Kinshasa)" is
+    not "Congo". Names that aren't understood are listed on the page, for partners and for reporters.
+    One exception: in "CN - China" the code counts, without a check of the name after it.
+12. **Totals never count as countries, and two different totals never as one.** "Asia total" keeps its own name. "EU15" or "Euro area" among the reporters
+    isn't a member state.

@@ -9,7 +9,7 @@ import { init, use as register, type EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useSettings } from '../design/theme';
-import { chartOption, type ChartSpec } from './charts';
+import { chartHeight, chartOption, type ChartSpec } from './charts';
 
 register([
   AriaComponent,
@@ -20,14 +20,6 @@ register([
   SVGRenderer,
   TooltipComponent,
 ]);
-
-export const HEIGHTS: Record<ChartSpec['type'], number> = {
-  columns: 410,
-  bars: 340,
-  lines: 300,
-  average: 300,
-  shares: 240,
-};
 
 interface Props {
   spec: ChartSpec;
@@ -73,7 +65,7 @@ export function Chart({ spec, title, bare, action }: Props) {
         ref={element}
         role="img"
         aria-label={`Chart: ${title}.${bare ? '' : ' The table has the same figures.'}`}
-        style={{ height: HEIGHTS[spec.type] }}
+        style={{ height: chartHeight(spec) }}
       />
     </figure>
   );

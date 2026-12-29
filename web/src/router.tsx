@@ -38,10 +38,23 @@ const screen = <Path extends string>(path: Path, component: () => ReactNode) =>
 const Home = lazy(() => import('./screens/Home'));
 const Report = lazy(() => import('./screens/Report'));
 const Explorer = lazy(() => import('./screens/Explorer'));
+const GetData = lazy(() => import('./screens/GetData'));
+const MyFile = lazy(() => import('./screens/MyFile'));
 
 const HomeScreen = () => (
   <Suspense>
     <Home />
+  </Suspense>
+);
+
+const GetDataScreen = () => (
+  <Suspense>
+    <GetData />
+  </Suspense>
+);
+const MyFileScreen = () => (
+  <Suspense>
+    <MyFile />
   </Suspense>
 );
 
@@ -86,7 +99,9 @@ function ReportScreen() {
 const routes = root.addChildren([
   screen('/', HomeScreen),
   explorerRoute,
+  screen('/extract', GetDataScreen),
   screen('/analysis', AnalysisHome),
+  screen('/analysis/file', MyFileScreen),
   reportRoute,
   screen('/workspace', Workspace),
   screen('/presets', Presets),

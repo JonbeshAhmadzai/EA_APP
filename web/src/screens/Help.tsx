@@ -3,7 +3,10 @@ import { Page } from './Page';
 
 const WORDS: [string, ReactNode][] = [
   ['CN8', 'The EU’s 8-digit product code. 76042910 is one kind of aluminium bar or profile.'],
-  ['HS4', 'The first four digits, used worldwide. 7604 is bars, rods and profiles.'],
+  [
+    'HS2, HS4, HS6',
+    'The first two, four or six digits, used worldwide. 76 is aluminium, 7604 is bars, rods and profiles.',
+  ],
   ['Division', 'A group of codes in this app. Extrusions are 7604 and 7608 together.'],
   ['Reporter', 'The EU country that declared the trade, or the EU27 as a whole.'],
   ['Partner', 'The country on the other side of the trade.'],
@@ -30,12 +33,17 @@ export function Help() {
             </h2>
             <ul className="max-w-prose list-disc space-y-1.5 pl-5">
               <li>
-                <strong>Analysis</strong> for a finished report, such as the top 10 partners of a
-                product group. Export it to Excel for your presentation.
+                <strong>Get data</strong> for figures straight from Eurostat, by HS2, HS4, HS6 or
+                CN8, with or without descriptions. You get an Excel or CSV file. Nothing is stored.
               </li>
               <li>
-                <strong>Data explorer</strong> for your own selection of products, countries and
-                months, or for figures straight from Eurostat.
+                <strong>Analysis</strong> to plug in such a file and choose what you want to know:
+                top partners, market share, growth, one country, prices, a pivot table and more. It
+                also has ready-made reports. Everything exports to Excel.
+              </li>
+              <li>
+                <strong>Data explorer</strong> to look something up in the figures that are already
+                in the app.
               </li>
               <li>
                 <strong>Code browser</strong> to find the code of a product.

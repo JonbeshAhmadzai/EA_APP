@@ -31,7 +31,7 @@ function styleHeader(sheet: Worksheet, row: number, columns: number) {
 const measureOf = (column: string, measure: Measure): Measure =>
   column === 'value_eur'
     ? column
-    : /^(qty_tonnes|eur_per_tonne)$/.test(column)
+    : /^(qty_tonnes|eur_per_tonne|partners|place|index_hhi)$/.test(column)
       ? 'qty_tonnes'
       : measure;
 
@@ -51,8 +51,12 @@ function writeTable(
     row.getCell(1).value = watched ? `${name} ★` : name;
     cells.forEach(({ from }, column) => {
       const value = figures[from.row]?.[from.column];
-      if (typeof value !== 'number') return;
       const cell = row.getCell(column + 2);
+      if (typeof value === 'string') {
+        cell.value = value;
+        cell.alignment = { horizontal: 'right' };
+      }
+      if (typeof value !== 'number') return;
       const percent = /^(pct|share)_/.test(from.column);
       cell.value = percent ? value : shownAmount(value, measureOf(from.column, measure));
       cell.numFmt = percent ? PERCENT : WHOLE;
@@ -184,6 +188,50 @@ export async function workbookOf(contents: Contents): Promise<Blob> {
   writeMetadata(workbook, metadata);
   return new Blob([await workbook.xlsx.writeBuffer()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+interface DataColumn {
+  key: string;
+  width: number;
+  numFmt?: string;
+}
+type DataRow = Record<string, string | number | null>;
+
+/** A file with only data, and where it comes from. */
+export async function dataWorkbook(
+  columns: DataColumn[],
+  rows: DataRow[],
+  metadata: [string, string][],
+): Promise<Blob> {
+  const { default: ExcelJS } = await import('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  workbook.created = new Date();
+  const sheet = workbook.addWorksheet('data', { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = columns.map(({ key, width, numFmt }) => ({
+    header: key,
+    key,
+    width,
+    style: numFmt ? { numFmt } : {},
+  }));
+  sheet.addRows(rows);
+  styleHeader(sheet, 1, columns.length);
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  writeMetadata(workbook, metadata);
+  return new Blob([await workbook.xlsx.writeBuffer()], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+/** Excel needs the first character to read accents. */
+export function csvText(columns: string[], rows: DataRow[]): Blob {
+  const text = (value: string | number | null | undefined) =>
+    typeof value === 'string' && /[",\n]/.test(value)
+      ? `"${value.replaceAll('"', '""')}"`
+      : String(value ?? '');
+  const lines = rows.map((row) => columns.map((key) => text(row[key])).join());
+  return new Blob(['\uFEFF', [columns.join(), ...lines, ''].join('\r\n')], {
+    type: 'text/csv;charset=utf-8',
   });
 }
 

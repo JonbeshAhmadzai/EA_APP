@@ -2,6 +2,7 @@ import {
   Activity,
   Bookmark,
   CircleQuestionMark,
+  CloudDownload,
   Database,
   FileChartColumn,
   House,
@@ -11,8 +12,9 @@ import {
 
 export const SECTIONS = [
   { to: '/', label: 'Home', icon: House },
-  { to: '/explorer', label: 'Data explorer', icon: Table2 },
+  { to: '/extract', label: 'Get data', icon: CloudDownload },
   { to: '/analysis', label: 'Analysis', icon: FileChartColumn },
+  { to: '/explorer', label: 'Data explorer', icon: Table2 },
   { to: '/workspace', label: 'Workspace', icon: Database },
   { to: '/presets', label: 'Presets', icon: Bookmark },
   { to: '/codes', label: 'Code browser', icon: ListTree },

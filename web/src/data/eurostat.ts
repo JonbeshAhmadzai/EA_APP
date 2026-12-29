@@ -1,10 +1,13 @@
 /* eslint-disable app/no-figures -- counts cells and requests; sql/app/pull_to_facts.sql converts the figures */
-/** Extracts figures directly from Eurostat, and saves them as a pull (docs/DATA_CONTRACT.md, sections 2, 5 and 8). */
+/** Asks Eurostat for figures. They become a file, or a saved pull (docs/DATA_CONTRACT.md, sections 2, 5 and 8). */
+import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm';
+import liveRows from '../../../sql/app/live_rows.sql?raw';
 import toFacts from '../../../sql/app/pull_to_facts.sql?raw';
+import { bind } from '../analysis/queries';
 import { FLOWS, monthsOf } from '../reports/load';
 import { AREAS, describe, type Query } from '../reports/query';
 import { Problem } from './base';
-import { detailedCodes, manifest } from './codes';
+import { countLabel, detailedCodes, manifest, products } from './codes';
 import { register, select, task } from './engine';
 import { savePull } from './workspace';
 
@@ -27,25 +30,35 @@ const parts = <T>(list: T[], size: number) =>
   );
 
 /** The partners to ask for. A trade area needs all of them. */
-const partnersOf = ({ partners }: Query) =>
+const partnersOf = ({ partners }: { partners: string[] }) =>
   partners.some((partner) => partner in AREAS) ? [] : partners;
 
-/** The addresses that together answer a query, each small enough for a direct answer. */
-export function requestsFor(query: Query): string[] {
-  const codes = detailedCodes(query.products);
-  const partners = partnersOf(query);
-  const months = monthsOf(query.from, query.to);
-  const cells = INDICATORS.length * (partners.length || ALL_PARTNERS);
-  const perRequest = Math.min(codes.length, MOST_CODES);
+interface Asked {
+  codes: string[];
+  /** None means all of them. */
+  partners: string[];
+  reporters: string[];
+  flows: string[];
+  months: string[];
+}
+
+/** The addresses that together answer a question, each small enough for a direct answer. */
+function addresses({ codes, partners, reporters, flows, months }: Asked): string[] {
+  const cells =
+    INDICATORS.length * (partners.length || ALL_PARTNERS) * reporters.length * flows.length;
+  const perRequest = Math.max(
+    1,
+    Math.min(codes.length, MOST_CODES, Math.floor(MOST_CELLS / cells)),
+  );
   const monthsAtOnce = Math.max(1, Math.floor(MOST_CELLS / (cells * perRequest)));
   return parts(codes, perRequest).flatMap((some) =>
     parts(months, monthsAtOnce).map((period) => {
       const key = [
         'M',
-        query.reporter,
+        reporters.join('+'),
         partners.join('+'),
         some.join('+'),
-        FLOWS[query.flow],
+        flows.join('+'),
         INDICATORS.join('+'),
       ].join('.');
       const [first = ''] = period;
@@ -53,6 +66,15 @@ export function requestsFor(query: Query): string[] {
     }),
   );
 }
+
+export const requestsFor = (query: Query) =>
+  addresses({
+    codes: detailedCodes(query.products),
+    partners: partnersOf(query),
+    reporters: [query.reporter],
+    flows: [FLOWS[query.flow]],
+    months: monthsOf(query.from, query.to),
+  });
 
 export const tooLarge = (query: Query) => requestsFor(query).length > MOST_REQUESTS;
 
@@ -115,13 +137,10 @@ async function ask(url: string, signal: AbortSignal): Promise<string> {
   }
 }
 
-/** Asks Eurostat for a query, and saves the answer. Returns the number of the pull. */
-export async function extract(
-  query: Query,
-  signal: AbortSignal,
-  onProgress: (done: number, all: number) => void,
-): Promise<number> {
-  const urls = requestsFor(query);
+type Progress = (done: number, all: number) => void;
+
+/** Eurostat's answers, as the rows of one file. */
+async function askAll(urls: string[], signal: AbortSignal, onProgress: Progress) {
   const answers: string[] = [];
   let started = 0;
   let done = 0;
@@ -144,11 +163,44 @@ export async function extract(
     stop.abort();
     throw error;
   }
+  return [
+    HEADER,
+    ...answers.flatMap((answer) => answer.trimEnd().split(/\r?\n/).slice(1)),
+    '',
+  ].join('\n');
+}
 
+/** Makes the tables `observations`, `products` and `geo`, for one of the queries in sql/app. */
+async function openAnswer(connection: AsyncDuckDBConnection, file: string) {
+  await connection.query(
+    `CREATE OR REPLACE TEMP TABLE observations AS
+     FROM read_csv('${file}', header = true, delim = ',', all_varchar = true)`,
+  );
+  const { products, geo } = manifest.dimensions;
+  for (const [table, { path }] of Object.entries({ products, geo }))
+    await connection.query(`CREATE OR REPLACE TEMP VIEW ${table} AS FROM read_parquet('${path}')`);
+  const unknown = await select(
+    connection,
+    'SELECT DISTINCT partner FROM observations WHERE partner NOT IN (SELECT code FROM geo)',
+  );
+  if (unknown.length) {
+    throw new Problem(
+      'Eurostat uses a country code that the app doesn’t know',
+      `The code is ${unknown.map(({ partner }) => String(partner)).join(', ')}. Nothing was saved.`,
+    );
+  }
+}
+
+/** Asks Eurostat for a query, and saves the answer. Returns the number of the pull. */
+export async function extract(
+  query: Query,
+  signal: AbortSignal,
+  onProgress: Progress,
+): Promise<number> {
+  const answer = await askAll(requestsFor(query), signal, onProgress);
   const file = `answer-${String(Date.now())}.csv`;
-  const rows = answers.flatMap((answer) => answer.trimEnd().split(/\r?\n/).slice(1));
   await register(Object.values(manifest.dimensions));
-  await task(({ db }) => db.registerFileText(file, [HEADER, ...rows, ''].join('\n')));
+  await task(({ db }) => db.registerFileText(file, answer));
   try {
     return await savePull(
       {
@@ -162,25 +214,7 @@ export async function extract(
         last: query.to,
       },
       async (connection, id) => {
-        await connection.query(
-          `CREATE OR REPLACE TEMP TABLE observations AS
-           FROM read_csv('${file}', header = true, delim = ',', all_varchar = true)`,
-        );
-        const { products, geo } = manifest.dimensions;
-        for (const [table, { path }] of Object.entries({ products, geo }))
-          await connection.query(
-            `CREATE OR REPLACE TEMP VIEW ${table} AS FROM read_parquet('${path}')`,
-          );
-        const unknown = await select(
-          connection,
-          'SELECT DISTINCT partner FROM observations WHERE partner NOT IN (SELECT code FROM geo)',
-        );
-        if (unknown.length) {
-          throw new Problem(
-            'Eurostat uses a country code that the app doesn’t know',
-            `The code is ${unknown.map(({ partner }) => String(partner)).join(', ')}. Nothing was saved.`,
-          );
-        }
+        await openAnswer(connection, file);
         await connection.query(`INSERT INTO pulled_facts BY NAME
           SELECT ${String(id)} AS pull_id, * FROM (${toFacts.replace(/--.*$/gm, '')})`);
         await connection.query('DROP TABLE observations');
@@ -189,4 +223,85 @@ export async function extract(
   } finally {
     await task(({ db }) => db.dropFile(file));
   }
+}
+
+export type Level = 'HS2' | 'HS4' | 'HS6' | 'CN8';
+export const LEVELS: Record<Level, number> = { HS2: 2, HS4: 4, HS6: 6, CN8: 8 };
+
+/** What a person asks Eurostat for, to get it as a file. */
+export interface LiveQuery {
+  level: Level;
+  /** Codes of this level, or shorter ones for everything inside them. */
+  products: string[];
+  /** Countries and trade areas. None means all of them. */
+  partners: string[];
+  reporters: string[];
+  flows: ('import' | 'export')[];
+  from: string;
+  to: string;
+}
+
+export interface LiveRow {
+  period: string;
+  reporter: string;
+  reporter_name: string;
+  partner: string;
+  partner_name: string;
+  flow: string;
+  level: string;
+  product: string;
+  description: string;
+  value_eur: number | null;
+  qty_tonnes: number | null;
+}
+
+/** The codes that a query asks for. Eurostat publishes figures for each level itself. */
+export const codesAt = (level: Level, chosen: string[]) =>
+  products
+    .filter((one) => one.level === level && chosen.some((code) => one.code.startsWith(code)))
+    .map(({ code }) => code);
+
+export const liveRequests = (query: LiveQuery) =>
+  addresses({
+    codes: codesAt(query.level, query.products),
+    partners: partnersOf(query),
+    reporters: query.reporters,
+    flows: query.flows.map((flow) => FLOWS[flow]),
+    months: monthsOf(query.from, query.to),
+  });
+export const isTooLarge = (query: LiveQuery) => liveRequests(query).length > MOST_REQUESTS;
+
+/** More rows need too much memory. */
+export const MOST_LIVE_ROWS = 300_000;
+
+/** Asks Eurostat now, and returns the rows. Nothing is kept: they are gone when the app closes. */
+export async function askLive(
+  query: LiveQuery,
+  signal: AbortSignal,
+  onProgress: Progress,
+): Promise<LiveRow[]> {
+  const answer = await askAll(liveRequests(query), signal, onProgress);
+  const file = `answer-${String(Date.now())}.csv`;
+  await register(Object.values(manifest.dimensions));
+  return task(async ({ db, connection }) => {
+    await db.registerFileText(file, answer);
+    try {
+      await openAnswer(connection, file);
+      const { text, values } = bind(liveRows, {
+        areas: query.partners.filter((partner) => partner in AREAS).join(),
+        partners: query.partners.filter((partner) => !(partner in AREAS)).join(),
+      });
+      const [count] = await select(connection, `SELECT count(*) AS n FROM (${text})`, values);
+      if (Number(count?.n) > MOST_LIVE_ROWS) {
+        throw new Problem(
+          `That is ${countLabel(Number(count?.n))} rows`,
+          `One file can have ${countLabel(MOST_LIVE_ROWS)}. Choose fewer products, partners or months.`,
+        );
+      }
+      return (await select(connection, text, values)) as unknown as LiveRow[];
+    } finally {
+      await connection.query('DROP TABLE IF EXISTS observations');
+      await db.dropFile(file);
+    }
+  });
 }
