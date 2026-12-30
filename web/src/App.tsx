@@ -1,5 +1,6 @@
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { startAccounts } from './accounts/account';
 import { say } from './data/messages';
 import { problemOf } from './data/useLoad';
 import { openWorkspace } from './data/workspace';
@@ -21,7 +22,7 @@ let opening: Promise<void> | undefined;
 export function App() {
   useEffect(() => {
     // Once, also when React runs effects twice.
-    opening ??= openWorkspace()
+    opening ??= Promise.all([startAccounts(), openWorkspace()])
       .catch((error: unknown) => {
         const { title, message } = problemOf(error);
         say(`${title}. ${message}`);

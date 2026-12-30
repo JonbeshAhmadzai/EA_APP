@@ -1,3 +1,4 @@
+import { record } from '../accounts/account';
 import { useNavigate } from '@tanstack/react-router';
 import {
   BookmarkPlus,
@@ -255,6 +256,7 @@ export default function Explorer({ search }: { search: QuerySearch }): ReactNode
     })
       .then(
         (pull) => {
+          record('got_data', describe(asked));
           say('Saved in your workspace.');
           show({ ...asked, pull });
         },

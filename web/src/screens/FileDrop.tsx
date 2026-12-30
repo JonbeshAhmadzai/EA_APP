@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { FileUp } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { record } from '../accounts/account';
 import type { Problem } from '../data/base';
 import { problemOf } from '../data/useLoad';
 import { Button } from '../ui/Button';
@@ -21,7 +22,11 @@ export function FileDrop() {
     setReading(file.name);
     import('../own/file')
       .then(({ openFile }) => openFile(file))
-      .then(() => navigate({ to: '/analysis/file' }))
+      .then(() => {
+        // Not its name: the file is the person's own.
+        record('opened_file', /\.xls[xm]$/i.test(file.name) ? 'Excel' : 'CSV or text');
+        return navigate({ to: '/analysis/file' });
+      })
       .catch((error: unknown) => {
         setProblem(problemOf(error));
       })

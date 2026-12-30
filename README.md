@@ -18,11 +18,15 @@ pnpm -C web exec playwright install chromium
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 pnpm -C web format:check && pnpm -C web lint && pnpm -C web test
-pnpm -C web build && pnpm -C web build:gallery
-pnpm -C web test:e2e   # tests what the two builds made; needs about 2 GB of free memory
+pnpm -C web build && pnpm -C web build:accounts && pnpm -C web build:gallery
+pnpm -C web test:e2e   # tests what the three builds made; needs about 2 GB of free memory
 ```
 
 `docs/RUNBOOK.md` says what to do when something fails, and how to release.
+
+## Accounts
+
+[docs/ACCOUNTS.md](docs/ACCOUNTS.md): signing in, access levels, the activity log, and how to set them up.
 
 ## Data
 

@@ -43,7 +43,10 @@ const offline: Plugin = {
 
 /** The preview, and so every browser test, sends the same headers as the real site. */
 const { services } = parse(readFileSync(new URL('../render.yaml', import.meta.url), 'utf8')) as {
-  services: { headers: { path: string; name: string; value: string }[] }[];
+  services: {
+    headers: { path: string; name: string; value: string }[];
+    envVars: { key: string; value: string }[];
+  }[];
 };
 const headers = Object.fromEntries(
   (services[0]?.headers ?? [])
@@ -51,10 +54,24 @@ const headers = Object.fromEntries(
     .map(({ name, value }) => [name, value]),
 );
 
-export default defineConfig({
+/**
+ * The project with the accounts, as the real site has it: `pnpm build:accounts`. A plain `pnpm build` makes an app
+ * without accounts, unless the settings are there, as at Render.
+ */
+const accounts = Object.fromEntries(
+  (services[0]?.envVars ?? [])
+    .filter(({ key }) => key.startsWith('VITE_ACCOUNTS_'))
+    .map(({ key, value }) => [`import.meta.env.${key}`, JSON.stringify(value)]),
+);
+
+export default defineConfig(({ mode }) => ({
   preview: { headers },
   plugins: [react(), tailwindcss(), yaml, offline],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    ...(mode === 'accounts' && accounts),
+  },
+  ...(mode === 'accounts' && { build: { outDir: 'dist-accounts' } }),
   // The report queries are shared with the pipeline, one folder up.
   server: { fs: { allow: ['..'] } },
   test: {
@@ -62,4 +79,4 @@ export default defineConfig({
     setupFiles: 'src/test/setup.ts',
     include: ['src/**/*.test.{ts,tsx}'],
   },
-});
+}));

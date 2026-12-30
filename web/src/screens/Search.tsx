@@ -8,7 +8,7 @@ import { reports } from '../reports/reports';
 import { useReturnFocus } from '../ui/focus';
 import { rank } from '../ui/match';
 import { ReportIcon } from './ReportIcon';
-import { SECTIONS } from './sections';
+import { useGroups } from './sections';
 
 const GROUP =
   '[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted';
@@ -32,6 +32,7 @@ export function Search() {
     list.current?.scrollTo(0, 0);
   }, [typed]);
   const { presets, recent } = useWorkspace();
+  const sections = useGroups().flatMap((group) => group.sections);
   const navigate = useNavigate();
   const focus = useReturnFocus();
 
@@ -78,7 +79,7 @@ export function Search() {
       icon: <Clock />,
       go: () => visit(one),
     })),
-    ...SECTIONS.map(({ to, label, icon: Icon }) => ({
+    ...sections.map(({ to, label, icon: Icon }) => ({
       id: `page-${to}`,
       group: 'Pages',
       label,

@@ -1,3 +1,4 @@
+import { useRight } from '../accounts/account';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { BookmarkPlus, ClipboardCopy, FileDown, ImageDown, Table2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -212,32 +213,35 @@ function Block({
   report: ReportDefinition;
 }) {
   const { sentences } = useWorkspace();
+  const works = useRight('work');
   const [shown, setShown] = useState<{ index: number; cells: Cell[] }>();
   const { chart: figure } = block;
   const chart = figure && (
     <Chart
       title={figure.title}
       spec={figure.spec}
-      action={(drawn) => (
-        <Button
-          look="quiet"
-          square
-          aria-label={`Save the chart of ${block.title} as a picture`}
-          title="Save as a picture"
-          onClick={() => {
-            void attempt(async () => {
-              const { exportChart } = await import('../exports/report');
-              await exportChart(
-                [...nameParts(report, choice), block.title],
-                `${figure.title} (${settingsText(report, choice)})`,
-                drawn,
-              );
-            }, 'Picture saved in your downloads.');
-          }}
-        >
-          <ImageDown aria-hidden />
-        </Button>
-      )}
+      action={(drawn) =>
+        works && (
+          <Button
+            look="quiet"
+            square
+            aria-label={`Save the chart of ${block.title} as a picture`}
+            title="Save as a picture"
+            onClick={() => {
+              void attempt(async () => {
+                const { exportChart } = await import('../exports/report');
+                await exportChart(
+                  [...nameParts(report, choice), block.title],
+                  `${figure.title} (${settingsText(report, choice)})`,
+                  drawn,
+                );
+              }, 'Picture saved in your downloads.');
+            }}
+          >
+            <ImageDown aria-hidden />
+          </Button>
+        )
+      }
     />
   );
   const tables = block.tables.map((table) => (
@@ -449,6 +453,7 @@ interface Shown {
 }
 
 function ReportView({ report, choice }: { report: ReportDefinition; choice: Choice }) {
+  const works = useRight('work');
   const navigate = useNavigate();
   const { mode, pulls, sentences } = useWorkspace();
   const [price, setPrice] = useState(false);
@@ -618,46 +623,50 @@ function ReportView({ report, choice }: { report: ReportDefinition; choice: Choi
           >
             <BookmarkPlus aria-hidden /> Save as preset
           </Button>
-          <Button
-            onClick={() => {
-              void navigate({ to: '/explorer', search: toSearch(queryOf(report, choice)) });
-            }}
-          >
-            <Table2 aria-hidden /> Open in Data explorer
-          </Button>
-          <Button
-            look="primary"
-            disabled={!complete || empty || exporting}
-            onClick={() => {
-              setExporting(true);
-              void attempt(async () => {
-                const { exportReport } = await import('../exports/report');
-                const { name, complete: whole } = await exportReport({
-                  report,
-                  choice,
-                  pulls: used,
-                  blocks: ready.map((block) => {
-                    const own = ownSentences(sentences, storeKey(block), block);
-                    return {
-                      block,
-                      sentences: block.findings.map(({ text }, index) =>
-                        own[index]?.about === text ? own[index].own : text,
-                      ),
-                    };
-                  }),
-                });
-                say(
-                  whole
-                    ? `Saved ${name} in your downloads.`
-                    : `Saved ${name}, without the sheet “data”: it would be too large. Export one product group to get it.`,
-                );
-              }).finally(() => {
-                setExporting(false);
-              });
-            }}
-          >
-            <FileDown aria-hidden /> {exporting ? 'Making the file…' : 'Export to Excel'}
-          </Button>
+          {works && (
+            <>
+              <Button
+                onClick={() => {
+                  void navigate({ to: '/explorer', search: toSearch(queryOf(report, choice)) });
+                }}
+              >
+                <Table2 aria-hidden /> Open in Data explorer
+              </Button>
+              <Button
+                look="primary"
+                disabled={!complete || empty || exporting}
+                onClick={() => {
+                  setExporting(true);
+                  void attempt(async () => {
+                    const { exportReport } = await import('../exports/report');
+                    const { name, complete: whole } = await exportReport({
+                      report,
+                      choice,
+                      pulls: used,
+                      blocks: ready.map((block) => {
+                        const own = ownSentences(sentences, storeKey(block), block);
+                        return {
+                          block,
+                          sentences: block.findings.map(({ text }, index) =>
+                            own[index]?.about === text ? own[index].own : text,
+                          ),
+                        };
+                      }),
+                    });
+                    say(
+                      whole
+                        ? `Saved ${name} in your downloads.`
+                        : `Saved ${name}, without the sheet “data”: it would be too large. Export one product group to get it.`,
+                    );
+                  }).finally(() => {
+                    setExporting(false);
+                  });
+                }}
+              >
+                <FileDown aria-hidden /> {exporting ? 'Making the file…' : 'Export to Excel'}
+              </Button>
+            </>
+          )}
         </>
       }
       tabs={tabs}

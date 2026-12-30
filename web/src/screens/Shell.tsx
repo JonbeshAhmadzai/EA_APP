@@ -14,8 +14,9 @@ import { Mark } from '../ui/Mark';
 import { Meter, Notice } from '../ui/Status';
 import { Onboarding } from './Onboarding';
 import { WIDTH } from './Page';
+import { PersonMenu } from './PersonMenu';
 import { Search } from './Search';
-import { GROUPS } from './sections';
+import { useGroups } from './sections';
 
 /** Why the workspace is not kept, and what to do. */
 const NOT_SAVED = {
@@ -40,6 +41,7 @@ const OPEN = 'gap-3 px-3 py-2';
 
 function Menu() {
   const { menuOpen: open, setMenuOpen } = useSettings();
+  const groups = useGroups();
   const Fold = open ? PanelLeftClose : PanelLeftOpen;
   return (
     <div
@@ -64,7 +66,7 @@ function Menu() {
         )}
       </Link>
       <nav aria-label="Sections" className="flex-1 pt-1">
-        {GROUPS.map(({ name, sections }, index) => (
+        {groups.map(({ name, sections }, index) => (
           <div
             key={name}
             role="group"
@@ -153,6 +155,7 @@ export function Shell() {
             >
               {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
             </Button>
+            <PersonMenu />
           </div>
         </header>
         {offline && (

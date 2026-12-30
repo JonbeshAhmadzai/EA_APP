@@ -11,6 +11,7 @@
     "fetch-extensions": "node scripts/fetch-duckdb-extensions.js",
     "dev": "pnpm fetch-extensions && vite",
     "build": "pnpm fetch-extensions && tsc -b && vite build",
+    "build:accounts": "pnpm fetch-extensions && vite build --mode accounts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
@@ -24,6 +25,7 @@
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.32.0",
     "@fontsource-variable/archivo": "^6.0.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-router": "^1.172.1",
     "ag-grid-community": "^37.0.0",
     "ag-grid-react": "^37.0.0",
@@ -38,6 +40,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
     "@ladle/react": "^5.1.1",
     "@playwright/test": "1.61.1",

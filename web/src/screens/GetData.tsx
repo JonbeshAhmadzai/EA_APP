@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, ChartColumn, CloudDownload, FileDown } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { record } from '../accounts/account';
 import { monthLabel } from '../analysis/labels';
 import {
   countLabel,
@@ -185,6 +186,7 @@ export default function GetData() {
       .then(
         (rows) => {
           const at = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+          record('got_data', textOf(form));
           useLive.setState({ result: { query: form, rows, at } });
         },
         (error: unknown) => {

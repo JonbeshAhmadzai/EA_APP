@@ -7,18 +7,40 @@ import {
   FileChartColumn,
   House,
   ListTree,
+  ScrollText,
   Table2,
+  UsersRound,
 } from 'lucide-react';
+import { allows, useAccount, type Right } from '../accounts/account';
+
+interface Section {
+  to:
+    | '/'
+    | '/extract'
+    | '/analysis'
+    | '/explorer'
+    | '/workspace'
+    | '/presets'
+    | '/codes'
+    | '/status'
+    | '/help'
+    | '/people'
+    | '/activity';
+  label: string;
+  icon: typeof House;
+  /** Only for people who may do this. */
+  right?: Right;
+}
 
 /** The menu. The groups have a name when it is open, and a line between them when it is slim. */
-export const GROUPS = [
+const GROUPS: { name: string; sections: Section[] }[] = [
   {
     name: 'Work',
     sections: [
       { to: '/', label: 'Home', icon: House },
-      { to: '/extract', label: 'Get data', icon: CloudDownload },
+      { to: '/extract', label: 'Get data', icon: CloudDownload, right: 'work' },
       { to: '/analysis', label: 'Analysis', icon: FileChartColumn },
-      { to: '/explorer', label: 'Data explorer', icon: Table2 },
+      { to: '/explorer', label: 'Data explorer', icon: Table2, right: 'work' },
     ],
   },
   {
@@ -36,6 +58,22 @@ export const GROUPS = [
       { to: '/help', label: 'Help', icon: CircleQuestionMark },
     ],
   },
-] as const;
+  {
+    name: 'Admin',
+    sections: [
+      { to: '/people', label: 'People', icon: UsersRound, right: 'manage' },
+      { to: '/activity', label: 'Activity log', icon: ScrollText, right: 'manage' },
+    ],
+  },
+];
 
-export const SECTIONS = GROUPS.flatMap(({ sections }) => [...sections]);
+export const SECTIONS = GROUPS.flatMap(({ sections }) => sections);
+
+/** The menu of the person who is signed in. */
+export function useGroups() {
+  const level = useAccount(({ person }) => person?.level);
+  return GROUPS.map(({ name, sections }) => ({
+    name,
+    sections: sections.filter(({ right }) => !right || allows(right, level)),
+  })).filter(({ sections }) => sections.length);
+}

@@ -6,3 +6,4 @@ coverage
 test-data
 gallery
 src/test/catalog.json
+dist-accounts

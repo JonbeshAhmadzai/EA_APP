@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, CloudDownload, FileUp } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useRight } from '../accounts/account';
 import { formatAmount, formatChange, type Measure } from '../analysis/format';
 import { labels, monthLabel } from '../analysis/labels';
 import type { Row } from '../analysis/queries';
@@ -207,6 +208,7 @@ const TREND = reportOf('B');
 
 export default function Home() {
   const { presets, recent } = useWorkspace();
+  const works = useRight('work');
   const [flow, setFlow] = useState<'import' | 'export'>('import');
   const [measure, setMeasure] = useState<Measure>('qty_tonnes');
   const [chosen, setChosen] = useState('extrusions');
@@ -276,25 +278,27 @@ export default function Home() {
             </div>
           </div>
 
-          <nav aria-label="Start here" className="mt-5 grid gap-4 md:grid-cols-2">
-            {STEPS.map(({ to, icon: Icon, title, text }) => (
-              <Link
-                key={to}
-                to={to}
-                className="group flex items-center gap-4 rounded-lg bg-nav-hover px-4 py-3 hover:bg-nav-current focus-visible:outline-on-nav"
-              >
-                <Icon className="size-6 shrink-0" aria-hidden />
-                <span className="flex-1">
-                  <span className="block text-lg font-semibold">{title}</span>
-                  <span className="block text-sm">{text}</span>
-                </span>
-                <ArrowRight
-                  className="size-5 shrink-0 transition-transform group-hover:translate-x-1"
-                  aria-hidden
-                />
-              </Link>
-            ))}
-          </nav>
+          {works && (
+            <nav aria-label="Start here" className="mt-5 grid gap-4 md:grid-cols-2">
+              {STEPS.map(({ to, icon: Icon, title, text }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="group flex items-center gap-4 rounded-lg bg-nav-hover px-4 py-3 hover:bg-nav-current focus-visible:outline-on-nav"
+                >
+                  <Icon className="size-6 shrink-0" aria-hidden />
+                  <span className="flex-1">
+                    <span className="block text-lg font-semibold">{title}</span>
+                    <span className="block text-sm">{text}</span>
+                  </span>
+                  <ArrowRight
+                    className="size-5 shrink-0 transition-transform group-hover:translate-x-1"
+                    aria-hidden
+                  />
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       </div>
 

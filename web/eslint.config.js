@@ -64,7 +64,14 @@ const noFigures = {
 };
 
 export default defineConfig(
-  globalIgnores(['dist', 'gallery', 'test-results', 'playwright-report', 'coverage']),
+  globalIgnores([
+    'dist',
+    'dist-accounts',
+    'gallery',
+    'test-results',
+    'playwright-report',
+    'coverage',
+  ]),
   js.configs.recommended,
   { files: ['scripts/*.js'], languageOptions: { globals: globals.node } },
   { files: ['service-worker.js'], languageOptions: { globals: globals.serviceworker } },

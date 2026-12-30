@@ -299,4 +299,9 @@ Where Eurostat differs from the brief (evidence in `docs/DATA_CONTRACT.md`).
 3. **Accounts are added, although the brief leaves them out of version 1.** Jonbesh asked for a login page, access levels and an activity log, and on 2026-12-30 chose
    Supabase, the levels Admin, Analyst and Viewer (only an admin adds people), and "activity log" for "the log". A login can't hide the trade figures or the code:
    both are public. It decides who can use the app's functions and what is recorded.
-4. **The login page came before the accounts.** It is not linked from the app. It says that accounts are not connected, and sends and keeps nothing.
+4. **People get in with a code from an admin.** Supabase lets anyone create an account, and its free plan sends emails only to the project's own team. So a trigger in the
+   database refuses every new account without a code for that email address. This needs no secret key and no server. Only a fingerprint of the code is kept.
+5. **A new code deletes the old account at Supabase.** Changing someone else's password needs a secret key. The person, the level and the log stay.
+6. **The app without the settings is open to everyone.** The tests of the reports use that version. The tests of the accounts use the version that goes online, and answer
+   for Supabase with the real `supabase/setup.sql` in a real Postgres.
+7. **`@supabase/supabase-js` is used** for signing in, because renewing and sharing a sign-in between tabs is easy to get wrong. It is only loaded when there are accounts.

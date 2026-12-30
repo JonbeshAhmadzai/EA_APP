@@ -19,6 +19,12 @@ services:
       # The build command installs them.
       - key: SKIP_INSTALL_DEPS
         value: "true"
+      # The Supabase project with the accounts. Both are public: every visitor's browser gets them. What people may do
+      # is decided in its database (supabase/setup.sql). Its secret keys must never be here.
+      - key: VITE_ACCOUNTS_URL
+        value: https://rcxxqdaegmbyeivqiwuh.supabase.co
+      - key: VITE_ACCOUNTS_KEY
+        value: sb_publishable_gf1skHI68z-mvreLvunF7Q_cIIaviuK
     # Only when GitHub's checks have passed.
     autoDeployTrigger: checksPass
     # Every address opens the app.
@@ -35,7 +41,7 @@ services:
           default-src 'none';
           script-src 'self' 'wasm-unsafe-eval';
           worker-src 'self';
-          connect-src 'self' https://jonbeshahmadzai.github.io https://ec.europa.eu;
+          connect-src 'self' https://jonbeshahmadzai.github.io https://ec.europa.eu https://rcxxqdaegmbyeivqiwuh.supabase.co;
           style-src 'self' 'unsafe-inline';
           img-src 'self' data: blob:;
           font-src 'self' data:;

@@ -17,6 +17,7 @@ import { describe, MEMBERS, queryOf, type Query } from '../reports/query';
 import { MIRROR, WATCH_LIST, type Choice, type ReportDefinition } from '../reports/reports';
 import { csvOf, workbookOf } from './excel';
 import { fileName, save } from './files';
+import { record } from '../accounts/account';
 import { chartImage, toBlob } from './image';
 import type { ChartSpec } from '../report/charts';
 
@@ -106,6 +107,7 @@ export async function exportReport({
   });
   const name = fileName(nameParts(report, choice), 'xlsx');
   save(name, content);
+  record('exported', name);
   await logExport(name);
   return { name, complete };
 }
@@ -146,6 +148,7 @@ export async function exportQuery(
       ? csvOf(rows, descriptions)
       : await workbookOf({ rows, descriptions, metadata, source: SOURCE }),
   );
+  record('exported', name);
   await logExport(name);
   return name;
 }
@@ -157,6 +160,7 @@ export async function exportChart(
 ): Promise<string> {
   const name = fileName(parts, 'png');
   save(name, await toBlob(await chartImage(title, spec, SOURCE)));
+  record('exported', name);
   await logExport(name);
   return name;
 }

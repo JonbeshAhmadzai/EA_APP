@@ -63,6 +63,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm build:accounts
       # Nothing in the finished app may look like a secret.
       - name: Scan the finished app
         run: |
@@ -70,6 +71,7 @@ jobs:
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner dist
+          "$RUNNER_TEMP/gitleaks" dir --redact --no-banner dist-accounts
       - run: pnpm build:gallery
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e

@@ -3,20 +3,25 @@ import {
   createRoute,
   createRouter,
   Link,
+  Navigate,
   Outlet,
   useRouterState,
 } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
+import { ACCOUNTS, useAccount, useRight, type Right } from './accounts/account';
 import { readSearch } from './reports/query';
 import { readChoice } from './reports/reports';
+import { ActivityLog } from './screens/ActivityLog';
 import { AnalysisHome } from './screens/AnalysisHome';
 import { Codes } from './screens/Codes';
 import { DataStatus } from './screens/DataStatus';
 import { Help } from './screens/Help';
 import { Page } from './screens/Page';
+import { People } from './screens/People';
 import { Presets } from './screens/Presets';
 import { Shell } from './screens/Shell';
 import { SignIn } from './screens/SignIn';
+import { Splash } from './screens/Splash';
 import { Workspace } from './screens/Workspace';
 import { Button } from './ui/Button';
 import { Empty } from './ui/Status';
@@ -24,7 +29,12 @@ import { Empty } from './ui/Status';
 /** Everything is inside the frame of the app, except signing in. */
 function Frame() {
   const path = useRouterState({ select: ({ location }) => location.pathname });
-  return path === '/login' ? <Outlet /> : <Shell />;
+  const status = useAccount((account) => account.status);
+  if (!ACCOUNTS) return path === '/login' ? <Outlet /> : <Shell />;
+  if (status === 'checking') return <Splash />;
+  // At any address, so that after signing in the page is there that was asked for.
+  if (status === 'out') return <SignIn />;
+  return path === '/login' ? <Navigate to="/" replace /> : <Shell />;
 }
 
 const root = createRootRoute({
@@ -48,6 +58,26 @@ const root = createRootRoute({
 const screen = <Path extends string>(path: Path, component: () => ReactNode) =>
   createRoute({ getParentRoute: () => root, path, component });
 
+/** A page that not every level has. */
+function Only({ right, children }: { right: Right; children: ReactNode }) {
+  return useRight(right) ? (
+    children
+  ) : (
+    <Page title="Not part of your access level">
+      <Empty
+        title="Ask an admin if you need this page"
+        action={
+          <Link to="/" className="text-accent underline underline-offset-2">
+            Go to Home
+          </Link>
+        }
+      >
+        Your level can read the reports.
+      </Empty>
+    </Page>
+  );
+}
+
 // Loaded when needed: they bring the charts and the grid.
 const Home = lazy(() => import('./screens/Home'));
 const Report = lazy(() => import('./screens/Report'));
@@ -62,14 +92,28 @@ const HomeScreen = () => (
 );
 
 const GetDataScreen = () => (
-  <Suspense>
-    <GetData />
-  </Suspense>
+  <Only right="work">
+    <Suspense>
+      <GetData />
+    </Suspense>
+  </Only>
 );
 const MyFileScreen = () => (
-  <Suspense>
-    <MyFile />
-  </Suspense>
+  <Only right="work">
+    <Suspense>
+      <MyFile />
+    </Suspense>
+  </Only>
+);
+const PeopleScreen = () => (
+  <Only right="manage">
+    <People />
+  </Only>
+);
+const ActivityScreen = () => (
+  <Only right="manage">
+    <ActivityLog />
+  </Only>
 );
 
 const explorerRoute = createRoute({
@@ -83,9 +127,11 @@ function ExplorerScreen() {
   const search: unknown = explorerRoute.useSearch();
   const query = readSearch(search as Record<string, unknown>);
   return (
-    <Suspense>
-      <Explorer key={JSON.stringify(query)} search={query} />
-    </Suspense>
+    <Only right="work">
+      <Suspense>
+        <Explorer key={JSON.stringify(query)} search={query} />
+      </Suspense>
+    </Only>
   );
 }
 
@@ -122,6 +168,8 @@ const routes = root.addChildren([
   screen('/codes', Codes),
   screen('/status', DataStatus),
   screen('/help', Help),
+  screen('/people', PeopleScreen),
+  screen('/activity', ActivityScreen),
   screen('/login', SignIn),
 ]);
 

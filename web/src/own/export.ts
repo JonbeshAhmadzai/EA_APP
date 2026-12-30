@@ -2,6 +2,7 @@
 import { reporterName } from '../data/codes';
 import { codesAt, type LiveQuery, type LiveRow } from '../data/eurostat';
 import { fileName, save } from '../exports/files';
+import { record } from '../accounts/account';
 import { csvText, dataWorkbook, workbookOf } from '../exports/excel';
 import type { ChartSpec } from '../report/charts';
 import type { ReportBlock } from '../report/build';
@@ -84,6 +85,7 @@ export async function saveLive(
           ],
         );
   save(name, content);
+  record('exported', name);
   return name;
 }
 
@@ -99,6 +101,7 @@ export async function saveAnalysis(
     'xlsx',
     now().slice(0, 10),
   );
+  record('exported', 'Excel report of an own file');
   save(
     name,
     await workbookOf({
@@ -125,6 +128,7 @@ export async function saveAnalysis(
 
 export async function saveChart(parts: string[], title: string, spec: ChartSpec, file: string) {
   const { chartImage, toBlob } = await import('../exports/image');
+  record('exported', 'Picture of a chart of an own file');
   save(
     fileName(['Chart', ...parts], 'png', now().slice(0, 10)),
     await toBlob(await chartImage(title, spec, `Figures: ${file}`)),

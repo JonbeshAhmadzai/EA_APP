@@ -16,6 +16,7 @@ htmlcov/
 # Web
 node_modules/
 dist/
+dist-accounts/
 *.tsbuildinfo
 test-results/
 web/test-data/

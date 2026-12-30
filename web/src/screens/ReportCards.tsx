@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useRight } from '../accounts/account';
 import { monthLabel } from '../analysis/labels';
 import { FIRST } from '../data/codes';
 import { reports, type Letter } from '../reports/reports';
@@ -35,6 +36,7 @@ function Content({
 
 /** All reports, and Data explorer for everything else. */
 export function ReportCards({ details }: { details?: Record<Letter, string> }) {
+  const works = useRight('work');
   return (
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {reports.map(({ id, letter, title, question }) => (
@@ -50,19 +52,21 @@ export function ReportCards({ details }: { details?: Record<Letter, string> }) {
           </Link>
         </li>
       ))}
-      <li>
-        <Link to="/explorer" className={CARD}>
-          <Content title="Data explorer" question="Something else: choose products and countries">
-            {details && (
-              <span className="mt-auto pt-3 text-sm">
-                <span className="block border-t border-line pt-2">
-                  Every month since {monthLabel(FIRST)}, or straight from Eurostat
+      {works && (
+        <li>
+          <Link to="/explorer" className={CARD}>
+            <Content title="Data explorer" question="Something else: choose products and countries">
+              {details && (
+                <span className="mt-auto pt-3 text-sm">
+                  <span className="block border-t border-line pt-2">
+                    Every month since {monthLabel(FIRST)}, or straight from Eurostat
+                  </span>
                 </span>
-              </span>
-            )}
-          </Content>
-        </Link>
-      </li>
+              )}
+            </Content>
+          </Link>
+        </li>
+      )}
     </ul>
   );
 }

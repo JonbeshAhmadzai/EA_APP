@@ -82,8 +82,8 @@ half a unit. Figures are right-aligned.
 - It looks and works like a desktop app. **The menu** is a navy bar on the left, with the sections in three groups. It is slim (icon above
   name) or wide (icon next to name). The button at its bottom changes that, and the browser remembers it. The first time, it is wide on
   windows of 1600 px and more.
-- **The login page** (`/login`) stands outside the frame. Its drawings are cross-sections of aluminium profiles, not figures. Until accounts
-  are connected, it says so and sends nothing.
+- **The login page** (`/login`) stands outside the frame. Its drawings are cross-sections of aluminium profiles, not figures. Without the settings of
+  the accounts (docs/ACCOUNTS.md), it says that they are not connected and sends nothing.
 - **The toolbar** at the top has the search. Ctrl+K opens it everywhere. It finds reports, presets and pages.
 - **The status line** at the bottom always shows the latest month, the source and the space used by the workspace.
 - The app can be installed from Chrome or Edge (`manifest.webmanifest`), and then opens in its own window.
